@@ -43,5 +43,21 @@ Dev Neon Branch: `ep-misty-field-bib3mfvi` (`ap-southeast-1`)
   - `typecheck`, `lint`, `format:check`, `test`, `build`, `test:e2e`.
 - **Unverified**:
   - Live Resend password reset email delivery when `EMAIL_FROM` is unverified `gmail.com` (verified via automated mock tests).
+
+### Phase 4 — Admin Dashboard and Media Library
+
+- **Done**:
+  - Admin Overview (`/admin`) with real database counts for all content tables, leads, media, failed emails, and recent audit activity.
+  - Projects CMS (`/admin/projects`): full create, edit, delete (with confirmation), reorder, draft/publish toggle, preview (`/projects/[slug]?preview=1`), and media attachments.
+  - Content CMS (`/admin/content`): tabbed management for Services, Pricing Plans + Features, Team Members, Testimonials, and Hero Stats with full CRUD, reorder, and draft/publish.
+  - Site Settings (`/admin/settings`, admin-only): company copy, hero/about copy, contact details, social links (empty hidden), footer links, SEO defaults, and replaceable marquee & decorative 3D assets.
+  - Users & Invitations (`/admin/users`, admin-only): invite users, role updates, disable/enable with immediate session revocation and last-admin protection, revoke pending invites.
+  - Audit Log (`/admin/audit`, admin-only): filterable by entity, action, actor email, with pagination.
+  - Cloudinary Media Library (`/admin/media`, `/api/media/sign`, `/api/media/complete`, `/api/media/[id]`): signed direct browser uploads, 10 MB image & 100 MB chunked video upload with progress/cancel/retry, server-side verification & rejected file cleanup, metadata editing, usage warning before delete, and Cloudinary + DB cleanup.
+- **Verified**:
+  - Unit & integration tests for upload signing/policy, server-side rejection cleanup, and draft-to-publish transitions.
+  - E2E tests for all `/admin` routes on desktop and 360px mobile.
+- **Unverified**:
+  - Live Cloudinary upload/delete end-to-end (blocked by `401 cloud_name mismatch` in `.env.local`).
 - **Next Step**:
-  - Phase 4: Admin dashboard and Cloudinary media library.
+  - Phase 5: Leads and Resend email delivery.

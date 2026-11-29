@@ -1,0 +1,655 @@
+'use client'
+
+import { useState, type FormEvent } from 'react'
+import { useRouter } from 'next/navigation'
+import type {
+  DecorativeImagesConfig,
+  FooterLinkItem,
+  MarqueeMediaItem,
+  SocialLinks,
+} from '@/db/schema'
+import { updateSiteSettingsAction } from '@/app/admin/actions/settings'
+import type { MediaOption } from './ProjectsAdminClient'
+
+interface SettingsData {
+  companyName: string
+  tagline: string
+  heroEyebrow: string
+  heroHeadline: string
+  heroSubheadline: string
+  aboutEyebrow: string
+  aboutTitle: string
+  aboutText: string
+  contactEmail: string
+  contactWebsite: string
+  contactHours: string
+  footerTagline: string
+  socialLinks: SocialLinks
+  footerLinks: FooterLinkItem[]
+  marqueeMedia: MarqueeMediaItem[]
+  decorativeImages: DecorativeImagesConfig
+  seoTitle: string
+  seoDescription: string
+  ogImageMediaId: string | null
+}
+
+export default function SettingsAdminClient({
+  initial,
+  mediaOptions,
+}: {
+  initial: SettingsData
+  mediaOptions: MediaOption[]
+}) {
+  const router = useRouter()
+  const [form, setForm] = useState<SettingsData>(initial)
+  const [busy, setBusy] = useState(false)
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+
+  const imageOptions = mediaOptions.filter((m) => m.resourceType === 'image')
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    setFeedback(null)
+    const res = await updateSiteSettingsAction(form)
+    setBusy(false)
+    if (!res.ok) {
+      setFeedback({ type: 'err', text: res.error })
+      return
+    }
+    setFeedback({ type: 'ok', text: 'Site settings saved and public cache revalidated.' })
+    router.refresh()
+  }
+
+  const updateDecorative = (key: 'moon' | 'p59' | 'lego' | 'grp', mediaId: string | null) => {
+    const current = form.decorativeImages[key] ?? { fallbackUrl: '', alt: '' }
+    setForm({
+      ...form,
+      decorativeImages: {
+        ...form.decorativeImages,
+        [key]: { ...current, mediaId },
+      },
+    })
+  }
+
+  return (
+    <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 24, maxWidth: 920 }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 12,
+        }}
+      >
+        <div>
+          <h1 className="display" style={{ fontSize: '2rem', marginBottom: 4 }}>
+            Site Settings
+          </h1>
+          <p style={{ color: 'rgba(255,255,255,0.58)', fontSize: 14 }}>
+            Company copy, contact details, social links, SEO defaults, marquee tiles, and decorative
+            imagery.
+          </p>
+        </div>
+        <button type="submit" disabled={busy} className="btn-primary">
+          {busy ? 'Saving…' : 'Save Settings'}
+        </button>
+      </div>
+
+      {feedback && (
+        <p
+          role={feedback.type === 'err' ? 'alert' : 'status'}
+          style={{
+            padding: '10px 14px',
+            borderRadius: 10,
+            fontSize: 13,
+            background: feedback.type === 'err' ? 'rgba(239,68,68,0.12)' : 'rgba(34,197,94,0.12)',
+            color: feedback.type === 'err' ? '#fca5a5' : '#86efac',
+          }}
+        >
+          {feedback.text}
+        </p>
+      )}
+
+      {/* Company & Hero */}
+      <section
+        className="glass-dark"
+        style={{ borderRadius: 16, padding: 22, display: 'grid', gap: 14 }}
+      >
+        <h2 className="display" style={{ fontSize: '1.3rem' }}>
+          Company &amp; Hero
+        </h2>
+        <div className="contact-row">
+          <div>
+            <label htmlFor="set-co" className="label" style={{ display: 'block', marginBottom: 6 }}>
+              Company Name
+            </label>
+            <input
+              id="set-co"
+              required
+              value={form.companyName}
+              onChange={(e) => setForm({ ...form, companyName: e.target.value })}
+              className="c-input"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="set-tag"
+              className="label"
+              style={{ display: 'block', marginBottom: 6 }}
+            >
+              Tagline
+            </label>
+            <input
+              id="set-tag"
+              required
+              value={form.tagline}
+              onChange={(e) => setForm({ ...form, tagline: e.target.value })}
+              className="c-input"
+            />
+          </div>
+        </div>
+        <div>
+          <label htmlFor="set-he" className="label" style={{ display: 'block', marginBottom: 6 }}>
+            Hero Eyebrow
+          </label>
+          <input
+            id="set-he"
+            required
+            value={form.heroEyebrow}
+            onChange={(e) => setForm({ ...form, heroEyebrow: e.target.value })}
+            className="c-input"
+          />
+        </div>
+        <div>
+          <label htmlFor="set-hh" className="label" style={{ display: 'block', marginBottom: 6 }}>
+            Hero Headline (newline for line break)
+          </label>
+          <textarea
+            id="set-hh"
+            required
+            rows={2}
+            value={form.heroHeadline}
+            onChange={(e) => setForm({ ...form, heroHeadline: e.target.value })}
+            className="c-input"
+          />
+        </div>
+        <div>
+          <label htmlFor="set-hs" className="label" style={{ display: 'block', marginBottom: 6 }}>
+            Hero Subheadline
+          </label>
+          <textarea
+            id="set-hs"
+            required
+            rows={3}
+            value={form.heroSubheadline}
+            onChange={(e) => setForm({ ...form, heroSubheadline: e.target.value })}
+            className="c-input"
+          />
+        </div>
+      </section>
+
+      {/* About */}
+      <section
+        className="glass-dark"
+        style={{ borderRadius: 16, padding: 22, display: 'grid', gap: 14 }}
+      >
+        <h2 className="display" style={{ fontSize: '1.3rem' }}>
+          About Section &amp; Decorative 3D Assets
+        </h2>
+        <div className="contact-row">
+          <div>
+            <label htmlFor="set-ae" className="label" style={{ display: 'block', marginBottom: 6 }}>
+              About Eyebrow
+            </label>
+            <input
+              id="set-ae"
+              required
+              value={form.aboutEyebrow}
+              onChange={(e) => setForm({ ...form, aboutEyebrow: e.target.value })}
+              className="c-input"
+            />
+          </div>
+          <div>
+            <label htmlFor="set-at" className="label" style={{ display: 'block', marginBottom: 6 }}>
+              About Title
+            </label>
+            <input
+              id="set-at"
+              required
+              value={form.aboutTitle}
+              onChange={(e) => setForm({ ...form, aboutTitle: e.target.value })}
+              className="c-input"
+            />
+          </div>
+        </div>
+        <div>
+          <label htmlFor="set-ax" className="label" style={{ display: 'block', marginBottom: 6 }}>
+            About Text
+          </label>
+          <textarea
+            id="set-ax"
+            required
+            rows={4}
+            value={form.aboutText}
+            onChange={(e) => setForm({ ...form, aboutText: e.target.value })}
+            className="c-input"
+          />
+        </div>
+        <div className="contact-row">
+          {(['moon', 'p59', 'lego', 'grp'] as const).map((key) => (
+            <div key={key}>
+              <label
+                htmlFor={`dec-${key}`}
+                className="label"
+                style={{ display: 'block', marginBottom: 6 }}
+              >
+                Decorative Image ({key})
+              </label>
+              <select
+                id={`dec-${key}`}
+                value={form.decorativeImages[key]?.mediaId ?? ''}
+                onChange={(e) => updateDecorative(key, e.target.value || null)}
+                className="c-input"
+              >
+                <option value="" style={{ color: '#000' }}>
+                  Keep default asset
+                </option>
+                {imageOptions.map((m) => (
+                  <option key={m.id} value={m.id} style={{ color: '#000' }}>
+                    {m.publicId}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Contact, Socials & Footer */}
+      <section
+        className="glass-dark"
+        style={{ borderRadius: 16, padding: 22, display: 'grid', gap: 14 }}
+      >
+        <h2 className="display" style={{ fontSize: '1.3rem' }}>
+          Contact, Socials &amp; Footer
+        </h2>
+        <div className="contact-row">
+          <div>
+            <label htmlFor="set-em" className="label" style={{ display: 'block', marginBottom: 6 }}>
+              Contact Email
+            </label>
+            <input
+              id="set-em"
+              type="email"
+              required
+              value={form.contactEmail}
+              onChange={(e) => setForm({ ...form, contactEmail: e.target.value })}
+              className="c-input"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="set-web"
+              className="label"
+              style={{ display: 'block', marginBottom: 6 }}
+            >
+              Website Label
+            </label>
+            <input
+              id="set-web"
+              required
+              value={form.contactWebsite}
+              onChange={(e) => setForm({ ...form, contactWebsite: e.target.value })}
+              className="c-input"
+            />
+          </div>
+        </div>
+        <div className="contact-row">
+          <div>
+            <label
+              htmlFor="set-hrs"
+              className="label"
+              style={{ display: 'block', marginBottom: 6 }}
+            >
+              Office Hours
+            </label>
+            <input
+              id="set-hrs"
+              required
+              value={form.contactHours}
+              onChange={(e) => setForm({ ...form, contactHours: e.target.value })}
+              className="c-input"
+            />
+          </div>
+          <div>
+            <label htmlFor="set-ft" className="label" style={{ display: 'block', marginBottom: 6 }}>
+              Footer Tagline
+            </label>
+            <input
+              id="set-ft"
+              required
+              value={form.footerTagline}
+              onChange={(e) => setForm({ ...form, footerTagline: e.target.value })}
+              className="c-input"
+            />
+          </div>
+        </div>
+
+        <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.52)' }}>
+          Empty social links are automatically hidden from the public footer.
+        </p>
+        <div className="contact-row">
+          {(['x', 'linkedin', 'behance', 'github'] as const).map((k) => (
+            <div key={k}>
+              <label
+                htmlFor={`soc-${k}`}
+                className="label"
+                style={{ display: 'block', marginBottom: 6 }}
+              >
+                {k} URL
+              </label>
+              <input
+                id={`soc-${k}`}
+                value={form.socialLinks[k] ?? ''}
+                placeholder="https://..."
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    socialLinks: { ...form.socialLinks, [k]: e.target.value },
+                  })
+                }
+                className="c-input"
+              />
+            </div>
+          ))}
+        </div>
+
+        <div>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: 8,
+            }}
+          >
+            <span className="label">Footer Legal / Utility Links</span>
+            <button
+              type="button"
+              onClick={() =>
+                setForm({
+                  ...form,
+                  footerLinks: [...form.footerLinks, { label: '', href: '/' }],
+                })
+              }
+              className="btn-secondary"
+              style={{ padding: '5px 12px', fontSize: 12 }}
+            >
+              + Add Link
+            </button>
+          </div>
+          <div style={{ display: 'grid', gap: 8 }}>
+            {form.footerLinks.map((link, idx) => (
+              <div
+                key={idx}
+                style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 8 }}
+              >
+                <input
+                  aria-label={`Footer link ${idx + 1} label`}
+                  value={link.label}
+                  placeholder="Label"
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      footerLinks: form.footerLinks.map((l, i) =>
+                        i === idx ? { ...l, label: e.target.value } : l
+                      ),
+                    })
+                  }
+                  className="c-input"
+                />
+                <input
+                  aria-label={`Footer link ${idx + 1} href`}
+                  value={link.href}
+                  placeholder="/privacy"
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      footerLinks: form.footerLinks.map((l, i) =>
+                        i === idx ? { ...l, href: e.target.value } : l
+                      ),
+                    })
+                  }
+                  className="c-input"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm({
+                      ...form,
+                      footerLinks: form.footerLinks.filter((_, i) => i !== idx),
+                    })
+                  }
+                  style={{
+                    padding: '6px 10px',
+                    borderRadius: 8,
+                    border: '1px solid rgba(239,68,68,0.4)',
+                    background: 'transparent',
+                    color: '#fca5a5',
+                    fontSize: 12,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Marquee Media */}
+      <section
+        className="glass-dark"
+        style={{ borderRadius: 16, padding: 22, display: 'grid', gap: 12 }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 10,
+          }}
+        >
+          <div>
+            <h2 className="display" style={{ fontSize: '1.3rem' }}>
+              Marquee Showcase Media
+            </h2>
+            <p style={{ color: 'rgba(255,255,255,0.55)', fontSize: 13 }}>
+              Replace any marquee tile with an uploaded Cloudinary image or video while keeping
+              existing assets until replaced.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              setForm({
+                ...form,
+                marqueeMedia: [
+                  ...form.marqueeMedia,
+                  { id: `custom-${Date.now()}`, row: 1, mediaId: null, fallbackUrl: '', alt: '' },
+                ],
+              })
+            }
+            className="btn-secondary"
+            style={{ padding: '6px 12px', fontSize: 12 }}
+          >
+            + Add Tile
+          </button>
+        </div>
+
+        <div
+          style={{ display: 'grid', gap: 8, maxHeight: 360, overflowY: 'auto', paddingRight: 4 }}
+        >
+          {form.marqueeMedia.map((item, idx) => (
+            <div
+              key={item.id}
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '85px 1fr 1fr auto',
+                gap: 8,
+                alignItems: 'center',
+              }}
+            >
+              <select
+                aria-label={`Marquee tile ${idx + 1} row`}
+                value={item.row}
+                onChange={(e) => {
+                  const row = Number(e.target.value) === 2 ? (2 as const) : (1 as const)
+                  setForm({
+                    ...form,
+                    marqueeMedia: form.marqueeMedia.map((m, i) => (i === idx ? { ...m, row } : m)),
+                  })
+                }}
+                className="c-input"
+              >
+                <option value={1} style={{ color: '#000' }}>
+                  Row 1
+                </option>
+                <option value={2} style={{ color: '#000' }}>
+                  Row 2
+                </option>
+              </select>
+
+              <select
+                aria-label={`Marquee tile ${idx + 1} library media`}
+                value={item.mediaId ?? ''}
+                onChange={(e) => {
+                  const mediaId = e.target.value || null
+                  setForm({
+                    ...form,
+                    marqueeMedia: form.marqueeMedia.map((m, i) =>
+                      i === idx ? { ...m, mediaId } : m
+                    ),
+                  })
+                }}
+                className="c-input"
+              >
+                <option value="" style={{ color: '#000' }}>
+                  -- Use current fallback asset --
+                </option>
+                {mediaOptions
+                  .filter((m) => m.resourceType !== 'raw')
+                  .map((m) => (
+                    <option key={m.id} value={m.id} style={{ color: '#000' }}>
+                      {m.publicId} ({m.resourceType})
+                    </option>
+                  ))}
+              </select>
+
+              <input
+                aria-label={`Marquee tile ${idx + 1} fallback URL`}
+                value={item.fallbackUrl ?? ''}
+                placeholder="Fallback URL"
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    marqueeMedia: form.marqueeMedia.map((m, i) =>
+                      i === idx ? { ...m, fallbackUrl: e.target.value || null } : m
+                    ),
+                  })
+                }
+                className="c-input"
+              />
+
+              <button
+                type="button"
+                onClick={() =>
+                  setForm({
+                    ...form,
+                    marqueeMedia: form.marqueeMedia.filter((_, i) => i !== idx),
+                  })
+                }
+                style={{
+                  padding: '6px 10px',
+                  borderRadius: 8,
+                  border: '1px solid rgba(239,68,68,0.4)',
+                  background: 'transparent',
+                  color: '#fca5a5',
+                  fontSize: 12,
+                  cursor: 'pointer',
+                }}
+              >
+                Remove
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* SEO */}
+      <section
+        className="glass-dark"
+        style={{ borderRadius: 16, padding: 22, display: 'grid', gap: 14 }}
+      >
+        <h2 className="display" style={{ fontSize: '1.3rem' }}>
+          SEO Defaults
+        </h2>
+        <div>
+          <label htmlFor="set-st" className="label" style={{ display: 'block', marginBottom: 6 }}>
+            SEO Title
+          </label>
+          <input
+            id="set-st"
+            required
+            value={form.seoTitle}
+            onChange={(e) => setForm({ ...form, seoTitle: e.target.value })}
+            className="c-input"
+          />
+        </div>
+        <div>
+          <label htmlFor="set-sd" className="label" style={{ display: 'block', marginBottom: 6 }}>
+            SEO Description
+          </label>
+          <textarea
+            id="set-sd"
+            required
+            rows={2}
+            value={form.seoDescription}
+            onChange={(e) => setForm({ ...form, seoDescription: e.target.value })}
+            className="c-input"
+          />
+        </div>
+        <div>
+          <label htmlFor="set-og" className="label" style={{ display: 'block', marginBottom: 6 }}>
+            Open Graph Image
+          </label>
+          <select
+            id="set-og"
+            value={form.ogImageMediaId ?? ''}
+            onChange={(e) => setForm({ ...form, ogImageMediaId: e.target.value || null })}
+            className="c-input"
+          >
+            <option value="" style={{ color: '#000' }}>
+              -- None --
+            </option>
+            {imageOptions.map((m) => (
+              <option key={m.id} value={m.id} style={{ color: '#000' }}>
+                {m.publicId}
+              </option>
+            ))}
+          </select>
+        </div>
+      </section>
+
+      <div>
+        <button type="submit" disabled={busy} className="btn-primary">
+          {busy ? 'Saving…' : 'Save Settings'}
+        </button>
+      </div>
+    </form>
+  )
+}
