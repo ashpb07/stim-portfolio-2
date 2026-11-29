@@ -16,6 +16,29 @@
     scroll-behavior: smooth;
   }
 
+  :focus-visible {
+    outline: 2px solid var(--accent-2);
+    outline-offset: 2px;
+  }
+
+  .skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 8px;
+    z-index: 200;
+    background: var(--white);
+    color: var(--black);
+    padding: 10px 16px;
+    border-radius: 980px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .skip-link:focus {
+    left: 16px;
+  }
+
   body {
     background: var(--black);
     font-family:
@@ -302,13 +325,13 @@
   }
 
   .f-link {
-    color: rgba(255, 255, 255, 0.35);
+    color: rgba(255, 255, 255, 0.56);
     font-size: 13px;
     text-decoration: none;
     transition: color 0.2s;
   }
   .f-link:hover {
-    color: rgba(255, 255, 255, 0.7);
+    color: rgba(255, 255, 255, 0.88);
   }
 
   /* ── Dividers ── */

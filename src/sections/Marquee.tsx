@@ -10,7 +10,22 @@ interface MarqueeProps {
   items: PublicMarqueeItem[]
 }
 
-function Tile({ item }: { item: PublicMarqueeItem }) {
+function Tile({ item, shouldLoad }: { item: PublicMarqueeItem; shouldLoad: boolean }) {
+  if (!shouldLoad) {
+    return (
+      <div
+        aria-hidden="true"
+        className="mq-tile"
+        style={{
+          width: 'clamp(280px,28vw,420px)',
+          height: 'clamp(180px,18vw,270px)',
+          background: '#111114',
+          border: '1px solid rgba(255,255,255,0.06)',
+        }}
+      />
+    )
+  }
+
   return (
     <MediaRenderer
       asset={item.asset}
@@ -31,8 +46,7 @@ export default function Marquee({ items }: MarqueeProps) {
 
   useEffect(() => {
     const el = ref.current
-    if (!el) return
-    if (typeof IntersectionObserver === 'undefined') {
+    if (!el || typeof IntersectionObserver === 'undefined') {
       return
     }
     const observer = new IntersectionObserver(
@@ -42,7 +56,7 @@ export default function Marquee({ items }: MarqueeProps) {
           observer.disconnect()
         }
       },
-      { rootMargin: '300px' }
+      { rootMargin: '60px' }
     )
     observer.observe(el)
     return () => observer.disconnect()
@@ -68,7 +82,7 @@ export default function Marquee({ items }: MarqueeProps) {
   const row2 = items.filter((item) => item.row === 2)
   const activeOffset = prefersReduced ? 200 : offset
 
-  // Only duplicate marquee tiles once in/near viewport to reduce initial network payload
+  // Only duplicate marquee tiles once visible to reduce initial network payload and main-thread GIF decode
   const row1Loop = inView ? [...row1, ...row1] : row1
   const row2Loop = inView ? [...row2, ...row2] : row2
 
@@ -99,7 +113,7 @@ export default function Marquee({ items }: MarqueeProps) {
             }}
           >
             {row1Loop.map((item, i) => (
-              <Tile key={`r1-${item.id}-${i}`} item={item} />
+              <Tile key={`r1-${item.id}-${i}`} item={item} shouldLoad={inView} />
             ))}
           </div>
         </div>
@@ -117,7 +131,7 @@ export default function Marquee({ items }: MarqueeProps) {
             }}
           >
             {row2Loop.map((item, i) => (
-              <Tile key={`r2-${item.id}-${i}`} item={item} />
+              <Tile key={`r2-${item.id}-${i}`} item={item} shouldLoad={inView} />
             ))}
           </div>
         </div>

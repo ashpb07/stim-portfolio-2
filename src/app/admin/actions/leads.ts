@@ -2,11 +2,14 @@
 
 import { revalidatePath } from 'next/cache'
 import { eq } from 'drizzle-orm'
+import { z } from 'zod'
 import { db, leadNotes, leads, type LeadStatus } from '@/db'
 import { requirePermission, writeAuditLog } from '@/lib/auth/permissions'
 import { retryEmailDeliveryById } from '@/lib/leads/service'
 import { leadNoteSchema, leadStatusSchema } from '@/lib/validation/leads'
 import type { ActionResult } from './content'
+
+const uuidSchema = z.string().uuid()
 
 export async function updateLeadStatusAction(
   leadId: string,
@@ -14,6 +17,9 @@ export async function updateLeadStatusAction(
 ): Promise<ActionResult> {
   try {
     const actor = await requirePermission('leads:write')
+    if (!uuidSchema.safeParse(leadId).success) {
+      return { ok: false, error: 'Invalid lead ID.' }
+    }
     const parsed = leadStatusSchema.safeParse(status)
     if (!parsed.success) {
       return { ok: false, error: 'Invalid lead status.' }
@@ -74,6 +80,9 @@ export async function addLeadNoteAction(leadId: string, body: string): Promise<A
 export async function deleteLeadAction(leadId: string): Promise<ActionResult> {
   try {
     const actor = await requirePermission('leads:delete')
+    if (!uuidSchema.safeParse(leadId).success) {
+      return { ok: false, error: 'Invalid lead ID.' }
+    }
     await db.delete(leads).where(eq(leads.id, leadId))
 
     await writeAuditLog({
@@ -95,6 +104,9 @@ export async function retryLeadEmailAction(
 ): Promise<ActionResult<{ status: string; error: string | null }>> {
   try {
     const actor = await requirePermission('email:retry')
+    if (!uuidSchema.safeParse(deliveryId).success) {
+      return { ok: false, error: 'Invalid delivery ID.' }
+    }
     const result = await retryEmailDeliveryById(deliveryId)
 
     await writeAuditLog({

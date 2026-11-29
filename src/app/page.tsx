@@ -21,6 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
       title: 'Stim Solutions — Where Tech Meets Creativity',
       description:
         'Stim Solutions — Where Tech Meets Creativity. A tech-creative agency building bold digital experiences.',
+      alternates: { canonical: '/' },
     }
   }
   try {
@@ -41,6 +42,7 @@ export async function generateMetadata(): Promise<Metadata> {
       title: 'Stim Solutions — Where Tech Meets Creativity',
       description:
         'Stim Solutions — Where Tech Meets Creativity. A tech-creative agency building bold digital experiences.',
+      alternates: { canonical: '/' },
     }
   }
 }
@@ -58,29 +60,53 @@ export default async function HomePage() {
     contact: true,
   }
 
+  const siteUrl =
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000')
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: data.settings.companyName,
+    description: data.settings.seoDescription,
+    url: siteUrl,
+    email: data.settings.contactEmail,
+  }
+
   return (
     <div style={{ background: 'var(--black)', overflowX: 'clip' }}>
-      <Hero
-        companyName={data.settings.companyName}
-        eyebrow={data.settings.heroEyebrow}
-        headline={data.settings.heroHeadline}
-        subheadline={data.settings.heroSubheadline}
-        stats={data.heroStats}
-        visibleSections={visibleSections}
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c'),
+        }}
       />
-      <Marquee items={data.settings.marqueeItems} />
-      <About
-        eyebrow={data.settings.aboutEyebrow}
-        title={data.settings.aboutTitle}
-        text={data.settings.aboutText}
-        decorativeImages={data.settings.decorativeImages}
-      />
-      <Services items={data.services} />
-      <Projects items={data.projects} />
-      <Pricing plans={data.pricingPlans} />
-      <Team members={data.teamMembers} />
-      <Testimonials items={data.testimonials} />
-      <Contact formToken={createContactFormToken()} />
+      <main id="main-content">
+        <Hero
+          companyName={data.settings.companyName}
+          eyebrow={data.settings.heroEyebrow}
+          headline={data.settings.heroHeadline}
+          subheadline={data.settings.heroSubheadline}
+          stats={data.heroStats}
+          visibleSections={visibleSections}
+        />
+        <Marquee items={data.settings.marqueeItems} />
+        <About
+          eyebrow={data.settings.aboutEyebrow}
+          title={data.settings.aboutTitle}
+          text={data.settings.aboutText}
+          decorativeImages={data.settings.decorativeImages}
+        />
+        <Services items={data.services} />
+        <Projects items={data.projects} />
+        <Pricing plans={data.pricingPlans} />
+        <Team members={data.teamMembers} />
+        <Testimonials items={data.testimonials} />
+        <Contact formToken={createContactFormToken()} />
+      </main>
       <Footer
         companyName={data.settings.companyName}
         footerTagline={data.settings.footerTagline}

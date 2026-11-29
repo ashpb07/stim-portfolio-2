@@ -125,9 +125,9 @@ export default function Hero({
         <div style={{ overflow: 'hidden', marginBottom: 28 }}>
           <motion.h1
             className="display hero-gradient"
-            initial={prefersReduced ? false : { opacity: 0, y: 60 }}
-            animate={ready || prefersReduced ? { opacity: 1, y: 0 } : {}}
-            transition={prefersReduced ? { duration: 0 } : { duration: 1, delay: 0.2, ease }}
+            initial={prefersReduced ? false : { y: 24 }}
+            animate={ready || prefersReduced ? { y: 0 } : {}}
+            transition={prefersReduced ? { duration: 0 } : { duration: 0.85, delay: 0.05, ease }}
             style={{ fontSize: 'clamp(3.5rem,11vw,10rem)', textTransform: 'uppercase' }}
           >
             {headlineLines.map((line, idx) => (
@@ -262,7 +262,7 @@ export default function Hero({
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                color: 'rgba(255,255,255,0.42)',
+                color: 'rgba(255,255,255,0.56)',
                 fontSize: 11,
                 letterSpacing: '0.14em',
                 textTransform: 'uppercase',

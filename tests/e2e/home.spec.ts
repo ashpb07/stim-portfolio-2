@@ -34,6 +34,37 @@ test.describe('Public pages & responsiveness', () => {
     await expect(page.getByRole('heading', { name: /project not found/i })).toBeVisible()
   })
 
+  test('serves security headers, legal draft pages, robots.txt, and sitemap.xml without console errors', async ({
+    page,
+    request,
+  }) => {
+    const errors: string[] = []
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text())
+    })
+
+    const privacyRes = await page.goto('/privacy')
+    expect(privacyRes?.headers()['content-security-policy']).toBeTruthy()
+    expect(privacyRes?.headers()['x-content-type-options']).toBe('nosniff')
+    expect(privacyRes?.headers()['x-frame-options']).toBe('DENY')
+    await expect(page.getByText(/DRAFT — Pending Legal Review/i)).toBeVisible()
+
+    await page.goto('/terms')
+    await expect(page.getByText(/DRAFT — Pending Legal Review/i)).toBeVisible()
+
+    const loginRes = await request.get('/login')
+    expect(loginRes.headers()['x-robots-tag']).toContain('noindex')
+
+    const robotsRes = await request.get('/robots.txt')
+    expect(robotsRes.ok()).toBe(true)
+    const robotsTxt = await robotsRes.text()
+    expect(robotsTxt).toContain('Disallow: /admin')
+
+    const sitemapRes = await request.get('/sitemap.xml')
+    expect(sitemapRes.ok()).toBe(true)
+    expect(errors).toEqual([])
+  })
+
   test('renders mobile 360px layout without horizontal overflow and toggles mobile nav', async ({
     page,
     request,

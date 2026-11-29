@@ -17,7 +17,10 @@ export const optionalHttpsUrlSchema = z
   .trim()
   .refine(
     (val) =>
-      val === '' || val.startsWith('https://') || val.startsWith('http://') || val.startsWith('/'),
+      val === '' ||
+      val.startsWith('https://') ||
+      val.startsWith('http://') ||
+      (val.startsWith('/') && !val.startsWith('//')),
     'Must be a valid http(s) URL or relative path.'
   )
 

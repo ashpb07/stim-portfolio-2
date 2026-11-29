@@ -44,7 +44,8 @@ export default function RevealText({ text, style = {} }: RevealTextProps) {
   }
 
   return (
-    <p ref={ref} style={style} aria-label={text}>
+    <p ref={ref} style={style}>
+      <span className="sr-only">{text}</span>
       <span aria-hidden="true">
         {text.split('').map((ch, i) => {
           const n = text.length

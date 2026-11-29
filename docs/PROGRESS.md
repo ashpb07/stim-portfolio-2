@@ -71,5 +71,16 @@ Dev Neon Branch: `ep-misty-field-bib3mfvi` (`ap-southeast-1`)
   - E2E tests covering `/admin/leads`.
 - **Unverified**:
   - Live Resend delivery (`EMAIL_FROM` is `anishprabhu221@gmail.com` with 0 verified Resend domains; `onboarding@resend.dev` is limited to the Resend account owner address).
+
+### Phase 6 — Hardening, SEO, Accessibility & Performance
+
+- **Done**:
+  - Security review: tightened URL validation (`optionalHttpsUrlSchema` blocks `//` protocol-relative URLs), added UUID checks on server action IDs, safe JSON-LD serialization (`<` escaped).
+  - Security headers & strict CSP (`next.config.ts`): CSP allowing `'self'` + required Cloudinary/existing media hosts, HSTS, `nosniff`, `DENY`, `Referrer-Policy`, `Permissions-Policy`, and `X-Robots-Tag: noindex, nofollow` on `/admin/*` and auth routes.
+  - Draft legal pages (`/privacy`, `/terms`) clearly marked for owner review.
+  - SEO (`layout.tsx`, `robots.ts`, `sitemap.ts`, `page.tsx`): `metadataBase`, canonical URLs, Open Graph, robots disallowing `/admin` and `/api`, dynamic sitemap, Organization JSON-LD.
+  - Accessibility: skip-to-content link, `<main id="main-content">` landmark, global `:focus-visible` outlines, fixed `RevealText` ARIA attribute (`sr-only`), and WCAG contrast fixes in ticker & footer.
+  - Performance: deferred offscreen Marquee GIF loading via `IntersectionObserver` with fixed-size placeholders to prevent 44.5 MB initial network payload and main-thread GIF decode work.
+  - `npm audit --omit=dev`: 0 production vulnerabilities (4 moderate dev-only via `drizzle-kit` -> `esbuild`).
 - **Next Step**:
-  - Phase 6: Security hardening, CSP & headers, privacy/terms pages, SEO, accessibility, performance, and `npm audit`.
+  - Phase 7 preparation (`README.md`, `.env.example`, `docs/DEPLOY.md`) and final verification + screenshots.

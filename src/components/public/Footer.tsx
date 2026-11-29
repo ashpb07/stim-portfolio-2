@@ -117,7 +117,7 @@ export default function Footer({
             </div>
             <p
               style={{
-                color: 'rgba(255,255,255,0.45)',
+                color: 'rgba(255,255,255,0.58)',
                 fontSize: 13,
                 lineHeight: 1.7,
                 maxWidth: 240,
@@ -200,7 +200,7 @@ export default function Footer({
             gap: 12,
           }}
         >
-          <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: 12 }}>
+          <span style={{ color: 'rgba(255,255,255,0.56)', fontSize: 12 }}>
             © {new Date().getFullYear()} {companyName}. All rights reserved.
           </span>
           <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
