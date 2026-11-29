@@ -1,18 +1,55 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { motion, useReducedMotion } from 'framer-motion'
 import Penguin from './Penguin'
 
-const NAV_LINKS = ['About', 'Services', 'Projects', 'Pricing', 'Team', 'Contact'] as const
-
-interface NavbarProps {
-  ready: boolean
+export interface VisibleSections {
+  about?: boolean
+  services?: boolean
+  projects?: boolean
+  pricing?: boolean
+  team?: boolean
+  testimonials?: boolean
+  contact?: boolean
 }
 
-export default function Navbar({ ready }: NavbarProps) {
+interface NavbarProps {
+  ready?: boolean
+  companyName?: string
+  visibleSections?: VisibleSections
+  basePath?: '' | '/'
+}
+
+export default function Navbar({
+  ready = true,
+  companyName = 'Stim Solutions',
+  visibleSections = {
+    about: true,
+    services: true,
+    projects: false,
+    pricing: false,
+    team: false,
+    testimonials: false,
+    contact: true,
+  },
+  basePath = '',
+}: NavbarProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const prefersReduced = useReducedMotion()
+
+  const navLinks = [
+    visibleSections.about !== false ? { label: 'About', href: `${basePath}#about` } : null,
+    visibleSections.services !== false ? { label: 'Services', href: `${basePath}#services` } : null,
+    visibleSections.projects ? { label: 'Projects', href: `${basePath}#projects` } : null,
+    visibleSections.pricing ? { label: 'Pricing', href: `${basePath}#pricing` } : null,
+    visibleSections.team ? { label: 'Team', href: `${basePath}#team` } : null,
+    visibleSections.testimonials
+      ? { label: 'Testimonials', href: `${basePath}#testimonials` }
+      : null,
+    visibleSections.contact !== false ? { label: 'Contact', href: `${basePath}#contact` } : null,
+  ].filter((item): item is { label: string; href: string } => item !== null)
 
   return (
     <motion.header
@@ -32,7 +69,16 @@ export default function Navbar({ ready }: NavbarProps) {
           height: 56,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+        <Link
+          href="/"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            flexShrink: 0,
+            textDecoration: 'none',
+          }}
+        >
           <div style={{ width: 28, height: 28 }}>
             <Penguin size={28} />
           </div>
@@ -47,20 +93,20 @@ export default function Navbar({ ready }: NavbarProps) {
               whiteSpace: 'nowrap',
             }}
           >
-            Stim Solutions
+            {companyName}
           </span>
-        </div>
+        </Link>
 
         <nav className="nav-desktop-links" aria-label="Primary">
-          {NAV_LINKS.map((l) => (
-            <a key={l} href={`#${l.toLowerCase()}`} className="nav-link">
-              {l}
+          {navLinks.map((l) => (
+            <a key={l.label} href={l.href} className="nav-link">
+              {l.label}
             </a>
           ))}
         </nav>
 
         <a
-          href="#contact"
+          href={`${basePath}#contact`}
           className="btn-primary nav-desktop-cta"
           style={{ fontSize: 13, padding: '9px 20px' }}
         >
@@ -81,18 +127,13 @@ export default function Navbar({ ready }: NavbarProps) {
 
       {menuOpen && (
         <nav id="mobile-nav-menu" className="nav-mobile-drawer" aria-label="Mobile navigation">
-          {NAV_LINKS.map((l) => (
-            <a
-              key={l}
-              href={`#${l.toLowerCase()}`}
-              className="nav-link"
-              onClick={() => setMenuOpen(false)}
-            >
-              {l}
+          {navLinks.map((l) => (
+            <a key={l.label} href={l.href} className="nav-link" onClick={() => setMenuOpen(false)}>
+              {l.label}
             </a>
           ))}
           <a
-            href="#contact"
+            href={`${basePath}#contact`}
             className="btn-primary"
             style={{ fontSize: 13, padding: '9px 20px', alignSelf: 'flex-start' }}
             onClick={() => setMenuOpen(false)}

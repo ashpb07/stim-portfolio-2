@@ -1,41 +1,92 @@
 'use client'
 
+import Link from 'next/link'
 import Penguin from './Penguin'
+import type { VisibleSections } from './Navbar'
+import type { FooterLinkItem, SocialLinks } from '@/db/schema'
 
-const COLS = [
-  {
-    t: 'Services',
-    ls: [
-      { label: 'Web Design', href: '#services' },
-      { label: 'UI/UX', href: '#services' },
-      { label: 'Mobile Apps', href: '#services' },
-      { label: 'Branding', href: '#services' },
-      { label: 'AI & Automation', href: '#services' },
-    ],
-  },
-  {
-    t: 'Company',
-    ls: [
-      { label: 'About', href: '#about' },
-      { label: 'Projects', href: '#projects' },
-      { label: 'Pricing', href: '#pricing' },
-      { label: 'Team', href: '#team' },
-      { label: 'Contact', href: '#contact' },
-    ],
-  },
-  {
-    t: 'Contact',
-    ls: [
-      { label: 'hello@stimsolutions.com', href: '#contact' },
-      { label: 'www.stimsolutions.com', href: '#contact' },
-      { label: 'Mon–Fri, 9am–6pm', href: null },
-    ],
-  },
-] as const
+interface FooterProps {
+  companyName?: string
+  footerTagline?: string
+  contactEmail?: string
+  contactWebsite?: string
+  contactHours?: string
+  socialLinks?: SocialLinks
+  footerLinks?: FooterLinkItem[]
+  services?: Array<{ name: string }>
+  visibleSections?: VisibleSections
+  basePath?: '' | '/'
+}
 
-const SOCIALS = ['𝕏', 'in', 'Be', 'gh'] as const
+const SOCIAL_META: Array<{ key: keyof SocialLinks; label: string; ariaLabel: string }> = [
+  { key: 'x', label: '𝕏', ariaLabel: 'X (Twitter)' },
+  { key: 'linkedin', label: 'in', ariaLabel: 'LinkedIn' },
+  { key: 'behance', label: 'Be', ariaLabel: 'Behance' },
+  { key: 'github', label: 'gh', ariaLabel: 'GitHub' },
+]
 
-export default function Footer() {
+export default function Footer({
+  companyName = 'Stim Solutions',
+  footerTagline = 'Where tech meets creativity. Building bold digital experiences for ambitious brands worldwide.',
+  contactEmail = 'hello@stimsolutions.com',
+  contactWebsite = 'www.stimsolutions.com',
+  contactHours = 'Mon–Fri, 9am–6pm',
+  socialLinks = {},
+  footerLinks = [
+    { label: 'Privacy Policy', href: '/privacy' },
+    { label: 'Terms of Service', href: '/terms' },
+  ],
+  services = [],
+  visibleSections = {
+    about: true,
+    services: true,
+    projects: false,
+    pricing: false,
+    team: false,
+    testimonials: false,
+    contact: true,
+  },
+  basePath = '',
+}: FooterProps) {
+  const activeSocials = SOCIAL_META.filter(({ key }) => {
+    const val = socialLinks[key]?.trim()
+    return Boolean(val && (val.startsWith('https://') || val.startsWith('http://')))
+  })
+
+  const companyLinks = [
+    visibleSections.about !== false ? { label: 'About', href: `${basePath}#about` } : null,
+    visibleSections.projects ? { label: 'Projects', href: `${basePath}#projects` } : null,
+    visibleSections.pricing ? { label: 'Pricing', href: `${basePath}#pricing` } : null,
+    visibleSections.team ? { label: 'Team', href: `${basePath}#team` } : null,
+    visibleSections.contact !== false ? { label: 'Contact', href: `${basePath}#contact` } : null,
+  ].filter((item): item is { label: string; href: string } => item !== null)
+
+  const serviceLinks = services.slice(0, 5).map((s) => ({
+    label: s.name,
+    href: `${basePath}#services`,
+  }))
+
+  const cols = [
+    serviceLinks.length > 0
+      ? {
+          t: 'Services',
+          ls: serviceLinks,
+        }
+      : null,
+    {
+      t: 'Company',
+      ls: companyLinks,
+    },
+    {
+      t: 'Contact',
+      ls: [
+        { label: contactEmail, href: `${basePath}#contact` },
+        { label: contactWebsite, href: `${basePath}#contact` },
+        { label: contactHours, href: null },
+      ],
+    },
+  ].filter((col): col is NonNullable<typeof col> => col !== null)
+
   return (
     <footer
       style={{
@@ -61,55 +112,51 @@ export default function Footer() {
                   color: 'rgba(255,255,255,0.85)',
                 }}
               >
-                Stim Solutions
+                {companyName}
               </span>
             </div>
             <p
               style={{
-                color: 'rgba(255,255,255,0.28)',
+                color: 'rgba(255,255,255,0.45)',
                 fontSize: 13,
                 lineHeight: 1.7,
                 maxWidth: 240,
                 fontWeight: 300,
               }}
             >
-              Where tech meets creativity. Building bold digital experiences for ambitious brands
-              worldwide.
+              {footerTagline}
             </p>
-            <div style={{ display: 'flex', gap: 8, marginTop: 22 }}>
-              {SOCIALS.map((s) => (
-                <a
-                  key={s}
-                  href="#"
-                  style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: '50%',
-                    border: '1px solid rgba(255,255,255,0.1)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: 11,
-                    color: 'rgba(255,255,255,0.45)',
-                    textDecoration: 'none',
-                    transition: 'border-color 0.2s, color 0.2s',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.borderColor = 'rgba(255,255,255,0.3)'
-                    e.currentTarget.style.color = 'rgba(255,255,255,0.8)'
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.borderColor = 'rgba(255,255,255,0.1)'
-                    e.currentTarget.style.color = 'rgba(255,255,255,0.45)'
-                  }}
-                >
-                  {s}
-                </a>
-              ))}
-            </div>
+            {activeSocials.length > 0 && (
+              <div style={{ display: 'flex', gap: 8, marginTop: 22 }}>
+                {activeSocials.map(({ key, label, ariaLabel }) => (
+                  <a
+                    key={key}
+                    href={socialLinks[key]}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={ariaLabel}
+                    style={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: '50%',
+                      border: '1px solid rgba(255,255,255,0.14)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: 11,
+                      color: 'rgba(255,255,255,0.6)',
+                      textDecoration: 'none',
+                      transition: 'border-color 0.2s, color 0.2s',
+                    }}
+                  >
+                    {label}
+                  </a>
+                ))}
+              </div>
+            )}
           </div>
 
-          {COLS.map(({ t, ls }) => (
+          {cols.map(({ t, ls }) => (
             <div key={t}>
               <div
                 style={{
@@ -117,7 +164,7 @@ export default function Footer() {
                   fontWeight: 600,
                   letterSpacing: '0.12em',
                   textTransform: 'uppercase',
-                  color: 'rgba(255,255,255,0.55)',
+                  color: 'rgba(255,255,255,0.65)',
                   marginBottom: 18,
                 }}
               >
@@ -153,15 +200,28 @@ export default function Footer() {
             gap: 12,
           }}
         >
-          <span style={{ color: 'rgba(255,255,255,0.18)', fontSize: 12 }}>
-            © 2025 Stim Solutions. All rights reserved.
+          <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: 12 }}>
+            © {new Date().getFullYear()} {companyName}. All rights reserved.
           </span>
-          <div style={{ display: 'flex', gap: 20 }}>
-            {['Privacy Policy', 'Terms of Service'].map((l) => (
-              <a key={l} href="#" className="f-link" style={{ fontSize: 12 }}>
-                {l}
-              </a>
-            ))}
+          <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
+            {footerLinks.map((link) =>
+              link.href.startsWith('/') ? (
+                <Link key={link.label} href={link.href} className="f-link" style={{ fontSize: 12 }}>
+                  {link.label}
+                </Link>
+              ) : (
+                <a
+                  key={link.label}
+                  href={link.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="f-link"
+                  style={{ fontSize: 12 }}
+                >
+                  {link.label}
+                </a>
+              )
+            )}
           </div>
         </div>
       </div>

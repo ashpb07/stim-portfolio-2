@@ -1,16 +1,21 @@
 'use client'
 
 import { useRef } from 'react'
-import Image from 'next/image'
+import Link from 'next/link'
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion'
 import FadeIn from '@/components/public/FadeIn'
-import { PROJECTS, type ProjectItem } from '@/data/projects'
+import MediaRenderer from '@/components/public/MediaRenderer'
+import type { PublicProject } from '@/lib/services/public-content'
 
-function ProjectCard({ p, index, total }: { p: ProjectItem; index: number; total: number }) {
+function ProjectCard({ p, index, total }: { p: PublicProject; index: number; total: number }) {
   const ref = useRef<HTMLDivElement>(null)
   const prefersReduced = useReducedMotion()
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] })
   const scale = useTransform(scrollYProgress, [0, 1], [1, 1 - (total - 1 - index) * 0.03])
+
+  const c1a = p.media.find((m) => m.slot === 'c1a') ?? p.media[0]
+  const c1b = p.media.find((m) => m.slot === 'c1b') ?? p.media[1]
+  const c2 = p.media.find((m) => m.slot === 'c2') ?? p.media[2] ?? p.media[0]
 
   return (
     <div ref={ref} style={{ height: '85vh' }}>
@@ -40,11 +45,11 @@ function ProjectCard({ p, index, total }: { p: ProjectItem; index: number; total
               className="display"
               style={{
                 fontSize: 'clamp(2rem,5.5vw,80px)',
-                color: 'rgba(255,255,255,0.12)',
+                color: 'rgba(255,255,255,0.16)',
                 lineHeight: 1,
               }}
             >
-              {p.num}
+              {p.numberLabel}
             </span>
             <div>
               <div
@@ -53,7 +58,7 @@ function ProjectCard({ p, index, total }: { p: ProjectItem; index: number; total
                   fontWeight: 500,
                   letterSpacing: '0.12em',
                   textTransform: 'uppercase',
-                  color: 'rgba(255,255,255,0.35)',
+                  color: 'rgba(255,255,255,0.5)',
                   marginBottom: 4,
                 }}
               >
@@ -61,79 +66,89 @@ function ProjectCard({ p, index, total }: { p: ProjectItem; index: number; total
               </div>
               <div
                 className="display"
-                style={{ fontSize: 'clamp(1rem,2vw,1.75rem)', color: 'rgba(255,255,255,0.9)' }}
+                style={{ fontSize: 'clamp(1rem,2vw,1.75rem)', color: 'rgba(255,255,255,0.92)' }}
               >
-                {p.name}
+                {p.title}
               </div>
             </div>
           </div>
-          <a
-            href="#contact"
+          <Link
+            href={`/projects/${p.slug}`}
             className="btn-secondary"
             style={{ fontSize: 13, padding: '10px 24px' }}
           >
             View Case Study
-          </a>
+          </Link>
         </div>
 
         <div className="divider-d" style={{ margin: '0 clamp(16px,2vw,28px)' }} />
 
         {/* Image grid */}
-        <div className="proj-img-grid">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'clamp(8px,1vw,14px)' }}>
-            <Image
-              src={p.imgs.c1a}
-              alt={`${p.name} preview 1`}
-              width={640}
-              height={400}
-              unoptimized
-              loading="lazy"
-              style={{
-                width: '100%',
-                height: 'clamp(110px,13vw,200px)',
-                objectFit: 'cover',
-                borderRadius: 'clamp(14px,2vw,24px)',
-                display: 'block',
-              }}
-            />
-            <Image
-              src={p.imgs.c1b}
-              alt={`${p.name} preview 2`}
-              width={640}
-              height={480}
-              unoptimized
-              loading="lazy"
-              style={{
-                width: '100%',
-                height: 'clamp(140px,17vw,280px)',
-                objectFit: 'cover',
-                borderRadius: 'clamp(14px,2vw,24px)',
-                display: 'block',
-              }}
-            />
+        {p.media.length > 0 && (
+          <div className="proj-img-grid">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'clamp(8px,1vw,14px)' }}>
+              {c1a && (
+                <MediaRenderer
+                  asset={c1a.asset}
+                  alt={c1a.asset.altText || `${p.title} preview 1`}
+                  width={640}
+                  height={400}
+                  style={{
+                    width: '100%',
+                    height: 'clamp(110px,13vw,200px)',
+                    objectFit: 'cover',
+                    borderRadius: 'clamp(14px,2vw,24px)',
+                    display: 'block',
+                  }}
+                />
+              )}
+              {c1b && (
+                <MediaRenderer
+                  asset={c1b.asset}
+                  alt={c1b.asset.altText || `${p.title} preview 2`}
+                  width={640}
+                  height={480}
+                  style={{
+                    width: '100%',
+                    height: 'clamp(140px,17vw,280px)',
+                    objectFit: 'cover',
+                    borderRadius: 'clamp(14px,2vw,24px)',
+                    display: 'block',
+                  }}
+                />
+              )}
+            </div>
+            {c2 && (
+              <MediaRenderer
+                asset={c2.asset}
+                alt={c2.asset.altText || `${p.title} main showcase`}
+                width={1280}
+                height={900}
+                style={{
+                  width: '100%',
+                  height: 'clamp(260px,32vw,500px)',
+                  objectFit: 'cover',
+                  borderRadius: 'clamp(14px,2vw,24px)',
+                  display: 'block',
+                }}
+              />
+            )}
           </div>
-          <Image
-            src={p.imgs.c2}
-            alt={`${p.name} main showcase`}
-            width={1280}
-            height={900}
-            unoptimized
-            loading="lazy"
-            style={{
-              width: '100%',
-              height: 'clamp(260px,32vw,500px)',
-              objectFit: 'cover',
-              borderRadius: 'clamp(14px,2vw,24px)',
-              display: 'block',
-            }}
-          />
-        </div>
+        )}
       </motion.div>
     </div>
   )
 }
 
-export default function Projects() {
+interface ProjectsProps {
+  items: PublicProject[]
+}
+
+export default function Projects({ items }: ProjectsProps) {
+  if (items.length === 0) {
+    return null
+  }
+
   return (
     <section
       id="projects"
@@ -148,22 +163,41 @@ export default function Projects() {
     >
       <div style={{ maxWidth: 1060, margin: '0 auto' }}>
         <FadeIn>
-          <span className="label" style={{ display: 'inline-block', marginBottom: 16 }}>
-            Our Work
-          </span>
-          <h2
-            className="display hero-gradient"
+          <div
             style={{
-              fontSize: 'clamp(3.5rem,10vw,120px)',
-              textTransform: 'uppercase',
+              display: 'flex',
+              alignItems: 'flex-end',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 16,
               marginBottom: 'clamp(40px,6vw,88px)',
             }}
           >
-            Projects
-          </h2>
+            <div>
+              <span className="label" style={{ display: 'inline-block', marginBottom: 16 }}>
+                Our Work
+              </span>
+              <h2
+                className="display hero-gradient"
+                style={{
+                  fontSize: 'clamp(3.5rem,10vw,120px)',
+                  textTransform: 'uppercase',
+                }}
+              >
+                Projects
+              </h2>
+            </div>
+            <Link
+              href="/projects"
+              className="btn-secondary"
+              style={{ fontSize: 13, padding: '10px 22px' }}
+            >
+              All Case Studies →
+            </Link>
+          </div>
         </FadeIn>
-        {PROJECTS.map((p, i) => (
-          <ProjectCard key={p.num} p={p} index={i} total={PROJECTS.length} />
+        {items.map((p, i) => (
+          <ProjectCard key={p.id} p={p} index={i} total={items.length} />
         ))}
       </div>
     </section>

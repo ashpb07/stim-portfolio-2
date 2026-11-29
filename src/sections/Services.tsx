@@ -1,7 +1,15 @@
 import FadeIn from '@/components/public/FadeIn'
-import { SERVICES } from '@/data/services'
+import type { PublicService } from '@/lib/services/public-content'
 
-export default function Services() {
+interface ServicesProps {
+  items: PublicService[]
+}
+
+export default function Services({ items }: ServicesProps) {
+  if (items.length === 0) {
+    return null
+  }
+
   return (
     <section
       id="services"
@@ -29,8 +37,8 @@ export default function Services() {
           </h2>
         </FadeIn>
 
-        {SERVICES.map(({ num, name, desc }, i) => (
-          <FadeIn key={num} delay={i * 0.07}>
+        {items.map(({ id, numberLabel, name, description }, i) => (
+          <FadeIn key={id} delay={i * 0.07}>
             <div
               className="service-row"
               style={{
@@ -45,14 +53,14 @@ export default function Services() {
                   fontFamily: "var(--font-kanit), 'Kanit', sans-serif",
                   fontSize: 'clamp(2.4rem,6.5vw,96px)',
                   fontWeight: 900,
-                  color: 'rgba(0,0,0,0.1)',
+                  color: 'rgba(0,0,0,0.12)',
                   lineHeight: 1,
                   flexShrink: 0,
                   letterSpacing: '-0.04em',
                   userSelect: 'none',
                 }}
               >
-                {num}
+                {numberLabel}
               </span>
               <div style={{ paddingTop: 'clamp(4px,0.8vw,10px)', flex: 1 }}>
                 <div
@@ -72,16 +80,16 @@ export default function Services() {
                   style={{
                     fontWeight: 300,
                     fontSize: 'clamp(0.85rem,1.25vw,1.05rem)',
-                    color: 'rgba(0,0,0,0.52)',
+                    color: 'rgba(0,0,0,0.62)',
                     lineHeight: 1.65,
                     maxWidth: 580,
                   }}
                 >
-                  {desc}
+                  {description}
                 </div>
               </div>
               <div
-                style={{ flexShrink: 0, paddingTop: 'clamp(4px,0.8vw,10px)', opacity: 0.2 }}
+                style={{ flexShrink: 0, paddingTop: 'clamp(4px,0.8vw,10px)', opacity: 0.25 }}
                 aria-hidden="true"
               >
                 <svg

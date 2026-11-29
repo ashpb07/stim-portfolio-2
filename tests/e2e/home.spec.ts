@@ -1,9 +1,13 @@
 import { test, expect } from '@playwright/test'
 
-test.describe('Home page parity & responsiveness', () => {
-  test('renders desktop home page without console errors or horizontal overflow', async ({
+test.describe('Public pages & responsiveness', () => {
+  test('renders desktop home page and /projects without console errors or horizontal overflow', async ({
     page,
+    request,
   }) => {
+    const health = await request.get('/api/health')
+    test.skip(!health.ok(), 'Skipped when database is not configured (e.g. secretless CI)')
+
     const errors: string[] = []
     page.on('console', (msg) => {
       if (msg.type() === 'error') {
@@ -21,11 +25,22 @@ test.describe('Home page parity & responsiveness', () => {
     )
     expect(overflow).toBe(false)
     expect(errors).toEqual([])
+
+    await page.goto('/projects')
+    await expect(page.getByRole('heading', { name: 'Case Studies', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /case studies coming soon/i })).toBeVisible()
+
+    await page.goto('/projects/non-existent-project-slug')
+    await expect(page.getByRole('heading', { name: /project not found/i })).toBeVisible()
   })
 
   test('renders mobile 360px layout without horizontal overflow and toggles mobile nav', async ({
     page,
+    request,
   }) => {
+    const health = await request.get('/api/health')
+    test.skip(!health.ok(), 'Skipped when database is not configured (e.g. secretless CI)')
+
     await page.setViewportSize({ width: 360, height: 800 })
     await page.goto('/')
 

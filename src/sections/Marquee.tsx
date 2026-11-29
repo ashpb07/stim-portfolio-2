@@ -1,35 +1,55 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import Image from 'next/image'
 import { useReducedMotion } from 'framer-motion'
 import FadeIn from '@/components/public/FadeIn'
-import { GIFS_ROW1, GIFS_ROW2 } from '@/data/gifs'
+import MediaRenderer from '@/components/public/MediaRenderer'
+import type { PublicMarqueeItem } from '@/lib/services/public-content'
 
-function Tile({ src }: { src: string }) {
+interface MarqueeProps {
+  items: PublicMarqueeItem[]
+}
+
+function Tile({ item }: { item: PublicMarqueeItem }) {
   return (
-    <Image
-      src={src}
-      alt=""
+    <MediaRenderer
+      asset={item.asset}
+      alt={item.asset.altText || ''}
       width={420}
       height={270}
-      unoptimized
-      loading="lazy"
       className="mq-tile"
       style={{ width: 'clamp(280px,28vw,420px)', height: 'clamp(180px,18vw,270px)' }}
     />
   )
 }
 
-export default function Marquee() {
+export default function Marquee({ items }: MarqueeProps) {
   const ref = useRef<HTMLElement>(null)
   const [offset, setOffset] = useState(200)
+  const [inView, setInView] = useState(false)
   const prefersReduced = useReducedMotion()
 
   useEffect(() => {
-    if (prefersReduced) {
+    const el = ref.current
+    if (!el) return
+    if (typeof IntersectionObserver === 'undefined') {
       return
     }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setInView(true)
+          observer.disconnect()
+        }
+      },
+      { rootMargin: '300px' }
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (prefersReduced) return
     const fn = () => {
       if (!ref.current) return
       const top = ref.current.getBoundingClientRect().top + window.scrollY
@@ -40,7 +60,17 @@ export default function Marquee() {
     return () => window.removeEventListener('scroll', fn)
   }, [prefersReduced])
 
+  if (items.length === 0) {
+    return null
+  }
+
+  const row1 = items.filter((item) => item.row === 1)
+  const row2 = items.filter((item) => item.row === 2)
   const activeOffset = prefersReduced ? 200 : offset
+
+  // Only duplicate marquee tiles once in/near viewport to reduce initial network payload
+  const row1Loop = inView ? [...row1, ...row1] : row1
+  const row2Loop = inView ? [...row2, ...row2] : row2
 
   return (
     <section
@@ -57,39 +87,41 @@ export default function Marquee() {
         </div>
       </FadeIn>
 
-      {/* Row 1 — moves right */}
-      <div style={{ marginBottom: 12, overflow: 'hidden' }}>
-        <div
-          style={{
-            display: 'flex',
-            gap: 12,
-            width: 'max-content',
-            transform: `translateX(${activeOffset - 200}px)`,
-            willChange: 'transform',
-          }}
-        >
-          {[...GIFS_ROW1, ...GIFS_ROW1, ...GIFS_ROW1].map((s, i) => (
-            <Tile key={`r1-${i}`} src={s} />
-          ))}
+      {row1.length > 0 && (
+        <div style={{ marginBottom: 12, overflow: 'hidden' }}>
+          <div
+            style={{
+              display: 'flex',
+              gap: 12,
+              width: 'max-content',
+              transform: `translateX(${activeOffset - 200}px)`,
+              willChange: prefersReduced ? undefined : 'transform',
+            }}
+          >
+            {row1Loop.map((item, i) => (
+              <Tile key={`r1-${item.id}-${i}`} item={item} />
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* Row 2 — moves left */}
-      <div style={{ overflow: 'hidden' }}>
-        <div
-          style={{
-            display: 'flex',
-            gap: 12,
-            width: 'max-content',
-            transform: `translateX(${-(activeOffset - 200)}px)`,
-            willChange: 'transform',
-          }}
-        >
-          {[...GIFS_ROW2, ...GIFS_ROW2, ...GIFS_ROW2].map((s, i) => (
-            <Tile key={`r2-${i}`} src={s} />
-          ))}
+      {row2.length > 0 && (
+        <div style={{ overflow: 'hidden' }}>
+          <div
+            style={{
+              display: 'flex',
+              gap: 12,
+              width: 'max-content',
+              transform: `translateX(${-(activeOffset - 200)}px)`,
+              willChange: prefersReduced ? undefined : 'transform',
+            }}
+          >
+            {row2Loop.map((item, i) => (
+              <Tile key={`r2-${item.id}-${i}`} item={item} />
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </section>
   )
 }

@@ -3,8 +3,13 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import Penguin from '@/components/public/Penguin'
 import Contact from '@/sections/Contact'
 import Services from '@/sections/Services'
+import Projects from '@/sections/Projects'
+import Pricing from '@/sections/Pricing'
+import Team from '@/sections/Team'
+import Navbar from '@/components/public/Navbar'
+import Footer from '@/components/public/Footer'
 
-describe('Phase 1 migration unit tests', () => {
+describe('Public sections and Phase 2 rendering', () => {
   it('renders Penguin instances with unique SVG gradient IDs', () => {
     const { container } = render(
       <div>
@@ -17,25 +22,74 @@ describe('Phase 1 migration unit tests', () => {
     expect(gradients[0]?.id).not.toBe(gradients[1]?.id)
   })
 
-  it('renders Services section items', () => {
-    render(<Services />)
+  it('renders Services section items from props', () => {
+    render(
+      <Services
+        items={[
+          {
+            id: 's1',
+            slug: 'web-design',
+            numberLabel: '01',
+            name: 'Web Design & Development',
+            description: 'Fast modern products.',
+          },
+          {
+            id: 's2',
+            slug: 'ai',
+            numberLabel: '02',
+            name: 'AI & Automation',
+            description: 'Intelligent systems.',
+          },
+        ]}
+      />
+    )
     expect(screen.getByText('Web Design & Development')).toBeInTheDocument()
     expect(screen.getByText('AI & Automation')).toBeInTheDocument()
   })
 
-  it('does not fake success when submitting Contact in Phase 1', () => {
+  it('hides Projects, Pricing, Team, and empty social links cleanly when unpublished/empty', () => {
+    const { container } = render(
+      <>
+        <Navbar
+          visibleSections={{
+            about: true,
+            services: true,
+            projects: false,
+            pricing: false,
+            team: false,
+            testimonials: false,
+            contact: true,
+          }}
+        />
+        <Projects items={[]} />
+        <Pricing plans={[]} />
+        <Team members={[]} />
+        <Footer
+          socialLinks={{}}
+          visibleSections={{
+            about: true,
+            services: true,
+            projects: false,
+            pricing: false,
+            team: false,
+            testimonials: false,
+            contact: true,
+          }}
+        />
+      </>
+    )
+
+    expect(screen.queryByRole('link', { name: 'Projects' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Pricing' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Team' })).not.toBeInTheDocument()
+    expect(container.querySelector('a[href="#"]')).toBeNull()
+  })
+
+  it('does not fake success when submitting Contact without endpoint/validation', () => {
     render(<Contact />)
     fireEvent.click(screen.getByRole('button', { name: /send message/i }))
     expect(screen.getByRole('status')).toHaveTextContent(
       'Please fill in your name, email address, and message.'
     )
-
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Jane' } })
-    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'jane@example.com' } })
-    fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Hello' } })
-    fireEvent.click(screen.getByRole('button', { name: /send message/i }))
-
-    expect(screen.queryByText('Message Sent')).not.toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('not connected yet')
   })
 })

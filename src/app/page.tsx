@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Hero from '@/sections/Hero'
 import Marquee from '@/sections/Marquee'
 import About from '@/sections/About'
@@ -5,21 +6,91 @@ import Services from '@/sections/Services'
 import Projects from '@/sections/Projects'
 import Pricing from '@/sections/Pricing'
 import Team from '@/sections/Team'
+import Testimonials from '@/sections/Testimonials'
 import Contact from '@/sections/Contact'
 import Footer from '@/components/public/Footer'
+import { getPublicHomeData } from '@/lib/services/public-content'
+import { isDatabaseConfigured } from '@/db'
 
-export default function HomePage() {
+export const dynamic = 'force-dynamic'
+
+export async function generateMetadata(): Promise<Metadata> {
+  if (!isDatabaseConfigured()) {
+    return {
+      title: 'Stim Solutions — Where Tech Meets Creativity',
+      description:
+        'Stim Solutions — Where Tech Meets Creativity. A tech-creative agency building bold digital experiences.',
+    }
+  }
+  try {
+    const { settings } = await getPublicHomeData()
+    return {
+      title: settings.seoTitle,
+      description: settings.seoDescription,
+      alternates: { canonical: '/' },
+      openGraph: {
+        title: settings.seoTitle,
+        description: settings.seoDescription,
+        type: 'website',
+        images: settings.ogImageUrl ? [{ url: settings.ogImageUrl }] : undefined,
+      },
+    }
+  } catch {
+    return {
+      title: 'Stim Solutions — Where Tech Meets Creativity',
+      description:
+        'Stim Solutions — Where Tech Meets Creativity. A tech-creative agency building bold digital experiences.',
+    }
+  }
+}
+
+export default async function HomePage() {
+  const data = await getPublicHomeData()
+
+  const visibleSections = {
+    about: true,
+    services: data.services.length > 0,
+    projects: data.projects.length > 0,
+    pricing: data.pricingPlans.length > 0,
+    team: data.teamMembers.length > 0,
+    testimonials: data.testimonials.length > 0,
+    contact: true,
+  }
+
   return (
     <div style={{ background: 'var(--black)', overflowX: 'clip' }}>
-      <Hero />
-      <Marquee />
-      <About />
-      <Services />
-      <Projects />
-      <Pricing />
-      <Team />
+      <Hero
+        companyName={data.settings.companyName}
+        eyebrow={data.settings.heroEyebrow}
+        headline={data.settings.heroHeadline}
+        subheadline={data.settings.heroSubheadline}
+        stats={data.heroStats}
+        visibleSections={visibleSections}
+      />
+      <Marquee items={data.settings.marqueeItems} />
+      <About
+        eyebrow={data.settings.aboutEyebrow}
+        title={data.settings.aboutTitle}
+        text={data.settings.aboutText}
+        decorativeImages={data.settings.decorativeImages}
+      />
+      <Services items={data.services} />
+      <Projects items={data.projects} />
+      <Pricing plans={data.pricingPlans} />
+      <Team members={data.teamMembers} />
+      <Testimonials items={data.testimonials} />
       <Contact />
-      <Footer />
+      <Footer
+        companyName={data.settings.companyName}
+        footerTagline={data.settings.footerTagline}
+        contactEmail={data.settings.contactEmail}
+        contactWebsite={data.settings.contactWebsite}
+        contactHours={data.settings.contactHours}
+        socialLinks={data.settings.socialLinks}
+        footerLinks={data.settings.footerLinks}
+        services={data.services}
+        visibleSections={visibleSections}
+      />
     </div>
   )
 }
