@@ -32,6 +32,88 @@ Stim Solutions presents agency services and portfolio work publicly, while provi
 | Testing        | Vitest, Testing Library, Playwright |
 | Deployment     | Vercel, Singapore region (`sin1`)   |
 
+## System Architecture
+
+```mermaid
+flowchart LR
+    Visitor[Public Visitor] --> Next[Next.js App Router]
+    Staff[Admin or Editor] --> Next
+
+    Next --> Pages[Public Pages]
+    Next --> Auth[Better Auth]
+    Next --> CMS[Admin Server Actions]
+    Next --> APIs[Protected and Public APIs]
+
+    Auth --> Neon[(Neon PostgreSQL)]
+    CMS --> Neon
+    APIs --> Neon
+
+    Next --> Resend[Resend]
+    Next --> Cloudinary[Cloudinary]
+
+    Neon -->|Pooled runtime| Next
+    Neon -->|Drizzle migrations| Migration[Database Migration CLI]
+```
+
+The Next.js application serves public pages, authentication routes, APIs, and the protected admin workspace. Application reads and writes use the pooled Neon PostgreSQL connection, while schema migrations run through the direct/unpooled connection.
+
+## Contact Submission Flow
+
+```mermaid
+sequenceDiagram
+    actor Visitor
+    participant UI as Contact Section
+    participant API as /api/contact
+    participant DB as Neon PostgreSQL
+    participant Email as Resend
+
+    Visitor->>UI: Submit enquiry
+    UI->>API: GET form token
+    API-->>UI: HMAC-signed form token
+    Visitor->>UI: Complete form
+    UI->>API: POST validated form and token
+    API->>DB: Check database-backed rate limit
+    API->>API: Validate Zod schema, honeypot, and token
+    API->>DB: Persist lead first
+    API->>Email: Send admin notification
+    API->>DB: Record email delivery
+    API->>Email: Send visitor confirmation
+    API->>DB: Record email delivery
+    API-->>UI: Lead ID and delivery statuses
+```
+
+Leads are persisted before email delivery attempts. Resend failures are recorded for retry and do not erase the original lead submission.
+
+## Admin and Deployment Flow
+
+```mermaid
+flowchart TD
+    Commit[Push to feat/fullstack] --> Build[Vercel Build]
+    Build --> Preview[Preview Deployment]
+    Build --> Production[Production Deployment]
+
+    Preview --> PreviewDB[(Preview Neon Branch)]
+    Production --> ProductionDB[(Production Neon Branch)]
+
+    Staff[Staff Session] --> Auth[Better Auth]
+    Auth --> RBAC{Admin or Editor}
+    RBAC -->|Authorized| Admin[Admin Workspace]
+    RBAC -->|Denied| Login[Login or Redirect]
+
+    Admin --> CMS[Content and Lead Actions]
+    Admin --> Media[Signed Media Upload]
+    CMS --> Neon[(Neon PostgreSQL)]
+    Media --> Cloudinary[Cloudinary]
+    Media --> Neon
+
+    Release[Explicit CLI Steps] --> Migration[db:migrate]
+    Release --> Seed[db:seed]
+    Release --> Bootstrap[db:create-admin]
+    Migration --> ProductionDB
+    Seed --> ProductionDB
+    Bootstrap --> ProductionDB
+```
+
 ## Application Areas
 
 ### Public Website
