@@ -209,7 +209,7 @@ export default function AdminNav({ user }: AdminNavProps) {
           }}
         >
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', paddingBottom: 4 }}>
-            Signed in as {user.email}
+            Signed in as {user.name} ({user.role})
           </div>
           {links.map((item) => {
             const active = pathname === item.href

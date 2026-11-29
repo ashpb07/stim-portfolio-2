@@ -82,5 +82,12 @@ Dev Neon Branch: `ep-misty-field-bib3mfvi` (`ap-southeast-1`)
   - Accessibility: skip-to-content link, `<main id="main-content">` landmark, global `:focus-visible` outlines, fixed `RevealText` ARIA attribute (`sr-only`), and WCAG contrast fixes in ticker & footer.
   - Performance: deferred offscreen Marquee GIF loading via `IntersectionObserver` with fixed-size placeholders to prevent 44.5 MB initial network payload and main-thread GIF decode work.
   - `npm audit --omit=dev`: 0 production vulnerabilities (4 moderate dev-only via `drizzle-kit` -> `esbuild`).
+
+### Phase 7 — Deployment Preparation
+
+- **Done**:
+  - Updated `README.md`, `.env.example`, and `docs/DEPLOY.md` covering Vercel `sin1` setup, Preview vs Production env vars, Neon production branch + migrations + first-admin bootstrap, Resend domain verification, rollback, backups, custom domain, and Preview origin safety.
+- **Verified**:
+  - Full `typecheck`, `lint`, `format:check`, `test`, `build`, and `test:e2e` suite on `feat/fullstack`.
 - **Next Step**:
-  - Phase 7 preparation (`README.md`, `.env.example`, `docs/DEPLOY.md`) and final verification + screenshots.
+  - Manual user actions: create Neon production branch, configure Vercel Production/Preview env vars, fix Cloudinary credentials if needed, verify Resend sending domain, review `/privacy` and `/terms`, and promote to production.
