@@ -59,5 +59,17 @@ Dev Neon Branch: `ep-misty-field-bib3mfvi` (`ap-southeast-1`)
   - E2E tests for all `/admin` routes on desktop and 360px mobile.
 - **Unverified**:
   - Live Cloudinary upload/delete end-to-end (blocked by `401 cloud_name mismatch` in `.env.local`).
+
+### Phase 5 — Leads and Email Delivery
+
+- **Done**:
+  - Public contact form (`src/sections/Contact.tsx`, `POST /api/contact`) with shared Zod validation (`src/lib/validation/leads.ts`), hidden honeypot field, HMAC-signed timestamp token (`src/lib/leads/form-token.ts`), and atomic Postgres rate limiting.
+  - Lead-first persistence (`src/lib/leads/service.ts`): saves lead to `leads` first, then sends admin notification (`ADMIN_NOTIFICATION_EMAIL`) and sender confirmation with HTML escaping and CR/LF header-injection stripping (`src/lib/email/resend.ts`), logging all attempts in `email_deliveries`.
+  - Lead Inbox (`/admin/leads`, `src/components/admin/LeadsInboxClient.tsx`, `src/app/admin/actions/leads.ts`): search, status filter, pagination, status updates, internal notes, admin-only delete with confirmation, delivery status + retry send, and formula-safe CSV export (`GET /api/leads/export`, `src/lib/leads/csv.ts`).
+- **Verified**:
+  - Unit & integration tests for Zod validation, signed form tokens, honeypot rejection, rate limiting, lead-first persistence on email error, formula-safe CSV escaping, and unauthenticated export rejection.
+  - E2E tests covering `/admin/leads`.
+- **Unverified**:
+  - Live Resend delivery (`EMAIL_FROM` is `anishprabhu221@gmail.com` with 0 verified Resend domains; `onboarding@resend.dev` is limited to the Resend account owner address).
 - **Next Step**:
-  - Phase 5: Leads and Resend email delivery.
+  - Phase 6: Security hardening, CSP & headers, privacy/terms pages, SEO, accessibility, performance, and `npm audit`.

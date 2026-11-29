@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react'
 import FadeIn from '@/components/public/FadeIn'
+import { contactSubmissionSchema } from '@/lib/validation/leads'
 
 const FIELDS = [
   { label: 'Name', key: 'name', type: 'text', ph: 'Your name', id: 'contact-name' },
@@ -11,18 +12,26 @@ const FIELDS = [
 interface ContactFormState {
   name: string
   email: string
-  type: string
-  msg: string
+  projectType: string
+  message: string
+  website: string
 }
 
-export default function Contact() {
+interface ContactProps {
+  formToken?: string
+}
+
+export default function Contact({ formToken: initialToken = '' }: ContactProps) {
   const [form, setForm] = useState<ContactFormState>({
     name: '',
     email: '',
-    type: '',
-    msg: '',
+    projectType: '',
+    message: '',
+    website: '',
   })
-  const [notice, setNotice] = useState<string | null>(null)
+  const [formToken, setFormToken] = useState(initialToken)
+  const [submitting, setSubmitting] = useState(false)
+  const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
 
   const set =
     (k: keyof ContactFormState) =>
@@ -31,15 +40,80 @@ export default function Contact() {
       if (notice) setNotice(null)
     }
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    if (!form.name.trim() || !form.email.trim() || !form.msg.trim()) {
-      setNotice('Please fill in your name, email address, and message.')
+    setNotice(null)
+
+    const tokenToUse = formToken || 'pending-token'
+    const parsed = contactSubmissionSchema.safeParse({
+      ...form,
+      formToken: tokenToUse,
+    })
+
+    if (!parsed.success) {
+      setNotice({
+        type: 'err',
+        text:
+          parsed.error.issues[0]?.message ??
+          'Please fill in your name, email address, and message.',
+      })
       return
     }
-    setNotice(
-      'Enquiry delivery is not connected yet (scheduled for Phase 5 once the database and email service are configured).'
-    )
+
+    setSubmitting(true)
+    try {
+      let activeToken = formToken
+      if (!activeToken) {
+        const tokRes = await fetch('/api/contact')
+        const tokJson = (await tokRes.json()) as { formToken?: string }
+        activeToken = tokJson.formToken || ''
+        setFormToken(activeToken)
+      }
+
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: parsed.data.name,
+          email: parsed.data.email,
+          projectType: parsed.data.projectType,
+          message: parsed.data.message,
+          website: parsed.data.website,
+          formToken: activeToken,
+        }),
+      })
+
+      const json = (await res.json()) as { ok?: boolean; error?: string }
+      if (!res.ok || !json.ok) {
+        setNotice({
+          type: 'err',
+          text: json.error || 'Could not submit your enquiry. Please try again.',
+        })
+        return
+      }
+
+      setForm({ name: '', email: '', projectType: '', message: '', website: '' })
+      // Refresh form token for any subsequent enquiry
+      try {
+        const nextTok = await fetch('/api/contact')
+        const nextJson = (await nextTok.json()) as { formToken?: string }
+        if (nextJson.formToken) setFormToken(nextJson.formToken)
+      } catch {
+        // Ignore token refresh errors
+      }
+
+      setNotice({
+        type: 'ok',
+        text: 'Thank you — your enquiry has been saved and our team has been notified.',
+      })
+    } catch {
+      setNotice({
+        type: 'err',
+        text: 'Network error submitting your enquiry. Please try again.',
+      })
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -74,7 +148,7 @@ export default function Contact() {
               fontWeight: 300,
               fontSize: 'clamp(0.9rem,1.3vw,1.05rem)',
               lineHeight: 1.7,
-              color: 'rgba(0,0,0,0.48)',
+              color: 'rgba(0,0,0,0.62)',
               maxWidth: 480,
               marginBottom: 'clamp(36px,5vw,60px)',
             }}
@@ -96,13 +170,36 @@ export default function Contact() {
               noValidate
               style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
             >
+              {/* Honeypot field hidden from human users */}
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  left: '-9999px',
+                  width: 1,
+                  height: 1,
+                  overflow: 'hidden',
+                }}
+              >
+                <label htmlFor="contact-website">Website</label>
+                <input
+                  id="contact-website"
+                  name="website"
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={form.website}
+                  onChange={set('website')}
+                />
+              </div>
+
               <div className="contact-row">
                 {FIELDS.map(({ label, key, type, ph, id }) => (
                   <div key={key}>
                     <label
                       htmlFor={id}
                       style={{
-                        color: 'rgba(255,255,255,0.35)',
+                        color: 'rgba(255,255,255,0.55)',
                         fontSize: 11,
                         fontWeight: 500,
                         letterSpacing: '0.1em',
@@ -117,6 +214,7 @@ export default function Contact() {
                       id={id}
                       name={key}
                       type={type}
+                      required
                       placeholder={ph}
                       value={form[key]}
                       onChange={set(key)}
@@ -130,7 +228,7 @@ export default function Contact() {
                 <label
                   htmlFor="contact-type"
                   style={{
-                    color: 'rgba(255,255,255,0.35)',
+                    color: 'rgba(255,255,255,0.55)',
                     fontSize: 11,
                     fontWeight: 500,
                     letterSpacing: '0.1em',
@@ -143,11 +241,11 @@ export default function Contact() {
                 </label>
                 <input
                   id="contact-type"
-                  name="type"
+                  name="projectType"
                   type="text"
                   placeholder="Web Design, Mobile App, Branding…"
-                  value={form.type}
-                  onChange={set('type')}
+                  value={form.projectType}
+                  onChange={set('projectType')}
                   className="c-input"
                 />
               </div>
@@ -156,7 +254,7 @@ export default function Contact() {
                 <label
                   htmlFor="contact-msg"
                   style={{
-                    color: 'rgba(255,255,255,0.35)',
+                    color: 'rgba(255,255,255,0.55)',
                     fontSize: 11,
                     fontWeight: 500,
                     letterSpacing: '0.1em',
@@ -169,10 +267,11 @@ export default function Contact() {
                 </label>
                 <textarea
                   id="contact-msg"
-                  name="msg"
+                  name="message"
+                  required
                   placeholder="Tell us about your project, goals, and timeline…"
-                  value={form.msg}
-                  onChange={set('msg')}
+                  value={form.message}
+                  onChange={set('message')}
                   rows={5}
                   className="c-input"
                 />
@@ -180,25 +279,26 @@ export default function Contact() {
 
               {notice && (
                 <p
-                  role="status"
+                  role={notice.type === 'err' ? 'alert' : 'status'}
                   style={{
-                    color: 'rgba(255,255,255,0.75)',
+                    color: notice.type === 'err' ? '#fca5a5' : '#86efac',
                     fontSize: 13,
                     fontWeight: 400,
                     paddingTop: 4,
                   }}
                 >
-                  {notice}
+                  {notice.text}
                 </p>
               )}
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 8 }}>
                 <button
                   type="submit"
+                  disabled={submitting}
                   className="btn-primary"
                   style={{ fontSize: 14, padding: '13px 32px' }}
                 >
-                  Send Message →
+                  {submitting ? 'Sending…' : 'Send Message →'}
                 </button>
               </div>
             </form>

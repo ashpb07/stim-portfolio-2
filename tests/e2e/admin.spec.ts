@@ -24,6 +24,7 @@ test.describe('Admin dashboard navigation & responsiveness', () => {
       { path: '/admin/projects', heading: /projects & case studies/i },
       { path: '/admin/content', heading: /content cms/i },
       { path: '/admin/media', heading: /media library/i },
+      { path: '/admin/leads', heading: /lead inbox/i },
       { path: '/admin/settings', heading: /site settings/i },
       { path: '/admin/users', heading: /users & invitations/i },
       { path: '/admin/audit', heading: /audit log/i },

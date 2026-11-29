@@ -85,11 +85,11 @@ describe('Public sections and Phase 2 rendering', () => {
     expect(container.querySelector('a[href="#"]')).toBeNull()
   })
 
-  it('does not fake success when submitting Contact without endpoint/validation', () => {
-    render(<Contact />)
+  it('validates Contact inputs with Zod without faking success', () => {
+    render(<Contact formToken="1700000000000.abcdef" />)
     fireEvent.click(screen.getByRole('button', { name: /send message/i }))
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Please fill in your name, email address, and message.'
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Please enter your name (at least 2 characters).'
     )
   })
 })

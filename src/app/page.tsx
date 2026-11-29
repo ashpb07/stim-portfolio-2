@@ -10,6 +10,7 @@ import Testimonials from '@/sections/Testimonials'
 import Contact from '@/sections/Contact'
 import Footer from '@/components/public/Footer'
 import { getPublicHomeData } from '@/lib/services/public-content'
+import { createContactFormToken } from '@/lib/leads/form-token'
 import { isDatabaseConfigured } from '@/db'
 
 export const dynamic = 'force-dynamic'
@@ -79,7 +80,7 @@ export default async function HomePage() {
       <Pricing plans={data.pricingPlans} />
       <Team members={data.teamMembers} />
       <Testimonials items={data.testimonials} />
-      <Contact />
+      <Contact formToken={createContactFormToken()} />
       <Footer
         companyName={data.settings.companyName}
         footerTagline={data.settings.footerTagline}
