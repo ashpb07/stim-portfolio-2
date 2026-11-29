@@ -146,8 +146,8 @@ export default function LeadsInboxClient({
             Lead Inbox
           </h1>
           <p style={{ color: 'rgba(255,255,255,0.58)', fontSize: 14 }}>
-            {totalCount} enquiry{totalCount === 1 ? '' : 's'}. Review messages, update status, add
-            internal notes, retry failed emails, or export CSV.
+            {totalCount} {totalCount === 1 ? 'enquiry' : 'enquiries'}. Review messages, update
+            status, add internal notes, retry failed emails, or export CSV.
           </p>
         </div>
         <a href={exportUrl} className="btn-secondary" style={{ fontSize: 13 }}>

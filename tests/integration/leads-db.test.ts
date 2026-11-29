@@ -19,6 +19,15 @@ describe.skipIf(!hasDb)(
       const { setCustomEmailSenderForTests } = await import('@/lib/email/resend')
       setCustomEmailSenderForTests(null)
       const { db, emailDeliveries, leads, rateLimits } = await import('@/db')
+      const { inArray } = await import('drizzle-orm')
+      const testLeads = await db
+        .select({ id: leads.id })
+        .from(leads)
+        .where(like(leads.email, `${testPrefix}%`))
+      const testLeadIds = testLeads.map((l) => l.id)
+      if (testLeadIds.length > 0) {
+        await db.delete(emailDeliveries).where(inArray(emailDeliveries.leadId, testLeadIds))
+      }
       await db.delete(emailDeliveries).where(like(emailDeliveries.recipientEmail, `${testPrefix}%`))
       await db.delete(leads).where(like(leads.email, `${testPrefix}%`))
       await db.delete(rateLimits).where(like(rateLimits.key, 'contact:submit:%'))
