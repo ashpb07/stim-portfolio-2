@@ -1,6 +1,11 @@
 import { eq } from 'drizzle-orm'
 import { db, emailDeliveries, leads } from '@/db'
-import { escapeHtml, sanitizeEmailHeader, sendTrackedEmail } from '@/lib/email/resend'
+import {
+  buildEmailBrandHeader,
+  escapeHtml,
+  sanitizeEmailHeader,
+  sendTrackedEmail,
+} from '@/lib/email/resend'
 
 export function buildLeadAdminNotificationEmail(lead: {
   id: string
@@ -14,39 +19,47 @@ export function buildLeadAdminNotificationEmail(lead: {
   const safeType = escapeHtml(lead.projectType || 'Not specified')
   const safeMsg = escapeHtml(lead.message).replaceAll('\n', '<br />')
   const subject = sanitizeEmailHeader(`New Stim Solutions enquiry from ${lead.name}`)
+  const header = buildEmailBrandHeader()
 
   return {
     subject,
     html: `
-      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 580px; margin: 0 auto; padding: 24px; color: #111;">
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 580px; margin: 0 auto; padding: 24px; color: #111; background: #ffffff;">
+        ${header}
         <h2 style="margin: 0 0 14px;">New Project Enquiry</h2>
         <p><strong>Name:</strong> ${safeName}</p>
         <p><strong>Email:</strong> ${safeEmail}</p>
         <p><strong>Project Type:</strong> ${safeType}</p>
         <p><strong>Message:</strong></p>
         <div style="background: #f5f5f7; padding: 14px; border-radius: 10px; line-height: 1.6;">${safeMsg}</div>
-        <p style="font-size: 12px; color: #666; margin-top: 18px;">Lead ID: ${escapeHtml(lead.id)}</p>
+        <p style="font-size: 12px; color: #666; margin-top: 18px; border-top: 1px solid #eee; padding-top: 12px;">
+          Stim Solutions — Build. Scale. Grow. · Lead ID: ${escapeHtml(lead.id)}
+        </p>
       </div>
     `,
-    text: `New Project Enquiry\n\nName: ${lead.name}\nEmail: ${lead.email}\nProject Type: ${lead.projectType || 'Not specified'}\n\nMessage:\n${lead.message}\n\nLead ID: ${lead.id}`,
+    text: `Stim Solutions — Build. Scale. Grow.\nNew Project Enquiry\n\nName: ${lead.name}\nEmail: ${lead.email}\nProject Type: ${lead.projectType || 'Not specified'}\n\nMessage:\n${lead.message}\n\nLead ID: ${lead.id}`,
   }
 }
 
 export function buildLeadConfirmationEmail(lead: { name: string; projectType: string }) {
   const safeName = escapeHtml(lead.name)
   const safeType = escapeHtml(lead.projectType || 'your project')
+  const header = buildEmailBrandHeader()
   return {
     subject: 'We received your enquiry — Stim Solutions',
     html: `
-      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #111;">
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #111; background: #ffffff;">
+        ${header}
         <h2 style="margin: 0 0 12px;">Thank you, ${safeName}</h2>
         <p style="line-height: 1.6;">
           We have received your message regarding <strong>${safeType}</strong>. Our team will review your details and respond within 24 hours.
         </p>
-        <p style="font-size: 13px; color: #666; margin-top: 24px;">Stim Solutions — Where Tech Meets Creativity</p>
+        <p style="font-size: 12px; color: #666; margin-top: 24px; border-top: 1px solid #eee; padding-top: 12px;">
+          Stim Solutions — Build. Scale. Grow.
+        </p>
       </div>
     `,
-    text: `Hi ${lead.name},\n\nThank you for contacting Stim Solutions regarding ${lead.projectType || 'your project'}. We have received your message and will get back to you within 24 hours.\n\n— Stim Solutions`,
+    text: `Stim Solutions — Build. Scale. Grow.\n\nHi ${lead.name},\n\nThank you for contacting Stim Solutions regarding ${lead.projectType || 'your project'}. We have received your message and will get back to you within 24 hours.\n\n— Stim Solutions`,
   }
 }
 

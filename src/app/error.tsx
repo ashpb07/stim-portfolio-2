@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import BrandIconLink from '@/components/public/BrandIconLink'
 
 export default function GlobalError({
   error,
@@ -31,9 +32,12 @@ export default function GlobalError({
           textAlign: 'center',
         }}
       >
-        <span className="label" style={{ display: 'inline-block', marginBottom: 12 }}>
-          Service Unavailable
-        </span>
+        <BrandIconLink />
+        <div>
+          <span className="label" style={{ display: 'inline-block', marginBottom: 12 }}>
+            Service Unavailable
+          </span>
+        </div>
         <h1 className="display" style={{ fontSize: 'clamp(2rem,5vw,3rem)', marginBottom: 12 }}>
           Unable to Load Content
         </h1>

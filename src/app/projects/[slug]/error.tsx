@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import BrandIconLink from '@/components/public/BrandIconLink'
 
 export default function ProjectDetailError({
   error,
@@ -25,6 +26,7 @@ export default function ProjectDetailError({
         className="glass-dark"
         style={{ maxWidth: 480, width: '100%', borderRadius: 24, padding: 32, textAlign: 'center' }}
       >
+        <BrandIconLink />
         <h1 className="display" style={{ fontSize: '2rem', marginBottom: 12 }}>
           Unable to Load Project
         </h1>

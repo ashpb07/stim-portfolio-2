@@ -1,6 +1,6 @@
+import Image from 'next/image'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import Penguin from '@/components/public/Penguin'
 
 interface AuthShellProps {
   title: string
@@ -41,25 +41,21 @@ export default function AuthShell({ title, subtitle, children }: AuthShellProps)
           <Link
             href="/"
             style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 10,
+              display: 'inline-block',
               textDecoration: 'none',
+              background: 'rgba(245, 245, 247, 0.96)',
+              borderRadius: 20,
+              padding: '14px 24px',
             }}
           >
-            <Penguin size={32} />
-            <span
-              style={{
-                fontFamily: "var(--font-kanit), 'Kanit', sans-serif",
-                fontWeight: 700,
-                fontSize: 15,
-                letterSpacing: '0.1em',
-                textTransform: 'uppercase',
-                color: 'rgba(255,255,255,0.92)',
-              }}
-            >
-              Stim Solutions
-            </span>
+            <Image
+              src="/brand/generated/logo-full.png"
+              alt="Stim Solutions — Build. Scale. Grow."
+              width={371}
+              height={320}
+              unoptimized
+              style={{ width: 148, height: 'auto', display: 'block' }}
+            />
           </Link>
         </div>
 
@@ -73,14 +69,7 @@ export default function AuthShell({ title, subtitle, children }: AuthShellProps)
           <h1 className="display" style={{ fontSize: '2rem', marginBottom: 8 }}>
             {title}
           </h1>
-          <p
-            style={{
-              color: 'rgba(255,255,255,0.58)',
-              fontSize: 14,
-              lineHeight: 1.6,
-              marginBottom: 24,
-            }}
-          >
+          <p style={{ color: 'rgba(255,255,255,0.58)', fontSize: 14, lineHeight: 1.6, marginBottom: 24 }}>
             {subtitle}
           </p>
           {children}

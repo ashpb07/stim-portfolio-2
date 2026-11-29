@@ -18,9 +18,12 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: '#050507', color: 'var(--white)' }}>
+    <div
+      className="flex flex-col lg:flex-row"
+      style={{ minHeight: '100vh', background: '#050507', color: 'var(--white)' }}
+    >
       <AdminNav user={actor.user} />
-      <main style={{ maxWidth: 1320, margin: '0 auto', padding: '28px 16px 64px' }}>
+      <main style={{ flex: 1, minWidth: 0, maxWidth: 1240, padding: '28px 20px 64px' }}>
         {children}
       </main>
     </div>

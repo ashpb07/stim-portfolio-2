@@ -1,7 +1,7 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
-import Penguin from './Penguin'
 import type { VisibleSections } from './Navbar'
 import type { FooterLinkItem, SocialLinks } from '@/db/schema'
 
@@ -27,7 +27,7 @@ const SOCIAL_META: Array<{ key: keyof SocialLinks; label: string; ariaLabel: str
 
 export default function Footer({
   companyName = 'Stim Solutions',
-  footerTagline = 'Where tech meets creativity. Building bold digital experiences for ambitious brands worldwide.',
+  footerTagline = 'Build. Scale. Grow. Building bold digital experiences for ambitious brands worldwide.',
   contactEmail = 'hello@stimsolutions.com',
   contactWebsite = 'www.stimsolutions.com',
   contactHours = 'Mon–Fri, 9am–6pm',
@@ -98,29 +98,33 @@ export default function Footer({
       <div style={{ maxWidth: 1060, margin: '0 auto' }}>
         <div className="footer-grid">
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 18 }}>
-              <div style={{ width: 28, height: 28 }}>
-                <Penguin size={28} />
-              </div>
-              <span
-                style={{
-                  fontFamily: "var(--font-kanit), 'Kanit', sans-serif",
-                  fontWeight: 700,
-                  fontSize: 13,
-                  letterSpacing: '0.12em',
-                  textTransform: 'uppercase',
-                  color: 'rgba(255,255,255,0.85)',
-                }}
-              >
-                {companyName}
-              </span>
-            </div>
+            <Link
+              href="/"
+              style={{
+                display: 'inline-block',
+                background: 'rgba(245, 245, 247, 0.94)',
+                borderRadius: 14,
+                padding: '10px 14px',
+                marginBottom: 18,
+                textDecoration: 'none',
+                maxWidth: '100%',
+              }}
+            >
+              <Image
+                src="/brand/generated/wordmark-tagline.png"
+                alt={`${companyName} — Build. Scale. Grow.`}
+                width={520}
+                height={86}
+                unoptimized
+                style={{ width: 'min(210px, 100%)', height: 'auto', display: 'block' }}
+              />
+            </Link>
             <p
               style={{
                 color: 'rgba(255,255,255,0.58)',
                 fontSize: 13,
                 lineHeight: 1.7,
-                maxWidth: 240,
+                maxWidth: 260,
                 fontWeight: 300,
               }}
             >

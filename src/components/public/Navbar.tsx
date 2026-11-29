@@ -1,9 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import Image from 'next/image'
 import Link from 'next/link'
 import { motion, useReducedMotion } from 'framer-motion'
-import Penguin from './Penguin'
 
 export interface VisibleSections {
   about?: boolean
@@ -57,7 +57,7 @@ export default function Navbar({
       initial={prefersReduced ? false : { opacity: 0, y: -10 }}
       animate={ready || prefersReduced ? { opacity: 1, y: 0 } : {}}
       transition={prefersReduced ? { duration: 0 } : { duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-      style={{ position: 'sticky', top: 0, zIndex: 100, padding: '0 clamp(20px,4vw,52px)' }}
+      style={{ position: 'sticky', top: 0, zIndex: 100, padding: '0 clamp(14px,4vw,52px)' }}
     >
       <div
         style={{
@@ -66,35 +66,51 @@ export default function Navbar({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          height: 56,
+          height: 58,
+          gap: 10,
         }}
       >
         <Link
           href="/"
+          aria-label={`${companyName} home`}
+          className="brand-pill-nav"
           style={{
-            display: 'flex',
+            display: 'inline-flex',
             alignItems: 'center',
-            gap: 10,
-            flexShrink: 0,
+            gap: 8,
+            flexShrink: 1,
+            minWidth: 0,
             textDecoration: 'none',
+            background: 'rgba(245, 245, 247, 0.94)',
+            border: '1px solid rgba(255,255,255,0.22)',
+            borderRadius: 999,
+            padding: '5px 12px 5px 8px',
           }}
         >
-          <div style={{ width: 28, height: 28 }}>
-            <Penguin size={28} />
-          </div>
-          <span
+          <Image
+            src="/brand/generated/icon-64.png"
+            alt=""
+            width={26}
+            height={26}
+            priority
+            unoptimized
+            style={{ width: 26, height: 26, display: 'block', flexShrink: 0 }}
+          />
+          <Image
+            src="/brand/generated/wordmark.png"
+            alt={companyName}
+            width={440}
+            height={40}
+            priority
+            unoptimized
             style={{
-              fontFamily: "var(--font-kanit), 'Kanit', sans-serif",
-              fontWeight: 700,
-              fontSize: 14,
-              letterSpacing: '0.1em',
-              textTransform: 'uppercase',
-              color: 'rgba(255,255,255,0.9)',
-              whiteSpace: 'nowrap',
+              height: 14,
+              width: 'auto',
+              maxWidth: 'clamp(112px, 34vw, 154px)',
+              objectFit: 'contain',
+              display: 'block',
             }}
-          >
-            {companyName}
-          </span>
+          />
         </Link>
 
         <nav className="nav-desktop-links" aria-label="Primary">
@@ -127,8 +143,46 @@ export default function Navbar({
 
       {menuOpen && (
         <nav id="mobile-nav-menu" className="nav-mobile-drawer" aria-label="Mobile navigation">
+          <Link
+            href="/"
+            onClick={() => setMenuOpen(false)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              alignSelf: 'flex-start',
+              textDecoration: 'none',
+              background: 'rgba(245, 245, 247, 0.94)',
+              borderRadius: 999,
+              padding: '5px 12px 5px 8px',
+              marginBottom: 4,
+            }}
+          >
+            <Image
+              src="/brand/generated/icon-64.png"
+              alt=""
+              width={22}
+              height={22}
+              unoptimized
+              style={{ width: 22, height: 22, display: 'block', flexShrink: 0 }}
+            />
+            <Image
+              src="/brand/generated/wordmark.png"
+              alt=""
+              width={440}
+              height={40}
+              unoptimized
+              style={{ height: 12, width: 'auto', display: 'block' }}
+            />
+          </Link>
+
           {navLinks.map((l) => (
-            <a key={l.label} href={l.href} className="nav-link" onClick={() => setMenuOpen(false)}>
+            <a
+              key={l.label}
+              href={l.href}
+              className="nav-link"
+              onClick={() => setMenuOpen(false)}
+            >
               {l.label}
             </a>
           ))}
