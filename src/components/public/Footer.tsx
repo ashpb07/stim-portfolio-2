@@ -3,9 +3,34 @@
 import Penguin from './Penguin'
 
 const COLS = [
-  { t: 'Services', ls: ['Web Design', 'UI/UX', 'Mobile Apps', 'Branding', 'AI & Automation'] },
-  { t: 'Company', ls: ['About', 'Projects', 'Pricing', 'Careers', 'Blog'] },
-  { t: 'Contact', ls: ['hello@stimsolutions.com', 'www.stimsolutions.com', 'Mon–Fri, 9am–6pm'] },
+  {
+    t: 'Services',
+    ls: [
+      { label: 'Web Design', href: '#services' },
+      { label: 'UI/UX', href: '#services' },
+      { label: 'Mobile Apps', href: '#services' },
+      { label: 'Branding', href: '#services' },
+      { label: 'AI & Automation', href: '#services' },
+    ],
+  },
+  {
+    t: 'Company',
+    ls: [
+      { label: 'About', href: '#about' },
+      { label: 'Projects', href: '#projects' },
+      { label: 'Pricing', href: '#pricing' },
+      { label: 'Team', href: '#team' },
+      { label: 'Contact', href: '#contact' },
+    ],
+  },
+  {
+    t: 'Contact',
+    ls: [
+      { label: 'hello@stimsolutions.com', href: '#contact' },
+      { label: 'www.stimsolutions.com', href: '#contact' },
+      { label: 'Mon–Fri, 9am–6pm', href: null },
+    ],
+  },
 ] as const
 
 const SOCIALS = ['𝕏', 'in', 'Be', 'gh'] as const
@@ -99,11 +124,17 @@ export default function Footer() {
                 {t}
               </div>
               <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {ls.map((l) => (
-                  <li key={l}>
-                    <a href="#" className="f-link">
-                      {l}
-                    </a>
+                {ls.map(({ label, href }) => (
+                  <li key={label}>
+                    {href ? (
+                      <a href={href} className="f-link">
+                        {label}
+                      </a>
+                    ) : (
+                      <span className="f-link" style={{ cursor: 'default' }}>
+                        {label}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>
