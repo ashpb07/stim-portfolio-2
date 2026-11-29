@@ -9,6 +9,8 @@ import {
   getPublicHomeData,
   getPublishedProjectBySlug,
 } from '@/lib/services/public-content'
+import { getOptionalSession } from '@/lib/auth/permissions'
+import { hasPermission } from '@/lib/auth/permissions'
 
 export const dynamic = 'force-dynamic'
 
@@ -47,19 +49,20 @@ export async function generateMetadata({
 export default async function ProjectDetailPage({ params, searchParams }: ProjectDetailProps) {
   const { slug } = await params
   const { preview } = await searchParams
-  const isPreview = preview === '1'
+  const wantsPreview = preview === '1'
+  const actor = wantsPreview ? await getOptionalSession() : null
+  const canPreview = Boolean(actor && hasPermission(actor.user.role, 'content:read'))
 
   const [homeData, project] = await Promise.all([
     getPublicHomeData(),
-    isPreview ? getProjectForPreview(slug) : getPublishedProjectBySlug(slug),
+    canPreview ? getProjectForPreview(slug) : getPublishedProjectBySlug(slug),
   ])
 
   if (!project) {
     notFound()
   }
 
-  // Drafts are only viewable in preview mode (Phase 3 wires admin/editor session check here)
-  if (project.status !== 'published' && !isPreview) {
+  if (project.status !== 'published' && !canPreview) {
     notFound()
   }
 
