@@ -162,6 +162,32 @@ export async function sendTrackedEmail(
   }
 }
 
+export function getEmailSiteUrl(): string {
+  const raw =
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+    process.env.BETTER_AUTH_URL?.trim() ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000')
+  return raw.replace(/\/$/, '')
+}
+
+export function buildEmailBrandHeader(siteUrl: string = getEmailSiteUrl()): string {
+  const logoSrc = escapeHtml(`${siteUrl}/brand/generated/logo-full.png`)
+  const safeSiteUrl = escapeHtml(siteUrl)
+  return `
+    <div style="background: #f5f5f7; border-radius: 14px; padding: 18px 20px; text-align: center; margin-bottom: 20px;">
+      <a href="${safeSiteUrl}" style="text-decoration: none; color: #0b224b; font-weight: 700; font-size: 16px;">
+        <img
+          src="${logoSrc}"
+          alt="Stim Solutions — Build. Scale. Grow."
+          width="148"
+          height="128"
+          style="display: block; margin: 0 auto; border: 0; width: 148px; height: auto;"
+        />
+      </a>
+    </div>
+  `
+}
+
 export function buildPasswordResetEmail(
   resetUrl: string,
   recipientName: string
@@ -172,10 +198,12 @@ export function buildPasswordResetEmail(
 } {
   const safeName = escapeHtml(recipientName || 'there')
   const safeUrl = escapeHtml(resetUrl)
+  const header = buildEmailBrandHeader()
   return {
     subject: 'Reset your Stim Solutions password',
     html: `
-      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #111;">
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #111; background: #ffffff;">
+        ${header}
         <h2 style="margin: 0 0 12px;">Password Reset Request</h2>
         <p style="line-height: 1.6;">Hi ${safeName},</p>
         <p style="line-height: 1.6;">We received a request to reset your password for your Stim Solutions admin account.</p>
@@ -187,9 +215,12 @@ export function buildPasswordResetEmail(
         <p style="font-size: 13px; color: #555; line-height: 1.5;">
           If you did not request this, you can safely ignore this email. This link expires automatically.
         </p>
+        <p style="font-size: 12px; color: #666; margin-top: 20px; border-top: 1px solid #eee; padding-top: 12px;">
+          Stim Solutions — Build. Scale. Grow.
+        </p>
       </div>
     `,
-    text: `Hi ${recipientName || 'there'},\n\nReset your Stim Solutions password using this link:\n${resetUrl}\n\nIf you did not request this, you can ignore this email.`,
+    text: `Stim Solutions — Build. Scale. Grow.\n\nHi ${recipientName || 'there'},\n\nReset your Stim Solutions password using this link:\n${resetUrl}\n\nIf you did not request this, you can ignore this email.`,
   }
 }
 
@@ -205,10 +236,12 @@ export function buildInvitationEmail(
   const safeRole = escapeHtml(role)
   const safeInviter = escapeHtml(inviterName)
   const safeUrl = escapeHtml(inviteUrl)
+  const header = buildEmailBrandHeader()
   return {
     subject: 'You are invited to Stim Solutions Admin',
     html: `
-      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #111;">
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; color: #111; background: #ffffff;">
+        ${header}
         <h2 style="margin: 0 0 12px;">Stim Solutions Team Invitation</h2>
         <p style="line-height: 1.6;">${safeInviter} invited you to join Stim Solutions as an <strong>${safeRole}</strong>.</p>
         <p style="margin: 24px 0;">
@@ -219,8 +252,11 @@ export function buildInvitationEmail(
         <p style="font-size: 13px; color: #555; line-height: 1.5;">
           This invitation link is single-use and expires in 48 hours.
         </p>
+        <p style="font-size: 12px; color: #666; margin-top: 20px; border-top: 1px solid #eee; padding-top: 12px;">
+          Stim Solutions — Build. Scale. Grow.
+        </p>
       </div>
     `,
-    text: `${inviterName} invited you to join Stim Solutions as an ${role}.\n\nAccept your single-use invitation here (expires in 48 hours):\n${inviteUrl}`,
+    text: `Stim Solutions — Build. Scale. Grow.\n\n${inviterName} invited you to join Stim Solutions as an ${role}.\n\nAccept your single-use invitation here (expires in 48 hours):\n${inviteUrl}`,
   }
 }

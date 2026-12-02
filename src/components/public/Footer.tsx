@@ -116,7 +116,7 @@ export default function Footer({
                 width={520}
                 height={86}
                 unoptimized
-                style={{ width: 'min(210px, 100%)', height: 'auto', display: 'block' }}
+                style={{ width: 204, maxWidth: '100%', height: 'auto', display: 'block' }}
               />
             </Link>
             <p

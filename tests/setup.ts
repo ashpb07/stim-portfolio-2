@@ -1,4 +1,12 @@
 import '@testing-library/jest-dom/vitest'
+import { afterEach } from 'vitest'
+import { cleanup } from '@testing-library/react'
+
+if (typeof window !== 'undefined') {
+  afterEach(() => {
+    cleanup()
+  })
+}
 
 class MockIntersectionObserver implements IntersectionObserver {
   readonly root: Element | Document | null = null

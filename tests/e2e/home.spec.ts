@@ -62,6 +62,26 @@ test.describe('Public pages & responsiveness', () => {
 
     const sitemapRes = await request.get('/sitemap.xml')
     expect(sitemapRes.ok()).toBe(true)
+
+    const manifestRes = await request.get('/manifest.webmanifest')
+    expect(manifestRes.ok()).toBe(true)
+    const manifestJson = (await manifestRes.json()) as {
+      name: string
+      icons: Array<{ src: string }>
+    }
+    expect(manifestJson.name).toBe('Stim Solutions')
+    expect(manifestJson.icons.some((i) => i.src.includes('icon-512-maskable.png'))).toBe(true)
+
+    for (const assetPath of [
+      '/brand/generated/favicon.ico',
+      '/brand/generated/icon-32.png',
+      '/brand/generated/apple-touch-icon.png',
+      '/brand/generated/og-image.png',
+    ]) {
+      const assetRes = await request.get(assetPath)
+      expect(assetRes.ok()).toBe(true)
+    }
+
     expect(errors).toEqual([])
   })
 

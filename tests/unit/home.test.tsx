@@ -8,8 +8,10 @@ import Pricing from '@/sections/Pricing'
 import Team from '@/sections/Team'
 import Navbar from '@/components/public/Navbar'
 import Footer from '@/components/public/Footer'
+import { buildPasswordResetEmail } from '@/lib/email/resend'
+import { buildLeadConfirmationEmail } from '@/lib/leads/service'
 
-describe('Public sections and Phase 2 rendering', () => {
+describe('Public sections and branding rendering', () => {
   it('renders Penguin instances with unique SVG gradient IDs', () => {
     const { container } = render(
       <div>
@@ -91,5 +93,26 @@ describe('Public sections and Phase 2 rendering', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Please enter your name (at least 2 characters).'
     )
+  })
+
+  it('renders official Navbar/Footer brand logos and email templates with logo-full', () => {
+    render(
+      <>
+        <Navbar />
+        <Footer />
+      </>
+    )
+
+    expect(screen.getByAltText('Stim Solutions')).toBeInTheDocument()
+    expect(screen.getByAltText('Stim Solutions — Build. Scale. Grow.')).toBeInTheDocument()
+
+    const resetMail = buildPasswordResetEmail('https://example.com/reset', 'Alex')
+    expect(resetMail.html).toContain('/brand/generated/logo-full.png')
+    expect(resetMail.html).toContain('alt="Stim Solutions — Build. Scale. Grow."')
+    expect(resetMail.text).toContain('Stim Solutions — Build. Scale. Grow.')
+
+    const leadMail = buildLeadConfirmationEmail({ name: 'Sam', projectType: 'Web' })
+    expect(leadMail.html).toContain('/brand/generated/logo-full.png')
+    expect(leadMail.text).toContain('Stim Solutions — Build. Scale. Grow.')
   })
 })

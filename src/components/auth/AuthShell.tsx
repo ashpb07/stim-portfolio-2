@@ -69,7 +69,14 @@ export default function AuthShell({ title, subtitle, children }: AuthShellProps)
           <h1 className="display" style={{ fontSize: '2rem', marginBottom: 8 }}>
             {title}
           </h1>
-          <p style={{ color: 'rgba(255,255,255,0.58)', fontSize: 14, lineHeight: 1.6, marginBottom: 24 }}>
+          <p
+            style={{
+              color: 'rgba(255,255,255,0.58)',
+              fontSize: 14,
+              lineHeight: 1.6,
+              marginBottom: 24,
+            }}
+          >
             {subtitle}
           </p>
           {children}

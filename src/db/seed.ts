@@ -84,7 +84,7 @@ export async function runSeed(databaseUrl?: string) {
         .values({
           id: 1,
           companyName: 'Stim Solutions',
-          tagline: 'Where Tech Meets Creativity',
+          tagline: 'Build. Scale. Grow.',
           heroEyebrow: 'Tech · Creative · Agency',
           heroHeadline: 'Where Tech\nMeets Creativity',
           heroSubheadline:
@@ -105,9 +105,9 @@ export async function runSeed(databaseUrl?: string) {
           ],
           marqueeMedia,
           decorativeImages,
-          seoTitle: 'Stim Solutions — Where Tech Meets Creativity',
+          seoTitle: 'Stim Solutions — Build. Scale. Grow.',
           seoDescription:
-            'Stim Solutions — Where Tech Meets Creativity. A tech-creative agency building bold digital experiences.',
+            'Stim Solutions — Build. Scale. Grow. A tech-creative agency building bold digital experiences.',
         })
         .onConflictDoNothing()
 

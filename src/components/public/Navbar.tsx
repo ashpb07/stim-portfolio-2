@@ -177,12 +177,7 @@ export default function Navbar({
           </Link>
 
           {navLinks.map((l) => (
-            <a
-              key={l.label}
-              href={l.href}
-              className="nav-link"
-              onClick={() => setMenuOpen(false)}
-            >
+            <a key={l.label} href={l.href} className="nav-link" onClick={() => setMenuOpen(false)}>
               {l.label}
             </a>
           ))}

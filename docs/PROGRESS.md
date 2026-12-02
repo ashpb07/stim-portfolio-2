@@ -89,5 +89,14 @@ Dev Neon Branch: `ep-misty-field-bib3mfvi` (`ap-southeast-1`)
   - Updated `README.md`, `.env.example`, and `docs/DEPLOY.md` covering Vercel `sin1` setup, Preview vs Production env vars, Neon production branch + migrations + first-admin bootstrap, Resend domain verification, rollback, backups, custom domain, and Preview origin safety.
 - **Verified**:
   - Full `typecheck`, `lint`, `format:check`, `test`, `build`, and `test:e2e` suite on `feat/fullstack`.
+
+### Official Branding (`public/brand/`)
+
+- **Done**:
+  - Kept original artwork untouched in `public/brand/` (`favicon.png`, `STIM Logo 1k x 1k PNG.png`, `STIM Text with Tag 1k PNG.png`, `STIM Text with Tag 3k PNG.png`) and generated sharp trimmed variants, multi-size `favicon.ico` (`16`, `32`, `48`), `icon-32.png`, `apple-touch-icon.png` (`180`), manifest icons (`192`, `512`, `512-maskable`), and `og-image.png` (`1200×630`) in `public/brand/generated/`.
+  - Applied icon + wordmark in `Navbar` (with light backing pill and mobile drawer support), `wordmark-tagline` in `Footer`, `logo-full` in `AuthShell` and email templates (`resend.ts`, `leads/service.ts`), collapsible icon+wordmark / icon-only `AdminNav` sidebar, and `BrandIconLink` on 404/error pages.
+  - Updated `src/app/layout.tsx` metadata, `src/app/manifest.ts`, `src/app/page.tsx` structured data, `src/db/seed.ts` defaults, `next.config.ts` `/favicon.ico` redirect, and removed legacy `public/favicon.svg`.
+- **Verified**:
+  - `typecheck`, `lint`, `format:check`, `test`, `build`, and `test:e2e` (including manifest, icon/OG asset HTTP 200 checks, sidebar collapse, and zero console/image errors).
 - **Next Step**:
-  - Manual user actions: create Neon production branch, configure Vercel Production/Preview env vars, fix Cloudinary credentials if needed, verify Resend sending domain, review `/privacy` and `/terms`, and promote to production.
+  - Manual user actions: create Neon production branch, configure Vercel Production/Preview env vars, fix Cloudinary credentials, verify Resend sending domain (and set `NEXT_PUBLIC_SITE_URL` to HTTPS domain for email logo rendering), review `/privacy` and `/terms`, and promote to production.

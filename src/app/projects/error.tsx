@@ -30,7 +30,14 @@ export default function ProjectsError({
         <h1 className="display" style={{ fontSize: '2rem', marginBottom: 12 }}>
           Failed to Load Projects
         </h1>
-        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: 14, lineHeight: 1.6, marginBottom: 24 }}>
+        <p
+          style={{
+            color: 'rgba(255,255,255,0.6)',
+            fontSize: 14,
+            lineHeight: 1.6,
+            marginBottom: 24,
+          }}
+        >
           {error.message || 'Could not load project portfolio data.'}
         </p>
         <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>

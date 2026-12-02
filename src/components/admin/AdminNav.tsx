@@ -332,7 +332,13 @@ export default function AdminNav({ user }: AdminNavProps) {
               width={440}
               height={40}
               unoptimized
-              style={{ height: 11, width: 'auto', maxWidth: 120, objectFit: 'contain', display: 'block' }}
+              style={{
+                height: 11,
+                width: 'auto',
+                maxWidth: 120,
+                objectFit: 'contain',
+                display: 'block',
+              }}
             />
           </Link>
 

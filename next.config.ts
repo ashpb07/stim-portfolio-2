@@ -48,6 +48,15 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  async redirects() {
+    return [
+      {
+        source: '/favicon.ico',
+        destination: '/brand/generated/favicon.ico',
+        permanent: false,
+      },
+    ]
+  },
   async headers() {
     return [
       {

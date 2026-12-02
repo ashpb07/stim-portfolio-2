@@ -22,10 +22,20 @@ export default function NotFound() {
             404
           </span>
         </div>
-        <h1 className="display hero-gradient" style={{ fontSize: 'clamp(3rem,8vw,5rem)', marginBottom: 16 }}>
+        <h1
+          className="display hero-gradient"
+          style={{ fontSize: 'clamp(3rem,8vw,5rem)', marginBottom: 16 }}
+        >
           Page Not Found
         </h1>
-        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: 15, lineHeight: 1.7, marginBottom: 28 }}>
+        <p
+          style={{
+            color: 'rgba(255,255,255,0.6)',
+            fontSize: 15,
+            lineHeight: 1.7,
+            marginBottom: 28,
+          }}
+        >
           The page you are looking for does not exist or has been moved.
         </p>
         <Link href="/" className="btn-primary">

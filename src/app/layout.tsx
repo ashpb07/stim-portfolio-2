@@ -33,18 +33,37 @@ function resolveMetadataBase(): URL {
 
 export const metadata: Metadata = {
   metadataBase: resolveMetadataBase(),
-  title: 'Stim Solutions — Where Tech Meets Creativity',
+  title: 'Stim Solutions — Build. Scale. Grow.',
   description:
-    'Stim Solutions — Where Tech Meets Creativity. A tech-creative agency building bold digital experiences.',
+    'Stim Solutions — Build. Scale. Grow. A tech-creative agency building bold digital experiences.',
   icons: {
-    icon: '/favicon.svg',
+    icon: [
+      { url: '/brand/generated/favicon.ico', sizes: 'any' },
+      { url: '/brand/generated/icon-32.png', sizes: '32x32', type: 'image/png' },
+    ],
+    apple: [{ url: '/brand/generated/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
   },
   openGraph: {
     type: 'website',
     siteName: 'Stim Solutions',
-    title: 'Stim Solutions — Where Tech Meets Creativity',
+    title: 'Stim Solutions — Build. Scale. Grow.',
     description:
-      'Stim Solutions — Where Tech Meets Creativity. A tech-creative agency building bold digital experiences.',
+      'Stim Solutions — Build. Scale. Grow. A tech-creative agency building bold digital experiences.',
+    images: [
+      {
+        url: '/brand/generated/og-image.png',
+        width: 1200,
+        height: 630,
+        alt: 'Stim Solutions — Build. Scale. Grow.',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Stim Solutions — Build. Scale. Grow.',
+    description:
+      'Stim Solutions — Build. Scale. Grow. A tech-creative agency building bold digital experiences.',
+    images: ['/brand/generated/og-image.png'],
   },
 }
 

@@ -39,6 +39,12 @@ test.describe('Admin dashboard navigation & responsiveness', () => {
       expect(overflow).toBe(false)
     }
 
+    // Verify desktop sidebar collapse/expand toggle
+    const collapseBtn = page.getByRole('button', { name: /collapse sidebar/i })
+    await expect(collapseBtn).toBeVisible()
+    await collapseBtn.click()
+    await expect(page.getByRole('button', { name: /expand sidebar/i })).toBeVisible()
+
     // Mobile 360px check on /admin
     await page.setViewportSize({ width: 360, height: 800 })
     await page.goto('/admin')

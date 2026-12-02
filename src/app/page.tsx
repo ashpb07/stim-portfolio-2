@@ -16,12 +16,26 @@ import { isDatabaseConfigured } from '@/db'
 export const dynamic = 'force-dynamic'
 
 export async function generateMetadata(): Promise<Metadata> {
+  const defaultOgImage = {
+    url: '/brand/generated/og-image.png',
+    width: 1200,
+    height: 630,
+    alt: 'Stim Solutions — Build. Scale. Grow.',
+  }
+
   if (!isDatabaseConfigured()) {
     return {
-      title: 'Stim Solutions — Where Tech Meets Creativity',
+      title: 'Stim Solutions — Build. Scale. Grow.',
       description:
-        'Stim Solutions — Where Tech Meets Creativity. A tech-creative agency building bold digital experiences.',
+        'Stim Solutions — Build. Scale. Grow. A tech-creative agency building bold digital experiences.',
       alternates: { canonical: '/' },
+      openGraph: {
+        title: 'Stim Solutions — Build. Scale. Grow.',
+        description:
+          'Stim Solutions — Build. Scale. Grow. A tech-creative agency building bold digital experiences.',
+        type: 'website',
+        images: [defaultOgImage],
+      },
     }
   }
   try {
@@ -34,15 +48,22 @@ export async function generateMetadata(): Promise<Metadata> {
         title: settings.seoTitle,
         description: settings.seoDescription,
         type: 'website',
-        images: settings.ogImageUrl ? [{ url: settings.ogImageUrl }] : undefined,
+        images: settings.ogImageUrl ? [{ url: settings.ogImageUrl }] : [defaultOgImage],
       },
     }
   } catch {
     return {
-      title: 'Stim Solutions — Where Tech Meets Creativity',
+      title: 'Stim Solutions — Build. Scale. Grow.',
       description:
-        'Stim Solutions — Where Tech Meets Creativity. A tech-creative agency building bold digital experiences.',
+        'Stim Solutions — Build. Scale. Grow. A tech-creative agency building bold digital experiences.',
       alternates: { canonical: '/' },
+      openGraph: {
+        title: 'Stim Solutions — Build. Scale. Grow.',
+        description:
+          'Stim Solutions — Build. Scale. Grow. A tech-creative agency building bold digital experiences.',
+        type: 'website',
+        images: [defaultOgImage],
+      },
     }
   }
 }
@@ -60,16 +81,19 @@ export default async function HomePage() {
     contact: true,
   }
 
-  const siteUrl =
+  const siteUrl = (
     process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
     (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000')
+  ).replace(/\/$/, '')
 
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Organization',
     name: data.settings.companyName,
+    slogan: data.settings.tagline,
     description: data.settings.seoDescription,
     url: siteUrl,
+    logo: `${siteUrl}/brand/generated/logo-full.png`,
     email: data.settings.contactEmail,
   }
 
