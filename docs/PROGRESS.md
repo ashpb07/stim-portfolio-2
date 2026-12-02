@@ -101,11 +101,12 @@ Dev Neon Branch: `ep-misty-field-bib3mfvi` (`ap-southeast-1`)
 - **Next Step**:
   - Manual user actions: create Neon production branch, configure Vercel Production/Preview env vars, fix Cloudinary credentials, verify Resend sending domain (and set `NEXT_PUBLIC_SITE_URL` to HTTPS domain for email logo rendering), review `/privacy` and `/terms`, and promote to production.
 
-### Hero Cursor Color-Reveal Effect
+### Hero Per-Letter Watery Caustics Hover Effect
 
 - **Done**:
-  - Built reusable typed `CursorSpotlightText` / `useCursorSpotlight` (`src/components/public/CursorSpotlightText.tsx`) and integrated it into `src/sections/Hero.tsx` preserving the entrance reveal animation and white-to-grey `.hero-gradient`.
-  - Styled `.hero-spotlight-overlay` (`src/styles/globals.css`) with a `140px` feathered `radial-gradient` (`--accent-2` `#34aadc` center to `--accent` `#0071e3` accent, transparent outer edge) clipped strictly to letter shapes via `background-clip: text`.
-  - Updates `--mx` / `--my` CSS custom properties inside `requestAnimationFrame` without React re-renders, cleans up listeners on unmount, hides the decorative duplicate from assistive tech (`aria-hidden="true"`), keeps text selectable, and disables on `@media (hover: none)` and `@media (prefers-reduced-motion: reduce)`.
+  - Replaced `CursorSpotlightText` with reusable `WaterLetterText` / `useWaterLetterHover` (`src/components/public/WaterLetterText.tsx`) and `.hero-water-*` rules (`src/styles/globals.css`), integrated into `src/sections/Hero.tsx` while preserving the entrance reveal animation and white-to-grey `.hero-gradient`.
+  - Lights only the single letter under the cursor (spaces and line gaps excluded), clipping strictly to the letter's outline via `background-clip: text` + final `feComposite operator="in" in2="SourceAlpha"`, with `150ms` fade-in and `500ms` fade-out transitions.
+  - Combines a subtle local specular glow (`<= 36px` radius shifting with cursor inside the letter), animated blue/cyan caustic bands (`--accent` `#0071e3`, `--accent-2` `#34aadc`), and an `aria-hidden` inline SVG filter (`feTurbulence` + `feDisplacementMap` + `feSpecularLighting`) applied only to the currently lit letter with a single `requestAnimationFrame` loop that stops immediately when no letter is lit.
+  - Zero React re-renders on pointer move, disabled on `@media (hover: none)`, static `var(--accent)` blue fill under `@media (prefers-reduced-motion: reduce)`, and automatic gradient-only fallback (`data-water-fallback="true"`) on Safari/WebKit or sustained slow frames.
 - **Verified**:
-  - Unit tests (`tests/unit/cursor-spotlight.test.tsx`), Playwright E2E cursor-move test (`tests/e2e/home.spec.ts`), `typecheck`, `lint`, `format:check`, `test` (31/31), `build`, and `test:e2e` (7/7), plus 1440px (left/middle/right across both lines) and 360px screenshots.
+  - Unit tests (`tests/unit/water-letter-text.test.tsx`), Playwright E2E test (`tests/e2e/home.spec.ts`), `typecheck`, `lint`, `format:check`, `test` (31/31), `build`, and `test:e2e` (7/7), Chromium 60fps (`16.6–16.7ms` frame deltas), plus 1440px (line 1 letter, space, line 2 letter) and 360px screenshots.

@@ -106,7 +106,7 @@ test.describe('Public pages & responsiveness', () => {
     expect(overflow).toBe(false)
   })
 
-  test('updates hero headline --mx and --my spotlight variables on pointer move and clears on leave', async ({
+  test('lights only the hovered hero letter on hover and clears on spaces and pointer leave', async ({
     page,
     request,
   }) => {
@@ -125,39 +125,59 @@ test.describe('Public pages & responsiveness', () => {
     await expect(heading).toBeVisible()
     await page.waitForTimeout(950)
 
-    const box = await heading.boundingBox()
-    expect(box).not.toBeNull()
-    if (!box) return
+    // 1. Hover a letter in line 1 ("E" in "WHERE", index 2)
+    const line1Letter = heading.locator('[data-char-index="2"]')
+    const line1Box = await line1Letter.boundingBox()
+    expect(line1Box).not.toBeNull()
+    if (!line1Box) return
 
-    await page.mouse.move(box.x + box.width * 0.18, box.y + box.height * 0.25)
+    await page.mouse.move(line1Box.x + line1Box.width / 2, line1Box.y + line1Box.height / 2)
     await expect
-      .poll(async () => heading.evaluate((el) => el.style.getPropertyValue('--mx')))
-      .not.toBe('')
+      .poll(async () =>
+        heading.evaluate((el) =>
+          Array.from(el.querySelectorAll('[data-water-index][data-lit="true"]')).map((node) =>
+            node.getAttribute('data-water-index')
+          )
+        )
+      )
+      .toEqual(['2'])
 
-    const leftState = await heading.evaluate((el) => ({
-      mx: parseFloat(el.style.getPropertyValue('--mx')),
-      my: parseFloat(el.style.getPropertyValue('--my')),
-      active: el.getAttribute('data-spotlight-active'),
-    }))
-    expect(leftState.active).toBe('true')
-    expect(leftState.mx).toBeGreaterThan(0)
-    expect(leftState.mx).toBeLessThan(box.width * 0.35)
+    // 2. Hover space between "WHERE" (last index 4) and "TECH" (first index 5) -> lights nothing
+    const wordEndBox = await heading.locator('[data-char-index="4"]').boundingBox()
+    const nextWordBox = await heading.locator('[data-char-index="5"]').boundingBox()
+    expect(wordEndBox).not.toBeNull()
+    expect(nextWordBox).not.toBeNull()
+    if (wordEndBox && nextWordBox) {
+      const gapX = (wordEndBox.x + wordEndBox.width + nextWordBox.x) / 2
+      const gapY = wordEndBox.y + wordEndBox.height / 2
+      await page.mouse.move(gapX, gapY)
+      await expect
+        .poll(async () => heading.locator('[data-water-index][data-lit="true"]').count())
+        .toBe(0)
+    }
 
-    await page.mouse.move(box.x + box.width * 0.82, box.y + box.height * 0.75)
+    // 3. Hover a letter in line 2 ("C" in "CREATIVITY", index 14) -> only that letter is lit
+    const line2Letter = heading.locator('[data-char-index="14"]')
+    const line2Box = await line2Letter.boundingBox()
+    expect(line2Box).not.toBeNull()
+    if (!line2Box) return
+
+    await page.mouse.move(line2Box.x + line2Box.width / 2, line2Box.y + line2Box.height / 2)
     await expect
-      .poll(async () => heading.evaluate((el) => parseFloat(el.style.getPropertyValue('--mx'))))
-      .toBeGreaterThan(box.width * 0.65)
+      .poll(async () =>
+        heading.evaluate((el) =>
+          Array.from(el.querySelectorAll('[data-water-index][data-lit="true"]')).map((node) =>
+            node.getAttribute('data-water-index')
+          )
+        )
+      )
+      .toEqual(['14'])
 
-    const rightState = await heading.evaluate((el) => ({
-      mx: parseFloat(el.style.getPropertyValue('--mx')),
-      my: parseFloat(el.style.getPropertyValue('--my')),
-    }))
-    expect(rightState.my).toBeGreaterThan(leftState.my)
-
+    // 4. Move away from headline -> removes active state
     await page.mouse.move(10, 10)
     await expect
-      .poll(async () => heading.evaluate((el) => el.getAttribute('data-spotlight-active')))
-      .toBeNull()
+      .poll(async () => heading.locator('[data-water-index][data-lit="true"]').count())
+      .toBe(0)
 
     expect(errors).toEqual([])
   })

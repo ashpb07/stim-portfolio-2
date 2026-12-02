@@ -5,7 +5,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import Navbar, { type VisibleSections } from '@/components/public/Navbar'
 import Penguin from '@/components/public/Penguin'
 import Magnet from '@/components/public/Magnet'
-import CursorSpotlightText from '@/components/public/CursorSpotlightText'
+import WaterLetterText from '@/components/public/WaterLetterText'
 import type { PublicHeroStat } from '@/lib/services/public-content'
 
 const TICKER_ITEMS = [
@@ -129,7 +129,7 @@ export default function Hero({
             animate={ready || prefersReduced ? { y: 0 } : {}}
             transition={prefersReduced ? { duration: 0 } : { duration: 0.85, delay: 0.05, ease }}
           >
-            <CursorSpotlightText
+            <WaterLetterText
               as="h1"
               lines={headlineLines}
               className="display"
