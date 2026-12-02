@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
-import { Kanit, DM_Sans } from 'next/font/google'
+import { Kanit, DM_Sans, Inter } from 'next/font/google'
 import MotionProvider from '@/components/public/MotionProvider'
 import '@/styles/variables.css'
 import '@/styles/globals.css'
@@ -17,6 +17,13 @@ const dmSans = DM_Sans({
   weight: ['300', '400', '500'],
   style: ['normal', 'italic'],
   variable: '--font-dm-sans',
+  display: 'swap',
+})
+
+const inter = Inter({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  variable: '--font-inter',
   display: 'swap',
 })
 
@@ -69,7 +76,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${kanit.variable} ${dmSans.variable}`}>
+    <html lang="en" className={`${kanit.variable} ${dmSans.variable} ${inter.variable}`}>
       <body>
         <MotionProvider>{children}</MotionProvider>
       </body>

@@ -118,11 +118,6 @@ export default async function HomePage() {
           stats={data.heroStats}
           visibleSections={visibleSections}
         />
-        <ProcessTimeline
-          title={data.settings.processTitle}
-          subtitle={data.settings.processSubtitle}
-          steps={data.processSteps}
-        />
         <Marquee items={data.settings.marqueeItems} />
         <About
           eyebrow={data.settings.aboutEyebrow}
@@ -131,6 +126,11 @@ export default async function HomePage() {
           decorativeImages={data.settings.decorativeImages}
         />
         <Services items={data.services} />
+        <ProcessTimeline
+          title={data.settings.processTitle}
+          subtitle={data.settings.processSubtitle}
+          steps={data.processSteps}
+        />
         <Projects items={data.projects} />
         <Pricing plans={data.pricingPlans} />
         <Team members={data.teamMembers} />

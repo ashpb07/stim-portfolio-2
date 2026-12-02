@@ -299,32 +299,201 @@ test.describe('Public pages & responsiveness', () => {
     const totalPublished = initialPublished + publishedCountHere
 
     try {
-      // 3. Verify 1440px scroll reveal
+      // 3. Verify 1440px DOM placement right after Services + pinned sticky reveal at 0%, 50%, 100%, unpin, and reverse
       await page.setViewportSize({ width: 1440, height: 900 })
       await page.goto('/')
 
       const processSection = page.locator('#process')
       await expect(processSection).toBeAttached()
-      await expect(processSection).toHaveAttribute('data-process-revealed', 'false')
-
-      await processSection.scrollIntoViewIfNeeded()
-      await expect(processSection).toHaveAttribute('data-process-revealed', 'true')
       await expect(
         page.getByRole('heading', { level: 2, name: /how the work gets done/i })
       ).toBeVisible()
       await expect(processSection.locator('ol.process-steps-list li')).toHaveCount(totalPublished)
+
+      const isDirectlyAfterServices = await page.evaluate(() => {
+        const services = document.getElementById('services')
+        const process = document.getElementById('process')
+        return Boolean(services && process && services.nextElementSibling === process)
+      })
+      expect(isDirectlyAfterServices).toBe(true)
+
+      const trackBox = await processSection.boundingBox()
+      expect(trackBox).not.toBeNull()
+      if (!trackBox) return
+
+      const stickyFrame = processSection.locator('.process-sticky')
+      const firstPillWord = processSection
+        .locator('ol.process-steps-list li')
+        .first()
+        .locator('.process-phase-pill .scroll-reveal-word')
+        .first()
+      const firstTitleWord = processSection
+        .locator('ol.process-steps-list li')
+        .first()
+        .locator('.process-step-title .scroll-reveal-word')
+        .first()
+      const lastTitleWord = processSection
+        .locator('ol.process-steps-list li')
+        .last()
+        .locator('.process-step-title .scroll-reveal-word')
+        .last()
+      const lastCardSurface = processSection
+        .locator('ol.process-steps-list li')
+        .last()
+        .locator('.process-card-surface')
+      const headingDoneWord = processSection.locator('.process-title .scroll-reveal-word').last()
+      const headingBoltIcon = processSection.locator(
+        '.process-title .scroll-reveal-icon-slot > span'
+      )
+
+      const readColorAlpha = (el: Element) => {
+        const c = getComputedStyle(el).color
+        const m = c.match(/rgba?\([^,]+,[^,]+,[^,]+(?:,\s*([0-9.]+))?\)/i)
+        if (!m) return 1
+        return m[1] !== undefined ? Number(m[1]) : 1
+      }
+
+      // 0% of track: pinned at top = 0, words start dim, cards are empty outlines, inline icon hidden
+      await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), trackBox.y)
+      await page.waitForTimeout(450)
+      const stickyTopAtZero = await stickyFrame.evaluate((el) => el.getBoundingClientRect().top)
+      expect(Math.abs(stickyTopAtZero)).toBeLessThanOrEqual(2)
+      await expect.poll(async () => await lastTitleWord.evaluate(readColorAlpha)).toBeLessThan(0.4)
+      await expect
+        .poll(async () =>
+          Number(await lastCardSurface.evaluate((el) => getComputedStyle(el).opacity))
+        )
+        .toBeLessThan(0.15)
+      await expect
+        .poll(async () =>
+          Number(await headingBoltIcon.evaluate((el) => getComputedStyle(el).opacity))
+        )
+        .toBeLessThan(0.2)
+
+      // Verify zero emoji glyphs or gradients inside #process inline icon slots
+      const badIconsCount = await processSection
+        .locator('[data-icon-slot="true"] linearGradient, [data-icon-slot="true"] img')
+        .count()
+      expect(badIconsCount).toBe(0)
+
+      // 50% of track: still pinned (top ≈ 0), heading & first pill lit, first title starting while last step trails dim
+      const scrollableSpan = Math.max(200, trackBox.height - 900)
+      await page.evaluate(
+        (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+        trackBox.y + scrollableSpan * 0.5
+      )
+      await page.waitForTimeout(600)
+      const stickyTopAtHalf = await stickyFrame.evaluate((el) => el.getBoundingClientRect().top)
+      expect(Math.abs(stickyTopAtHalf)).toBeLessThanOrEqual(2)
+      await expect
+        .poll(async () => await headingDoneWord.evaluate(readColorAlpha))
+        .toBeGreaterThan(0.95)
+      await expect
+        .poll(async () => await firstPillWord.evaluate(readColorAlpha))
+        .toBeGreaterThan(0.75)
+      await expect
+        .poll(async () => await firstTitleWord.evaluate(readColorAlpha))
+        .toBeGreaterThan(0.28)
+      await expect.poll(async () => await lastTitleWord.evaluate(readColorAlpha)).toBeLessThan(0.32)
+
+      // 100% of track: all words pure white, icons visible, cards filled
+      await page.evaluate(
+        (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+        trackBox.y + scrollableSpan
+      )
+      await page.waitForTimeout(800)
+      await expect
+        .poll(async () =>
+          Number(await headingBoltIcon.evaluate((el) => getComputedStyle(el).opacity))
+        )
+        .toBeGreaterThan(0.95)
+      await expect
+        .poll(async () => await lastTitleWord.evaluate(readColorAlpha))
+        .toBeGreaterThan(0.95)
+      await expect
+        .poll(async () =>
+          Number(await lastCardSurface.evaluate((el) => getComputedStyle(el).opacity))
+        )
+        .toBeGreaterThan(0.95)
+
+      // Unpinned after track ends: sticky container scrolls up past top edge
+      await page.evaluate(
+        (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+        trackBox.y + scrollableSpan + 350
+      )
+      await page.waitForTimeout(200)
+      const stickyTopAfter = await stickyFrame.evaluate((el) => el.getBoundingClientRect().top)
+      expect(stickyTopAfter).toBeLessThan(-100)
+
+      // Scroll back up to 0% of track -> spring reverses cleanly
+      await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), trackBox.y)
+      await page.waitForTimeout(700)
+      await expect.poll(async () => await lastTitleWord.evaluate(readColorAlpha)).toBeLessThan(0.4)
 
       const desktopOverflow = await page.evaluate(
         () => document.documentElement.scrollWidth > document.documentElement.clientWidth
       )
       expect(desktopOverflow).toBe(false)
 
-      // 4. Verify 360px mobile vertical timeline without horizontal overflow
+      // 4. Verify 360px mobile (non-pinned vertical rail layout directly after Services, step reveal around screen middle)
       await page.setViewportSize({ width: 360, height: 800 })
       await page.goto('/')
       const mobileProcess = page.locator('#process')
-      await mobileProcess.scrollIntoViewIfNeeded()
-      await expect(mobileProcess).toHaveAttribute('data-process-revealed', 'true')
+      await expect(mobileProcess).toHaveAttribute('data-process-scroll', 'mobile-flow')
+      const mobileStickyPos = await mobileProcess
+        .locator('.process-sticky')
+        .evaluate((el) => getComputedStyle(el).position)
+      expect(mobileStickyPos).not.toBe('sticky')
+
+      const isMobileAfterServices = await page.evaluate(() => {
+        const services = document.getElementById('services')
+        const process = document.getElementById('process')
+        return Boolean(services && process && services.nextElementSibling === process)
+      })
+      expect(isMobileAfterServices).toBe(true)
+
+      const mobileBox = await mobileProcess.boundingBox()
+      expect(mobileBox).not.toBeNull()
+      if (mobileBox) {
+        const mFirstWord = mobileProcess
+          .locator('ol.process-steps-list li')
+          .first()
+          .locator('.process-step-title .scroll-reveal-word')
+          .first()
+        const mLastWord = mobileProcess
+          .locator('ol.process-steps-list li')
+          .last()
+          .locator('.process-step-title .scroll-reveal-word')
+          .last()
+
+        // 0% before #process enters middle -> steps dim
+        await page.evaluate(
+          (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+          Math.max(0, mobileBox.y - 780)
+        )
+        await page.waitForTimeout(500)
+        await expect.poll(async () => await mLastWord.evaluate(readColorAlpha)).toBeLessThan(0.4)
+
+        // ~50% through #process -> earlier step lit as it crosses screen middle
+        await page.evaluate(
+          (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+          mobileBox.y - 260
+        )
+        await page.waitForTimeout(700)
+        await expect
+          .poll(async () => await mFirstWord.evaluate(readColorAlpha))
+          .toBeGreaterThan(0.6)
+
+        // 100% past middle of last card -> last step lit cleanly
+        await page.evaluate(
+          (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+          mobileBox.y + Math.max(200, mobileBox.height - 320)
+        )
+        await page.waitForTimeout(800)
+        await expect
+          .poll(async () => await mLastWord.evaluate(readColorAlpha))
+          .toBeGreaterThan(0.95)
+      }
 
       const mobileOverflow = await page.evaluate(
         () => document.documentElement.scrollWidth > document.documentElement.clientWidth

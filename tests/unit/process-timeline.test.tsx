@@ -1,11 +1,29 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
+import { motionValue } from 'framer-motion'
 import ProcessTimeline, {
+  computeGroupWindows,
   computeProcessGridMeta,
+  formatProcessHeading,
+  formatStepTitleWithIcon,
   formatWeekRange,
 } from '@/sections/ProcessTimeline'
+import ScrollRevealText, {
+  DIM_OPACITY,
+  WORD_OVERLAP,
+  computeWordRanges,
+  parseScrollRevealText,
+} from '@/components/ui/ScrollRevealText'
+import { INLINE_REVEAL_ICONS } from '@/components/ui/inline-icons'
 import { processStepInputSchema } from '@/lib/validation/cms'
 import type { PublicProcessStep } from '@/lib/services/public-content'
+
+function readCssColorAlpha(colorStr: string): number {
+  const rgba = colorStr.match(/rgba\([^,]+,[^,]+,[^,]+,\s*([0-9.]+)\)/i)
+  if (rgba) return Number(rgba[1])
+  if (/^rgb\(/i.test(colorStr)) return 1
+  return Number.NaN
+}
 
 const SAMPLE_STEPS: PublicProcessStep[] = [
   {
@@ -34,12 +52,114 @@ const SAMPLE_STEPS: PublicProcessStep[] = [
   },
 ]
 
-describe('ProcessTimeline section & Zod schema validation', () => {
-  const originalIntersectionObserver = globalThis.IntersectionObserver
+describe('ScrollRevealText, ProcessTimeline & Zod schema validation', () => {
+  it('parses words and inline icon tokens deterministically without layout shifts', () => {
+    const parsed = parseScrollRevealText('HOW THE WORK {bolt} GETS DONE')
+    expect(parsed.wordCount).toBe(5)
+    expect(parsed.plainText).toBe('HOW THE WORK GETS DONE')
+    expect(parsed.segments.map((s) => `${s.kind}:${s.value}`)).toEqual([
+      'word:HOW',
+      'word:THE',
+      'word:WORK',
+      'icon:bolt',
+      'word:GETS',
+      'word:DONE',
+    ])
 
-  afterEach(() => {
-    globalThis.IntersectionObserver = originalIntersectionObserver
-    vi.restoreAllMocks()
+    const ranges = computeWordRanges(5, 0, 1, WORD_OVERLAP)
+    expect(ranges).toHaveLength(5)
+    expect(ranges[0]!.start).toBeCloseTo(0, 5)
+    expect(ranges[0]!.end).toBeCloseTo(4 / 9, 5)
+    expect(ranges[4]!.start).toBeCloseTo(4 / 9, 5)
+    expect(ranges[4]!.end).toBeCloseTo(8 / 9, 5)
+    // Overlapping windows allow ~4 words to fade smoothly together
+    expect(ranges[3]!.start).toBeLessThan(ranges[0]!.end)
+
+    const groups = computeGroupWindows(7, 0.92, 0.4)
+    expect(groups).toHaveLength(7)
+    expect(groups[1]!.start).toBeLessThan(groups[0]!.end)
+
+    expect(formatProcessHeading('How the work gets done')).toBe('How the work {zap} gets done')
+    expect(formatStepTitleWithIcon('Design', 'palette')).toBe('Design {palette}')
+  })
+
+  it('brightens words progressively via color transform, reveals flat white icons smoothly, and reverses on scroll-up', async () => {
+    const progress = motionValue(0)
+    const { container } = render(
+      <ScrollRevealText
+        text="HOW THE WORK {zap} GETS DONE"
+        progress={progress}
+        start={0}
+        end={1}
+        icons={INLINE_REVEAL_ICONS}
+      />
+    )
+
+    const outer = container.firstElementChild as HTMLElement
+    // Real text is rendered once in the DOM without duplicate aria-label/sr-only copies
+    expect(outer).not.toHaveAttribute('aria-label')
+    expect(outer?.textContent?.replace(/\s+/g, ' ').trim()).toBe('HOW THE WORK GETS DONE')
+    expect(container.querySelector('[data-icon-slot="true"]')).toHaveAttribute(
+      'aria-hidden',
+      'true'
+    )
+
+    const words = Array.from(container.querySelectorAll('.scroll-reveal-word')) as HTMLElement[]
+    expect(words).toHaveLength(5)
+    const iconWrapper = container.querySelector('.scroll-reveal-icon-slot > span') as HTMLElement
+    const iconSvg = container.querySelector('.scroll-reveal-icon-slot svg')
+    expect(iconWrapper).toBeTruthy()
+    expect(iconSvg).toHaveAttribute('aria-hidden', 'true')
+    expect(iconSvg).toHaveAttribute('stroke', 'currentColor')
+    expect(iconSvg).toHaveAttribute('fill', 'none')
+    expect(container.querySelectorAll('linearGradient, radialGradient, img')).toHaveLength(0)
+
+    const flushFrame = () =>
+      act(async () => {
+        await new Promise((r) => setTimeout(r, 40))
+      })
+
+    // Initial unrevealed state (progress = 0): dim color and hidden blank icon slot
+    expect(readCssColorAlpha(words[0]!.style.color)).toBeCloseTo(DIM_OPACITY, 2)
+    expect(readCssColorAlpha(words[4]!.style.color)).toBeCloseTo(DIM_OPACITY, 2)
+    expect(Number(iconWrapper.style.opacity)).toBeCloseTo(0, 2)
+
+    // Mid-scroll (progress = 0.72): WORK done, zap revealed, DONE still transitioning
+    progress.set(0.72)
+    await flushFrame()
+    expect(readCssColorAlpha(words[0]!.style.color)).toBeCloseTo(1, 2)
+    expect(readCssColorAlpha(words[2]!.style.color)).toBeCloseTo(1, 2)
+    expect(Number(iconWrapper.style.opacity)).toBeGreaterThan(0.95)
+    expect(readCssColorAlpha(words[4]!.style.color)).toBeLessThan(1)
+
+    // Full reveal (progress = 1): all words pure white and icon at full opacity
+    progress.set(1)
+    await flushFrame()
+    expect(readCssColorAlpha(words[4]!.style.color)).toBeCloseTo(1, 2)
+    expect(Number(iconWrapper.style.opacity)).toBeCloseTo(1, 2)
+
+    // Scroll back up (progress = 0): reverses cleanly
+    progress.set(0)
+    await flushFrame()
+    expect(readCssColorAlpha(words[0]!.style.color)).toBeCloseTo(DIM_OPACITY, 2)
+    expect(Number(iconWrapper.style.opacity)).toBeCloseTo(0, 2)
+  })
+
+  it('renders immediately revealed without scroll animation under reduced motion', () => {
+    const progress = motionValue(0)
+    const { container } = render(
+      <ScrollRevealText
+        text="Discovery and Strategy {compass}"
+        progress={progress}
+        start={0}
+        end={1}
+        icons={INLINE_REVEAL_ICONS}
+        reducedMotion
+      />
+    )
+    const words = container.querySelectorAll('.scroll-reveal-word')
+    expect(words).toHaveLength(3)
+    expect(container.querySelector('[data-icon-slot="true"] svg')).toBeInTheDocument()
   })
 
   it('returns null without leaving any wrapper when there are no published steps', () => {
@@ -72,24 +192,6 @@ describe('ProcessTimeline section & Zod schema validation', () => {
   })
 
   it('renders an ordered list with week-driven CSS grid coordinates and aria-hidden decor', () => {
-    let observerCallback: IntersectionObserverCallback | null = null
-    class MockIO implements IntersectionObserver {
-      readonly root = null
-      readonly rootMargin = ''
-      readonly scrollMargin = ''
-      readonly thresholds = []
-      constructor(cb: IntersectionObserverCallback) {
-        observerCallback = cb
-      }
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-      takeRecords(): IntersectionObserverEntry[] {
-        return []
-      }
-    }
-    globalThis.IntersectionObserver = MockIO
-
     const { container } = render(
       <ProcessTimeline
         title="How the work gets done"
@@ -100,11 +202,10 @@ describe('ProcessTimeline section & Zod schema validation', () => {
 
     const section = container.querySelector('#process')
     expect(section).toBeInTheDocument()
-    expect(section).toHaveAttribute('data-process-revealed', 'false')
+    expect(section).toHaveAttribute('data-process-scroll', 'sticky')
     expect(screen.getByRole('heading', { level: 2, name: 'How the work gets done' })).toBeVisible()
-    expect(screen.getByText('Structured weekly sprints from discovery to launch.')).toBeVisible()
 
-    // Ordered list semantics with each step and its weeks included in screen-reader text once
+    // Ordered list semantics with screen-reader plain text via aria-label
     const list = container.querySelector('ol.process-steps-list')
     expect(list).toBeInTheDocument()
     const items = list?.querySelectorAll('li.process-step-item') ?? []
@@ -123,28 +224,23 @@ describe('ProcessTimeline section & Zod schema validation', () => {
     expect(items[2]?.getAttribute('style')).toContain('--week-end: 9')
     expect(items[2]?.getAttribute('style')).toContain('--step-row: 3')
 
-    // Grid lines, skeletons, and connector dots must be aria-hidden
+    // Grid lines, column header row, connector dots, and left icon tiles are aria-hidden
     expect(container.querySelector('.process-grid-lines')).toHaveAttribute('aria-hidden', 'true')
     expect(container.querySelector('.process-week-headers')).toHaveAttribute('aria-hidden', 'true')
-    expect(container.querySelectorAll('.process-card-skeleton')[0]).toHaveAttribute(
+    expect(container.querySelectorAll('.process-dot')[0]).toHaveAttribute('aria-hidden', 'true')
+    expect(container.querySelectorAll('.process-icon-tile')[0]).toHaveAttribute(
       'aria-hidden',
       'true'
     )
-    expect(container.querySelectorAll('.process-dot')[0]).toHaveAttribute('aria-hidden', 'true')
 
-    // Week label text appears cleanly inside each list item
-    expect(screen.getByText('Week 1–2')).toBeInTheDocument()
-    expect(screen.getByText('Week 2–4')).toBeInTheDocument()
-    expect(screen.getByText('Week 4–8')).toBeInTheDocument()
-
-    // Simulate scrolling into view
-    act(() => {
-      observerCallback?.(
-        [{ isIntersecting: true } as IntersectionObserverEntry],
-        {} as IntersectionObserver
-      )
-    })
-    expect(section).toHaveAttribute('data-process-revealed', 'true')
+    // Accessible text stays directly in the DOM once without {token} markers
+    const weekLabels = Array.from(container.querySelectorAll('.process-week-label')).map((el) =>
+      el.textContent?.trim()
+    )
+    expect(weekLabels).toEqual(['Week 1–2', 'Week 2–4', 'Week 4–8'])
+    expect(container.querySelectorAll('.process-step-title')[0]?.textContent?.trim()).toBe(
+      'Discovery and Strategy'
+    )
   })
 
   it('validates title, phaseLabel, week bounds, and icon allow-list in Zod', () => {
