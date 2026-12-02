@@ -1,12 +1,14 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { asc, eq, max } from 'drizzle-orm'
+import { asc, eq, inArray, max } from 'drizzle-orm'
 import {
   db,
   heroStats,
+  media,
   pricingFeatures,
   pricingPlans,
+  serviceMedia,
   services,
   teamMembers,
   testimonials,
@@ -61,49 +63,92 @@ export async function saveServiceAction(input: unknown): Promise<ActionResult> {
       await requirePermission('content:publish')
     }
 
-    const now = new Date()
-    if (parsed.data.id) {
-      await db
-        .update(services)
-        .set({
-          slug: parsed.data.slug,
-          numberLabel: parsed.data.numberLabel,
-          name: parsed.data.name,
-          description: parsed.data.description,
-          status: parsed.data.status,
-          updatedAt: now,
+    const mediaIds = parsed.data.previewMedia.map((item) => item.mediaId)
+    if (mediaIds.length > 0) {
+      const referencedMedia = await db
+        .select({
+          id: media.id,
+          resourceType: media.resourceType,
+          publicId: media.publicId,
         })
-        .where(eq(services.id, parsed.data.id))
+        .from(media)
+        .where(inArray(media.id, mediaIds))
 
-      await writeAuditLog({
-        actor,
-        action: 'service.update',
-        entityType: 'service',
-        entityId: parsed.data.id,
-        details: { slug: parsed.data.slug, status: parsed.data.status },
-      })
-    } else {
-      const sortOrder = await getNextSortOrder(services)
-      const inserted = await db
-        .insert(services)
-        .values({
-          slug: parsed.data.slug,
-          numberLabel: parsed.data.numberLabel,
-          name: parsed.data.name,
-          description: parsed.data.description,
-          status: parsed.data.status,
-          sortOrder,
-        })
-        .returning({ id: services.id })
-
-      await writeAuditLog({
-        actor,
-        action: 'service.create',
-        entityType: 'service',
-        entityId: inserted[0]?.id ?? null,
-        details: { slug: parsed.data.slug, status: parsed.data.status },
-      })
+      const byId = new Map(referencedMedia.map((row) => [row.id, row]))
+      for (const item of parsed.data.previewMedia) {
+        const asset = byId.get(item.mediaId)
+        if (!asset) {
+          return { ok: false, error: 'Selected preview image was not found in the media library.' }
+        }
+        if (asset.resourceType !== 'image') {
+          return {
+            ok: false,
+            error: `Service preview media only supports images; "${asset.publicId}" is a ${asset.resourceType} asset.`,
+          }
+        }
+      }
     }
+
+    const now = new Date()
+    let targetId = parsed.data.id ?? null
+
+    await db.transaction(async (tx) => {
+      if (targetId) {
+        await tx
+          .update(services)
+          .set({
+            slug: parsed.data.slug,
+            numberLabel: parsed.data.numberLabel,
+            name: parsed.data.name,
+            description: parsed.data.description,
+            tags: parsed.data.tags,
+            status: parsed.data.status,
+            updatedAt: now,
+          })
+          .where(eq(services.id, targetId))
+
+        await tx.delete(serviceMedia).where(eq(serviceMedia.serviceId, targetId))
+      } else {
+        const sortOrder = await getNextSortOrder(services)
+        const inserted = await tx
+          .insert(services)
+          .values({
+            slug: parsed.data.slug,
+            numberLabel: parsed.data.numberLabel,
+            name: parsed.data.name,
+            description: parsed.data.description,
+            tags: parsed.data.tags,
+            status: parsed.data.status,
+            sortOrder,
+          })
+          .returning({ id: services.id })
+        targetId = inserted[0]?.id ?? null
+      }
+
+      if (targetId && parsed.data.previewMedia.length > 0) {
+        await tx.insert(serviceMedia).values(
+          parsed.data.previewMedia.map((item, index) => ({
+            serviceId: targetId!,
+            mediaId: item.mediaId,
+            altText: item.altText,
+            sortOrder: index,
+          }))
+        )
+      }
+    })
+
+    await writeAuditLog({
+      actor,
+      action: parsed.data.id ? 'service.update' : 'service.create',
+      entityType: 'service',
+      entityId: targetId,
+      details: {
+        slug: parsed.data.slug,
+        status: parsed.data.status,
+        tagsCount: parsed.data.tags.length,
+        previewMediaCount: parsed.data.previewMedia.length,
+      },
+    })
 
     revalidatePublicContent([CACHE_TAGS.SERVICES])
     revalidatePath('/admin/content')

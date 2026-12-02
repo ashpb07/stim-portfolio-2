@@ -9,6 +9,7 @@ import {
   pricingPlans,
   projectMedia,
   projects,
+  serviceMedia,
   services,
   siteSettings,
   teamMembers,
@@ -54,12 +55,19 @@ export interface PublicHeroStat {
   label: string
 }
 
+export interface PublicServiceMedia {
+  id: string
+  asset: ResolvedMediaAsset
+}
+
 export interface PublicService {
   id: string
   slug: string
   numberLabel: string
   name: string
   description: string
+  tags: string[]
+  previewMedia: PublicServiceMedia[]
 }
 
 export interface PublicProjectMedia {
@@ -308,11 +316,55 @@ async function fetchPublishedServicesUncached(): Promise<PublicService[]> {
       numberLabel: services.numberLabel,
       name: services.name,
       description: services.description,
+      tags: services.tags,
     })
     .from(services)
     .where(eq(services.status, 'published'))
     .orderBy(asc(services.sortOrder), asc(services.createdAt))
-  return rows
+
+  if (rows.length === 0) return []
+
+  const serviceIds = rows.map((s) => s.id)
+  const smRows = await db
+    .select()
+    .from(serviceMedia)
+    .where(inArray(serviceMedia.serviceId, serviceIds))
+    .orderBy(asc(serviceMedia.sortOrder), asc(serviceMedia.createdAt))
+
+  const mediaMap = await loadMediaMap(smRows.map((sm) => sm.mediaId))
+  const mediaByService = new Map<string, PublicServiceMedia[]>()
+
+  for (const sm of smRows) {
+    const mediaRow = mediaMap.get(sm.mediaId)
+    if (!mediaRow || mediaRow.resourceType !== 'image') continue
+
+    const list = mediaByService.get(sm.serviceId) ?? []
+    list.push({
+      id: sm.id,
+      asset: {
+        id: mediaRow.id,
+        url: mediaRow.secureUrl,
+        resourceType: mediaRow.resourceType,
+        // Override alt text takes priority; fall back to media library alt text when empty
+        altText: sm.altText.trim() || mediaRow.altText.trim() || '',
+        posterUrl: mediaRow.posterUrl,
+        captionsUrl: mediaRow.captionsUrl,
+        width: mediaRow.width,
+        height: mediaRow.height,
+      },
+    })
+    mediaByService.set(sm.serviceId, list)
+  }
+
+  return rows.map((row) => ({
+    id: row.id,
+    slug: row.slug,
+    numberLabel: row.numberLabel,
+    name: row.name,
+    description: row.description,
+    tags: Array.isArray(row.tags) ? row.tags : [],
+    previewMedia: mediaByService.get(row.id) ?? [],
+  }))
 }
 
 async function fetchProjectsByFilter(opts: {
@@ -514,7 +566,7 @@ export const getPublicHomeData = unstable_cache(
       testimonials: testimonialList,
     }
   },
-  ['public-home-data'],
+  ['public-home-data-v2'],
   {
     tags: [
       CACHE_TAGS.ALL,

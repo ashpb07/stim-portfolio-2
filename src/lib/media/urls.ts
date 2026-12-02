@@ -1,6 +1,12 @@
 export function optimizeCloudinaryUrl(
   url: string,
-  options: { width?: number; quality?: string; format?: string } = {}
+  options: {
+    width?: number
+    height?: number
+    crop?: 'limit' | 'fill'
+    quality?: string
+    format?: string
+  } = {}
 ): string {
   if (!url.includes('res.cloudinary.com') || !url.includes('/upload/')) {
     return url
@@ -17,7 +23,13 @@ export function optimizeCloudinaryUrl(
 
   const transforms: string[] = [`f_${options.format ?? 'auto'}`, `q_${options.quality ?? 'auto'}`]
   if (options.width) {
-    transforms.push(`w_${options.width}`, 'c_limit')
+    transforms.push(`w_${options.width}`)
+  }
+  if (options.height) {
+    transforms.push(`h_${options.height}`)
+  }
+  if (options.width || options.height) {
+    transforms.push(`c_${options.crop ?? 'limit'}`)
   }
   return `${prefix}/upload/${transforms.join(',')}/${rest}`
 }

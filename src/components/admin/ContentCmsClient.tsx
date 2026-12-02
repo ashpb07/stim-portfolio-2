@@ -23,12 +23,19 @@ import type { MediaOption } from './ProjectsAdminClient'
 
 export type CmsTab = 'services' | 'pricing' | 'team' | 'testimonials' | 'stats'
 
+export interface ServicePreviewMediaInput {
+  mediaId: string
+  altText: string
+}
+
 export interface ServiceRow {
   id: string
   slug: string
   numberLabel: string
   name: string
   description: string
+  tags: string[]
+  previewMedia: ServicePreviewMediaInput[]
   status: ContentStatus
 }
 
@@ -213,10 +220,66 @@ export default function ContentCmsClient({
 
   // Form states per entity
   const [srvForm, setSrvForm] = useState<ServiceRow | null>(null)
+  const [tagDraft, setTagDraft] = useState('')
+  const [tagError, setTagError] = useState<string | null>(null)
   const [priceForm, setPriceForm] = useState<(PricingRow & { featuresText: string }) | null>(null)
   const [teamForm, setTeamForm] = useState<TeamRow | null>(null)
   const [testForm, setTestForm] = useState<TestimonialRow | null>(null)
   const [statForm, setStatForm] = useState<HeroStatRow | null>(null)
+
+  const imageMediaOptions = mediaOptions.filter((m) => m.resourceType === 'image')
+  const mediaById = new Map(mediaOptions.map((m) => [m.id, m]))
+
+  const addServiceTags = (raw: string) => {
+    if (!srvForm) return
+    const candidates = raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+    if (candidates.length === 0) {
+      setTagError('Enter a tag (1–40 plain-text characters).')
+      return
+    }
+
+    const next = [...srvForm.tags]
+    const seen = new Set(next.map((t) => t.toLowerCase()))
+
+    for (const candidate of candidates) {
+      if (candidate.length > 40) {
+        setTagError(`Tag "${candidate}" exceeds 40 characters.`)
+        return
+      }
+      if (/[<>]/.test(candidate) || /[\u0000-\u001f\u007f]/.test(candidate)) {
+        setTagError('Tags must be plain text without HTML brackets.')
+        return
+      }
+      if (seen.has(candidate.toLowerCase())) {
+        setTagError(`Duplicate tag "${candidate}" is not allowed.`)
+        return
+      }
+      if (next.length >= 8) {
+        setTagError('Maximum 8 tags per service.')
+        return
+      }
+      seen.add(candidate.toLowerCase())
+      next.push(candidate)
+    }
+
+    setSrvForm({ ...srvForm, tags: next })
+    setTagDraft('')
+    setTagError(null)
+  }
+
+  const moveServicePreview = (idx: number, dir: -1 | 1) => {
+    if (!srvForm) return
+    const target = idx + dir
+    if (target < 0 || target >= srvForm.previewMedia.length) return
+    const next = [...srvForm.previewMedia]
+    const current = next[idx]!
+    next[idx] = next[target]!
+    next[target] = current
+    setSrvForm({ ...srvForm, previewMedia: next })
+  }
 
   const handleToggleStatus = async (kind: ContentEntityKind, id: string, next: ContentStatus) => {
     setBusy(true)
@@ -268,9 +331,16 @@ export default function ContentCmsClient({
     e.preventDefault()
     if (!srvForm) return
     setBusy(true)
+    setFeedback(null)
     const res = await saveServiceAction({
-      ...srvForm,
       id: srvForm.id || undefined,
+      slug: srvForm.slug,
+      numberLabel: srvForm.numberLabel,
+      name: srvForm.name,
+      description: srvForm.description,
+      tags: srvForm.tags,
+      previewMedia: srvForm.previewMedia.filter((item) => Boolean(item.mediaId)),
+      status: srvForm.status,
     })
     setBusy(false)
     if (!res.ok) {
@@ -278,6 +348,8 @@ export default function ContentCmsClient({
       return
     }
     setSrvForm(null)
+    setTagDraft('')
+    setTagError(null)
     setFeedback({ type: 'ok', text: 'Service saved.' })
     router.refresh()
   }
@@ -451,16 +523,20 @@ export default function ContentCmsClient({
           <div>
             <button
               type="button"
-              onClick={() =>
+              onClick={() => {
                 setSrvForm({
                   id: '',
                   slug: '',
                   numberLabel: String(services.length + 1).padStart(2, '0'),
                   name: '',
                   description: '',
+                  tags: [],
+                  previewMedia: [],
                   status: 'draft',
                 })
-              }
+                setTagDraft('')
+                setTagError(null)
+              }}
               className="btn-primary"
             >
               + New Service
@@ -471,7 +547,7 @@ export default function ContentCmsClient({
             <form
               onSubmit={submitService}
               className="glass-dark"
-              style={{ borderRadius: 16, padding: 20, display: 'grid', gap: 12 }}
+              style={{ borderRadius: 16, padding: 20, display: 'grid', gap: 14 }}
             >
               <div className="contact-row">
                 <input
@@ -531,11 +607,322 @@ export default function ContentCmsClient({
                 onChange={(e) => setSrvForm({ ...srvForm, description: e.target.value })}
                 className="c-input"
               />
+
+              {/* Tags Editor */}
+              <div
+                style={{
+                  borderTop: '1px solid rgba(255,255,255,0.08)',
+                  paddingTop: 12,
+                  display: 'grid',
+                  gap: 8,
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <label htmlFor="service-tag-input" className="label">
+                    Tags ({srvForm.tags.length}/8)
+                  </label>
+                  <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)' }}>
+                    Plain text, 1–40 chars each, no duplicate values
+                  </span>
+                </div>
+
+                {srvForm.tags.length > 0 && (
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {srvForm.tags.map((tag, idx) => (
+                      <span
+                        key={`${tag}-${idx}`}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          padding: '4px 10px',
+                          borderRadius: 999,
+                          background: 'rgba(255,255,255,0.1)',
+                          border: '1px solid rgba(255,255,255,0.16)',
+                          fontSize: 12,
+                        }}
+                      >
+                        <span>{tag}</span>
+                        <button
+                          type="button"
+                          aria-label={`Remove tag ${tag}`}
+                          onClick={() =>
+                            setSrvForm({
+                              ...srvForm,
+                              tags: srvForm.tags.filter((_, i) => i !== idx),
+                            })
+                          }
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            color: 'rgba(255,255,255,0.75)',
+                            cursor: 'pointer',
+                            fontSize: 14,
+                            lineHeight: 1,
+                            padding: 0,
+                          }}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <input
+                    id="service-tag-input"
+                    aria-label="Add Service Tag"
+                    placeholder="Add tag (e.g. Next.js, TypeScript)"
+                    value={tagDraft}
+                    disabled={srvForm.tags.length >= 8}
+                    onChange={(e) => {
+                      setTagDraft(e.target.value)
+                      if (tagError) setTagError(null)
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        addServiceTags(tagDraft)
+                      }
+                    }}
+                    className="c-input"
+                    style={{ flex: '1 1 220px' }}
+                  />
+                  <button
+                    type="button"
+                    disabled={srvForm.tags.length >= 8}
+                    onClick={() => addServiceTags(tagDraft)}
+                    className="btn-secondary"
+                    style={{ padding: '8px 14px', fontSize: 13 }}
+                  >
+                    + Add Tag
+                  </button>
+                </div>
+                {tagError && (
+                  <p role="alert" style={{ color: '#fca5a5', fontSize: 12 }}>
+                    {tagError}
+                  </p>
+                )}
+              </div>
+
+              {/* Preview Images Editor */}
+              <div
+                style={{
+                  borderTop: '1px solid rgba(255,255,255,0.08)',
+                  paddingTop: 12,
+                  display: 'grid',
+                  gap: 10,
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <span className="label">Preview Images ({srvForm.previewMedia.length})</span>
+                  <button
+                    type="button"
+                    disabled={
+                      imageMediaOptions.length === 0 ||
+                      srvForm.previewMedia.length >= 12 ||
+                      srvForm.previewMedia.length >= imageMediaOptions.length
+                    }
+                    onClick={() => {
+                      const used = new Set(srvForm.previewMedia.map((p) => p.mediaId))
+                      const nextAsset = imageMediaOptions.find((m) => !used.has(m.id))
+                      if (!nextAsset) return
+                      setSrvForm({
+                        ...srvForm,
+                        previewMedia: [
+                          ...srvForm.previewMedia,
+                          { mediaId: nextAsset.id, altText: nextAsset.altText || '' },
+                        ],
+                      })
+                    }}
+                    className="btn-secondary"
+                    style={{ padding: '6px 12px', fontSize: 12 }}
+                  >
+                    + Add Preview Image
+                  </button>
+                </div>
+
+                {imageMediaOptions.length === 0 && (
+                  <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.55)' }}>
+                    No image assets found in Media Library.{' '}
+                    <Link href="/admin/media" style={{ color: 'var(--accent-2)' }}>
+                      Upload images in Media Library
+                    </Link>{' '}
+                    before attaching previews.
+                  </p>
+                )}
+
+                {srvForm.previewMedia.map((att, idx) => {
+                  const selectedAsset = mediaById.get(att.mediaId)
+                  const fallbackAlt = selectedAsset?.altText.trim() ?? ''
+                  const bothEmpty = att.altText.trim() === '' && fallbackAlt === ''
+                  const usedByOthers = new Set(
+                    srvForm.previewMedia.filter((_, i) => i !== idx).map((p) => p.mediaId)
+                  )
+
+                  return (
+                    <div
+                      key={`${att.mediaId}-${idx}`}
+                      style={{
+                        padding: 12,
+                        borderRadius: 12,
+                        border: '1px solid rgba(255,255,255,0.1)',
+                        background: 'rgba(255,255,255,0.02)',
+                        display: 'grid',
+                        gap: 8,
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          gap: 8,
+                          alignItems: 'center',
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <select
+                          aria-label={`Preview image ${idx + 1} asset`}
+                          value={att.mediaId}
+                          onChange={(e) => {
+                            const nextId = e.target.value
+                            const nextMedia = mediaById.get(nextId)
+                            setSrvForm({
+                              ...srvForm,
+                              previewMedia: srvForm.previewMedia.map((item, i) =>
+                                i === idx
+                                  ? {
+                                      mediaId: nextId,
+                                      altText: item.altText || nextMedia?.altText || '',
+                                    }
+                                  : item
+                              ),
+                            })
+                          }}
+                          className="c-input"
+                          style={{ flex: '1 1 220px' }}
+                        >
+                          {imageMediaOptions.map((m) => (
+                            <option
+                              key={m.id}
+                              value={m.id}
+                              disabled={usedByOthers.has(m.id)}
+                              style={{ color: '#000' }}
+                            >
+                              {m.publicId} {m.altText ? `(${m.altText})` : '(no library alt text)'}
+                            </option>
+                          ))}
+                        </select>
+
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          aria-label={`Move preview image ${idx + 1} up`}
+                          onClick={() => moveServicePreview(idx, -1)}
+                          className="btn-secondary"
+                          style={{ padding: '6px 10px', fontSize: 12 }}
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === srvForm.previewMedia.length - 1}
+                          aria-label={`Move preview image ${idx + 1} down`}
+                          onClick={() => moveServicePreview(idx, 1)}
+                          className="btn-secondary"
+                          style={{ padding: '6px 10px', fontSize: 12 }}
+                        >
+                          ↓
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Remove preview image ${idx + 1}`}
+                          onClick={() =>
+                            setSrvForm({
+                              ...srvForm,
+                              previewMedia: srvForm.previewMedia.filter((_, i) => i !== idx),
+                            })
+                          }
+                          style={{
+                            padding: '6px 12px',
+                            borderRadius: 999,
+                            border: '1px solid rgba(239,68,68,0.4)',
+                            background: 'transparent',
+                            color: '#fca5a5',
+                            fontSize: 12,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Remove
+                        </button>
+                      </div>
+
+                      <input
+                        aria-label={`Preview image ${idx + 1} alt text`}
+                        placeholder={
+                          fallbackAlt
+                            ? `Alt text (leave blank to fall back to "${fallbackAlt}")`
+                            : 'Descriptive alt text (required if media item has none)'
+                        }
+                        value={att.altText}
+                        onChange={(e) =>
+                          setSrvForm({
+                            ...srvForm,
+                            previewMedia: srvForm.previewMedia.map((item, i) =>
+                              i === idx ? { ...item, altText: e.target.value } : item
+                            ),
+                          })
+                        }
+                        className="c-input"
+                      />
+
+                      {bothEmpty && (
+                        <p
+                          role="alert"
+                          style={{
+                            fontSize: 12,
+                            color: '#fcd34d',
+                          }}
+                        >
+                          Warning: both this preview alt text and the selected media asset&apos;s
+                          alt text are empty. Add alt text or update the media item so screen
+                          readers can describe it.
+                        </p>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+
               <div style={{ display: 'flex', gap: 10 }}>
                 <button type="submit" disabled={busy} className="btn-primary">
                   Save Service
                 </button>
-                <button type="button" onClick={() => setSrvForm(null)} className="btn-secondary">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSrvForm(null)
+                    setTagDraft('')
+                    setTagError(null)
+                  }}
+                  className="btn-secondary"
+                >
                   Cancel
                 </button>
               </div>
@@ -557,7 +944,7 @@ export default function ContentCmsClient({
               }}
             >
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                   <span style={{ color: 'rgba(255,255,255,0.45)', fontSize: 12 }}>
                     {s.numberLabel}
                   </span>
@@ -567,6 +954,40 @@ export default function ContentCmsClient({
                 <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13, marginTop: 4 }}>
                   {s.description}
                 </p>
+                <div
+                  style={{
+                    display: 'flex',
+                    gap: 6,
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    marginTop: 8,
+                    fontSize: 12,
+                    color: 'rgba(255,255,255,0.52)',
+                  }}
+                >
+                  <span>
+                    {s.previewMedia.length} preview image
+                    {s.previewMedia.length === 1 ? '' : 's'}
+                  </span>
+                  <span>·</span>
+                  {s.tags.length > 0 ? (
+                    s.tags.map((t) => (
+                      <span
+                        key={t}
+                        style={{
+                          padding: '2px 8px',
+                          borderRadius: 999,
+                          background: 'rgba(255,255,255,0.08)',
+                          color: 'rgba(255,255,255,0.8)',
+                        }}
+                      >
+                        {t}
+                      </span>
+                    ))
+                  ) : (
+                    <span>No tags</span>
+                  )}
+                </div>
               </div>
               <RowActions
                 kind="service"
@@ -576,7 +997,11 @@ export default function ContentCmsClient({
                 index={idx}
                 total={services.length}
                 busy={busy}
-                onEdit={() => setSrvForm(s)}
+                onEdit={() => {
+                  setSrvForm(s)
+                  setTagDraft('')
+                  setTagError(null)
+                }}
                 onToggleStatus={handleToggleStatus}
                 onReorder={handleReorder}
                 onDelete={() => setConfirmDelete({ kind: 'service', id: s.id, label: s.name })}

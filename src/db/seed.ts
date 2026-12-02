@@ -111,7 +111,7 @@ export async function runSeed(databaseUrl?: string) {
         })
         .onConflictDoNothing()
 
-      // 2. Core services (published)
+      // 2. Core services (published; tags and preview media intentionally empty)
       for (const [index, service] of SERVICES.entries()) {
         await tx
           .insert(schema.services)
@@ -120,6 +120,7 @@ export async function runSeed(databaseUrl?: string) {
             numberLabel: service.num,
             name: service.name,
             description: service.desc,
+            tags: [],
             status: 'published',
             sortOrder: index,
           })
@@ -244,6 +245,7 @@ export async function runSeed(databaseUrl?: string) {
     const [
       settingsCount,
       servicesCount,
+      serviceMediaCount,
       projectsCount,
       projectMediaCount,
       pricingCount,
@@ -254,6 +256,7 @@ export async function runSeed(databaseUrl?: string) {
     ] = await Promise.all([
       db.select({ value: count() }).from(schema.siteSettings),
       db.select({ value: count() }).from(schema.services),
+      db.select({ value: count() }).from(schema.serviceMedia),
       db.select({ value: count() }).from(schema.projects),
       db.select({ value: count() }).from(schema.projectMedia),
       db.select({ value: count() }).from(schema.pricingPlans),
@@ -266,6 +269,7 @@ export async function runSeed(databaseUrl?: string) {
     return {
       site_settings: settingsCount[0]?.value ?? 0,
       services: servicesCount[0]?.value ?? 0,
+      service_media: serviceMediaCount[0]?.value ?? 0,
       projects: projectsCount[0]?.value ?? 0,
       project_media: projectMediaCount[0]?.value ?? 0,
       pricing_plans: pricingCount[0]?.value ?? 0,

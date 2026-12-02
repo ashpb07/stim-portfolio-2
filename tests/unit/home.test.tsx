@@ -34,6 +34,8 @@ describe('Public sections and branding rendering', () => {
             numberLabel: '01',
             name: 'Web Design & Development',
             description: 'Fast modern products.',
+            tags: [],
+            previewMedia: [],
           },
           {
             id: 's2',
@@ -41,6 +43,8 @@ describe('Public sections and branding rendering', () => {
             numberLabel: '02',
             name: 'AI & Automation',
             description: 'Intelligent systems.',
+            tags: [],
+            previewMedia: [],
           },
         ]}
       />

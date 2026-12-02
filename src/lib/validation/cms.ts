@@ -24,12 +24,64 @@ export const optionalHttpsUrlSchema = z
     'Must be a valid http(s) URL or relative path.'
   )
 
+export const serviceTagSchema = z
+  .string()
+  .trim()
+  .min(1, 'Tags cannot be empty.')
+  .max(40, 'Each tag must be at most 40 characters.')
+  .refine(
+    (val) => !/[<>]/.test(val) && !/[\u0000-\u001f\u007f]/.test(val),
+    'Tags must be plain text without HTML brackets or control characters.'
+  )
+
+export const serviceTagsSchema = z
+  .array(serviceTagSchema)
+  .max(8, 'A service may have at most 8 tags.')
+  .superRefine((tags, ctx) => {
+    const seen = new Set<string>()
+    for (let i = 0; i < tags.length; i++) {
+      const normalized = tags[i]!.toLowerCase()
+      if (seen.has(normalized)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `Duplicate tag "${tags[i]}" is not allowed (case-insensitive).`,
+          path: [i],
+        })
+      }
+      seen.add(normalized)
+    }
+  })
+
+export const serviceMediaAttachmentSchema = z.object({
+  mediaId: z.string().uuid('Select a valid image from the media library.'),
+  altText: z.string().trim().max(240, 'Alt text must be at most 240 characters.').default(''),
+})
+
 export const serviceInputSchema = z.object({
   id: z.string().uuid().optional(),
   slug: slugSchema,
   numberLabel: z.string().trim().min(1).max(16),
   name: z.string().trim().min(2).max(120),
   description: z.string().trim().min(5).max(2000),
+  tags: serviceTagsSchema.default([]),
+  previewMedia: z
+    .array(serviceMediaAttachmentSchema)
+    .max(12, 'A service may have at most 12 preview images.')
+    .superRefine((items, ctx) => {
+      const seen = new Set<string>()
+      for (let i = 0; i < items.length; i++) {
+        const id = items[i]!.mediaId
+        if (seen.has(id)) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'The same preview image cannot be attached twice to one service.',
+            path: [i, 'mediaId'],
+          })
+        }
+        seen.add(id)
+      }
+    })
+    .default([]),
   status: statusSchema,
 })
 

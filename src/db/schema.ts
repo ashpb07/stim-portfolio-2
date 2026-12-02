@@ -9,6 +9,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uuid,
 } from 'drizzle-orm/pg-core'
 
@@ -229,6 +230,10 @@ export const services = pgTable(
     numberLabel: text('number_label').notNull(),
     name: text('name').notNull(),
     description: text('description').notNull(),
+    tags: text('tags')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     status: text('status').$type<ContentStatus>().notNull().default('draft'),
     sortOrder: integer('sort_order').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -237,7 +242,30 @@ export const services = pgTable(
   (t) => [
     check('services_status_check', sql`${t.status} IN ('draft', 'published')`),
     check('services_sort_order_check', sql`${t.sortOrder} >= 0`),
+    check('services_tags_count_check', sql`cardinality(${t.tags}) <= 8`),
     index('services_status_sort_idx').on(t.status, t.sortOrder),
+  ]
+)
+
+export const serviceMedia = pgTable(
+  'service_media',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    serviceId: uuid('service_id')
+      .notNull()
+      .references(() => services.id, { onDelete: 'cascade' }),
+    mediaId: uuid('media_id')
+      .notNull()
+      .references(() => media.id, { onDelete: 'cascade' }),
+    altText: text('alt_text').notNull().default(''),
+    sortOrder: integer('sort_order').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique('service_media_service_media_unique').on(t.serviceId, t.mediaId),
+    check('service_media_sort_order_check', sql`${t.sortOrder} >= 0`),
+    index('service_media_service_idx').on(t.serviceId, t.sortOrder),
+    index('service_media_media_idx').on(t.mediaId),
   ]
 )
 

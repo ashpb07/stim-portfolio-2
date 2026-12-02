@@ -155,4 +155,91 @@ test.describe('Public pages & responsiveness', () => {
 
     expect(errors).toEqual([])
   })
+
+  test('expands Services rows on desktop hover & keyboard focus and toggles on 360px tap', async ({
+    page,
+    request,
+  }) => {
+    const health = await request.get('/api/health')
+    test.skip(!health.ok(), 'Skipped when database is not configured (e.g. secretless CI)')
+
+    const errors: string[] = []
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text())
+    })
+
+    // 1. Desktop 1440px: hover and keyboard focus
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+
+    const servicesSection = page.locator('#services')
+    await servicesSection.scrollIntoViewIfNeeded()
+
+    const rows = servicesSection.locator('.service-row')
+    await expect(rows.first()).toBeVisible()
+    const rowCount = await rows.count()
+    expect(rowCount).toBeGreaterThanOrEqual(2)
+
+    const row1 = rows.nth(0)
+    const row2 = rows.nth(1)
+    const btn1 = row1.locator('button.service-row-trigger')
+    const btn2 = row2.locator('button.service-row-trigger')
+
+    await expect(btn1).toHaveAttribute('aria-expanded', 'false')
+
+    // Hover row 1
+    await row1.hover()
+    await expect(btn1).toHaveAttribute('aria-expanded', 'true')
+    await expect(row1).toHaveAttribute('data-expanded', 'true')
+    await expect(btn2).toHaveAttribute('aria-expanded', 'false')
+
+    // Move to row 2 -> row 1 collapses, row 2 expands
+    await row2.hover()
+    await expect(btn1).toHaveAttribute('aria-expanded', 'false')
+    await expect(btn2).toHaveAttribute('aria-expanded', 'true')
+
+    // Move off the services list -> everything collapses
+    await servicesSection.locator('h2').hover()
+    await expect(btn1).toHaveAttribute('aria-expanded', 'false')
+    await expect(btn2).toHaveAttribute('aria-expanded', 'false')
+
+    // Keyboard focus expands row 1 and Tab / focus on row 2 switches expansion
+    await btn1.focus()
+    await expect(btn1).toHaveAttribute('aria-expanded', 'true')
+    await btn2.focus()
+    await expect(btn1).toHaveAttribute('aria-expanded', 'false')
+    await expect(btn2).toHaveAttribute('aria-expanded', 'true')
+
+    const desktopOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+    )
+    expect(desktopOverflow).toBe(false)
+
+    // 2. Mobile 360px: tap accordion behavior without overflow
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.goto('/')
+    await page.locator('#services').scrollIntoViewIfNeeded()
+
+    const mRow1 = page.locator('#services .service-row').nth(0)
+    const mRow2 = page.locator('#services .service-row').nth(1)
+    const mBtn1 = mRow1.locator('button.service-row-trigger')
+    const mBtn2 = mRow2.locator('button.service-row-trigger')
+
+    await mBtn1.click()
+    await expect(mBtn1).toHaveAttribute('aria-expanded', 'true')
+    await expect(mBtn2).toHaveAttribute('aria-expanded', 'false')
+
+    await mBtn2.click()
+    await expect(mBtn1).toHaveAttribute('aria-expanded', 'false')
+    await expect(mBtn2).toHaveAttribute('aria-expanded', 'true')
+
+    await mBtn2.click()
+    await expect(mBtn2).toHaveAttribute('aria-expanded', 'false')
+
+    const mobileOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+    )
+    expect(mobileOverflow).toBe(false)
+    expect(errors).toEqual([])
+  })
 })

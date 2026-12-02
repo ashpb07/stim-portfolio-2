@@ -117,3 +117,16 @@ Dev Neon Branch: `ep-misty-field-bib3mfvi` (`ap-southeast-1`)
   - `typecheck`, `lint`, `format:check`, `vitest` (`8` files, `35/35` tests with `--fileParallelism=false`), `build`, and `test:e2e` (`7/7` against `next start`, zero console errors).
   - Rendered pixel hue audit on `mid-swirl-1440.png`: `120,119` chromatic pixels sampled inside the heading measured **`204.7°` to `220.0°`** with **`0` non-blue pixels**.
   - Screenshots verified at `1440px` (before hover, mid-swirl, after fade-out) and `360px`.
+
+### Services Hover & Focus Glowing Band (`#services`)
+
+- **Done**:
+  - Extended `services` schema (`src/db/schema.ts`, migration `drizzle/0001_add_service_tags_and_media.sql`, `docs/SCHEMA.md`) with `tags` (`text[]`, `CHECK (cardinality(tags) <= 8)`) and `service_media` (`service_id -> services.id ON DELETE CASCADE`, `media_id -> media.id NOT NULL ON DELETE CASCADE`, `UNIQUE (service_id, media_id)`, `alt_text`, `sort_order >= 0`).
+  - Applied migration to dev Neon (`ep-misty-field-bib3mfvi`) via `npm run db:migrate`; updated `src/db/seed.ts` to keep `tags: []` and zero `service_media` rows idempotently across consecutive runs.
+  - Enforced tag rules in Zod (`src/lib/validation/cms.ts`: trimmed, 1–40 chars, max 8, plain text, no case-insensitive duplicates) and image-only `media.resourceType === 'image'` checks in `saveServiceAction` (`src/app/admin/actions/content.ts`) plus usage warnings (`Service preview image: <name>`) in `getMediaUsageSummary` (`src/lib/media/cloudinary.ts`).
+  - Updated `/admin/content` (`src/app/admin/content/page.tsx`, `src/components/admin/ContentCmsClient.tsx`) Services editor to manage tags and attach, order, alt-text-edit (with empty-alt warning when both override and media alt text are empty), and remove Cloudinary image previews.
+  - Updated `src/lib/services/public-content.ts` (`PublicService.tags`, `PublicService.previewMedia` with override-first alt fallback) and built interactive Services band (`src/sections/Services.tsx`, `src/styles/globals.css`) with 450ms `cubic-bezier(0.22, 1, 0.36, 1)` height expansion, `--accent`-derived blue gradient + pure-CSS drifting crescent orb, title left-to-right underline + outer-arrow-to-badge handoff, lazy Cloudinary `next/image` preview (`110×75`, preloaded only on first hover/focus/tap, 1.2s multi-image crossfade), 60ms staggered blurred tag pills (screen-reader readable even collapsed, omitted cleanly when empty), keyboard focus parity (`aria-expanded`, `<button>`), mobile/touch accordion (`(hover: none)` or `< 768px`), and `prefers-reduced-motion` simplification.
+- **Content Remaining**:
+  - All 5 seeded published services (`Web Design & Development`, `UI / UX Design`, `Mobile Applications`, `Branding & Identity`, `AI & Automation`) have empty `tags` and zero `service_media` previews until added in `/admin/content`.
+- **Verified**:
+  - `typecheck`, `lint`, `format:check`, Vitest (`9` files, `43/43` tests), `build`, Playwright E2E (`8/8`), and screenshots (`1440px` idle/hover/mid-transition + `360px` expanded).

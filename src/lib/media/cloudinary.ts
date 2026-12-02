@@ -5,6 +5,8 @@ import {
   db,
   media,
   projectMedia,
+  serviceMedia,
+  services,
   siteSettings,
   teamMembers,
   testimonials,
@@ -297,11 +299,16 @@ export async function verifyAndSaveUploadedMedia(input: {
 export async function getMediaUsageSummary(mediaId: string): Promise<string[]> {
   const usages: string[] = []
 
-  const [pmRefs, teamRefs, testimonialRefs, settingsRows] = await Promise.all([
+  const [pmRefs, smRefs, teamRefs, testimonialRefs, settingsRows] = await Promise.all([
     db
       .select({ projectId: projectMedia.projectId, slot: projectMedia.slot })
       .from(projectMedia)
       .where(eq(projectMedia.mediaId, mediaId)),
+    db
+      .select({ serviceName: services.name })
+      .from(serviceMedia)
+      .innerJoin(services, eq(serviceMedia.serviceId, services.id))
+      .where(eq(serviceMedia.mediaId, mediaId)),
     db
       .select({ name: teamMembers.name })
       .from(teamMembers)
@@ -315,6 +322,9 @@ export async function getMediaUsageSummary(mediaId: string): Promise<string[]> {
 
   for (const pm of pmRefs) {
     usages.push(`Project attachment (${pm.slot})`)
+  }
+  for (const sm of smRefs) {
+    usages.push(`Service preview image: ${sm.serviceName}`)
   }
   for (const tm of teamRefs) {
     usages.push(`Team member avatar: ${tm.name}`)

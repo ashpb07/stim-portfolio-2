@@ -17,9 +17,10 @@ describe.skipIf(!hasDb)(
       if (!hasDb) return
       const { setCustomCloudinaryAdapterForTests } = await import('@/lib/media/cloudinary')
       setCustomCloudinaryAdapterForTests(null)
-      const { db, media, projects } = await import('@/db')
+      const { db, media, projects, services } = await import('@/db')
       await db.delete(media).where(like(media.publicId, `stim-test/${testPrefix}%`))
       await db.delete(projects).where(like(projects.slug, `${testPrefix}%`))
+      await db.delete(services).where(like(services.slug, `${testPrefix}%`))
     })
 
     it('rejects unauthenticated requests to /api/media/sign with 401', async () => {
@@ -118,6 +119,78 @@ describe.skipIf(!hasDb)(
         .from(projects)
         .where(eq(projects.status, 'published'))
       expect(publishedAfter.some((p) => p.slug === slug)).toBe(true)
+    })
+
+    it('tracks service preview media usage and cascades deletion cleanly', async () => {
+      const { db, media, serviceMedia, services } = await import('@/db')
+      const { getMediaUsageSummary } = await import('@/lib/media/cloudinary')
+
+      const srvSlug = `${testPrefix}-srv`
+      const srvInserted = await db
+        .insert(services)
+        .values({
+          slug: srvSlug,
+          numberLabel: '99',
+          name: 'Test Service Preview',
+          description: 'Testing service preview cascade.',
+          tags: ['Next.js', 'Drizzle'],
+          status: 'draft',
+          sortOrder: 99,
+        })
+        .returning({ id: services.id })
+      const serviceId = srvInserted[0]!.id
+
+      const mediaInserted = await db
+        .insert(media)
+        .values({
+          publicId: `stim-test/${testPrefix}-srv-img`,
+          resourceType: 'image',
+          format: 'png',
+          bytes: 1200,
+          url: 'http://res.cloudinary.com/demo/image/upload/v1/stim-test/srv.png',
+          secureUrl: 'https://res.cloudinary.com/demo/image/upload/v1/stim-test/srv.png',
+          altText: 'Library fallback alt',
+          folder: 'stim-test',
+        })
+        .returning({ id: media.id })
+      const mediaId = mediaInserted[0]!.id
+
+      await db.insert(serviceMedia).values({
+        serviceId,
+        mediaId,
+        altText: '',
+        sortOrder: 0,
+      })
+
+      // Usage warning lists the service name before delete
+      const usages = await getMediaUsageSummary(mediaId)
+      expect(usages).toContain('Service preview image: Test Service Preview')
+
+      // Unique (service_id, media_id) rejects duplicate attachment
+      await expect(
+        db.insert(serviceMedia).values({
+          serviceId,
+          mediaId,
+          altText: 'dup',
+          sortOrder: 1,
+        })
+      ).rejects.toThrow()
+
+      // Cardinality check rejects > 8 tags
+      await expect(
+        db
+          .update(services)
+          .set({ tags: ['1', '2', '3', '4', '5', '6', '7', '8', '9'] })
+          .where(eq(services.id, serviceId))
+      ).rejects.toThrow()
+
+      // Deleting media cascades removal from service_media cleanly
+      await db.delete(media).where(eq(media.id, mediaId))
+      const remaining = await db
+        .select()
+        .from(serviceMedia)
+        .where(eq(serviceMedia.serviceId, serviceId))
+      expect(remaining).toHaveLength(0)
     })
   }
 )
