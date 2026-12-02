@@ -73,88 +73,49 @@
     background-clip: text;
   }
 
-  .hero-water-root {
+  .hero-headline-wrap {
     position: relative;
   }
 
-  .hero-water-overlay {
+  .hero-fluid-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+    z-index: 2;
+  }
+
+  .hero-fluid-css-fallback {
     position: absolute;
     inset: 0;
     pointer-events: none;
     user-select: none;
     -webkit-user-select: none;
-  }
-
-  .hero-water-char {
-    background-image:
-      radial-gradient(
-        36px circle at var(--lx, 50%) var(--ly, 50%),
-        color-mix(in srgb, var(--accent-2) 68%, #ffffff) 0%,
-        color-mix(in srgb, var(--accent-2) 72%, transparent) 48%,
-        transparent 100%
-      ),
-      linear-gradient(
-        125deg,
-        color-mix(in srgb, var(--accent) 82%, #000000) 0%,
-        var(--accent) 20%,
-        var(--accent-2) 38%,
-        color-mix(in srgb, var(--accent-2) 65%, #ffffff) 50%,
-        var(--accent) 64%,
-        color-mix(in srgb, var(--accent) 78%, #000000) 82%,
-        var(--accent-2) 100%
-      );
-    background-size:
-      100% 100%,
-      240% 240%;
-    background-position:
-      center,
-      0% 50%;
+    background: radial-gradient(
+      140px circle at var(--fx, 50%) var(--fy, 50%),
+      rgba(255, 107, 184, 0.85) 0%,
+      rgba(0, 113, 227, 0.72) 48%,
+      transparent 100%
+    );
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
     opacity: 0;
-    transition: opacity 500ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .hero-water-char[data-lit='true'] {
+  .hero-headline-wrap[data-fluid-fallback='true'][data-fluid-active='true']
+    .hero-fluid-css-fallback {
     opacity: 1;
-    transition: opacity 150ms cubic-bezier(0.22, 1, 0.36, 1);
-    animation: hero-water-flow 4.5s ease-in-out infinite alternate;
   }
 
-  .hero-water-root[data-water-fallback='true'] .hero-water-char[data-lit='true'] {
-    filter: none !important;
-  }
-
-  @keyframes hero-water-flow {
-    0% {
-      background-position:
-        center,
-        0% 50%;
-    }
-    100% {
-      background-position:
-        center,
-        100% 50%;
-    }
-  }
-
-  @media (hover: none) {
-    .hero-water-overlay {
+  @media (hover: none), (prefers-reduced-motion: reduce) {
+    .hero-fluid-canvas,
+    .hero-fluid-css-fallback {
       display: none;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .hero-water-char,
-    .hero-water-char[data-lit='true'] {
-      background: var(--accent);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-      filter: none !important;
-      animation: none;
-      transition: none;
     }
   }
 

@@ -106,10 +106,11 @@ test.describe('Public pages & responsiveness', () => {
     expect(overflow).toBe(false)
   })
 
-  test('lights only the hovered hero letter on hover and clears on spaces and pointer leave', async ({
+  test('runs WebGL fluid dye on hero headline hover and goes idle after fade-out', async ({
     page,
     request,
   }) => {
+    test.setTimeout(30_000)
     const health = await request.get('/api/health')
     test.skip(!health.ok(), 'Skipped when database is not configured (e.g. secretless CI)')
 
@@ -123,61 +124,34 @@ test.describe('Public pages & responsiveness', () => {
 
     const heading = page.getByRole('heading', { level: 1, name: /where tech meets creativity/i })
     await expect(heading).toBeVisible()
-    await page.waitForTimeout(950)
+    await page.waitForTimeout(1000)
 
-    // 1. Hover a letter in line 1 ("E" in "WHERE", index 2)
-    const line1Letter = heading.locator('[data-char-index="2"]')
-    const line1Box = await line1Letter.boundingBox()
-    expect(line1Box).not.toBeNull()
-    if (!line1Box) return
+    const wrap = page.locator('.hero-headline-wrap')
+    const engineType = await wrap.evaluate((el) => el.getAttribute('data-fluid-engine'))
+    test.skip(
+      engineType === 'css' || engineType === null,
+      'Headless WebGL float rendering unavailable; skipping WebGL simulation assertions'
+    )
 
-    await page.mouse.move(line1Box.x + line1Box.width / 2, line1Box.y + line1Box.height / 2)
-    await expect
-      .poll(async () =>
-        heading.evaluate((el) =>
-          Array.from(el.querySelectorAll('[data-water-index][data-lit="true"]')).map((node) =>
-            node.getAttribute('data-water-index')
-          )
-        )
-      )
-      .toEqual(['2'])
+    const canvas = page.getByTestId('hero-fluid-canvas')
+    await expect(canvas).toBeAttached()
+    await expect(wrap).toHaveAttribute('data-fluid-state', 'idle')
 
-    // 2. Hover space between "WHERE" (last index 4) and "TECH" (first index 5) -> lights nothing
-    const wordEndBox = await heading.locator('[data-char-index="4"]').boundingBox()
-    const nextWordBox = await heading.locator('[data-char-index="5"]').boundingBox()
-    expect(wordEndBox).not.toBeNull()
-    expect(nextWordBox).not.toBeNull()
-    if (wordEndBox && nextWordBox) {
-      const gapX = (wordEndBox.x + wordEndBox.width + nextWordBox.x) / 2
-      const gapY = wordEndBox.y + wordEndBox.height / 2
-      await page.mouse.move(gapX, gapY)
-      await expect
-        .poll(async () => heading.locator('[data-water-index][data-lit="true"]').count())
-        .toBe(0)
-    }
+    const box = await heading.boundingBox()
+    expect(box).not.toBeNull()
+    if (!box) return
 
-    // 3. Hover a letter in line 2 ("C" in "CREATIVITY", index 14) -> only that letter is lit
-    const line2Letter = heading.locator('[data-char-index="14"]')
-    const line2Box = await line2Letter.boundingBox()
-    expect(line2Box).not.toBeNull()
-    if (!line2Box) return
+    // Fast diagonal sweep across both headline lines to inject velocity and pastel dye
+    await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.28)
+    await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.28, { steps: 10 })
+    await page.mouse.move(box.x + box.width * 0.72, box.y + box.height * 0.76, { steps: 10 })
+    await page.mouse.move(box.x + box.width * 0.18, box.y + box.height * 0.76, { steps: 10 })
 
-    await page.mouse.move(line2Box.x + line2Box.width / 2, line2Box.y + line2Box.height / 2)
-    await expect
-      .poll(async () =>
-        heading.evaluate((el) =>
-          Array.from(el.querySelectorAll('[data-water-index][data-lit="true"]')).map((node) =>
-            node.getAttribute('data-water-index')
-          )
-        )
-      )
-      .toEqual(['14'])
+    await expect(wrap).toHaveAttribute('data-fluid-state', 'active')
 
-    // 4. Move away from headline -> removes active state
+    // Move away and verify simulation naturally settles back to idle
     await page.mouse.move(10, 10)
-    await expect
-      .poll(async () => heading.locator('[data-water-index][data-lit="true"]').count())
-      .toBe(0)
+    await expect(wrap).toHaveAttribute('data-fluid-state', 'idle', { timeout: 18_000 })
 
     expect(errors).toEqual([])
   })

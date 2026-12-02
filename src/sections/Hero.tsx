@@ -5,7 +5,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import Navbar, { type VisibleSections } from '@/components/public/Navbar'
 import Penguin from '@/components/public/Penguin'
 import Magnet from '@/components/public/Magnet'
-import WaterLetterText from '@/components/public/WaterLetterText'
+import FluidHeadline from '@/components/public/FluidHeadline'
 import type { PublicHeroStat } from '@/lib/services/public-content'
 
 const TICKER_ITEMS = [
@@ -129,8 +129,7 @@ export default function Hero({
             animate={ready || prefersReduced ? { y: 0 } : {}}
             transition={prefersReduced ? { duration: 0 } : { duration: 0.85, delay: 0.05, ease }}
           >
-            <WaterLetterText
-              as="h1"
+            <FluidHeadline
               lines={headlineLines}
               className="display"
               style={{ fontSize: 'clamp(3.5rem,11vw,10rem)', textTransform: 'uppercase' }}

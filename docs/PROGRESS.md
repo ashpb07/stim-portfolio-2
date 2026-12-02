@@ -101,12 +101,15 @@ Dev Neon Branch: `ep-misty-field-bib3mfvi` (`ap-southeast-1`)
 - **Next Step**:
   - Manual user actions: create Neon production branch, configure Vercel Production/Preview env vars, fix Cloudinary credentials, verify Resend sending domain (and set `NEXT_PUBLIC_SITE_URL` to HTTPS domain for email logo rendering), review `/privacy` and `/terms`, and promote to production.
 
-### Hero Per-Letter Watery Caustics Hover Effect
+### Hero WebGL Fluid Dye Hover Effect
 
 - **Done**:
-  - Replaced `CursorSpotlightText` with reusable `WaterLetterText` / `useWaterLetterHover` (`src/components/public/WaterLetterText.tsx`) and `.hero-water-*` rules (`src/styles/globals.css`), integrated into `src/sections/Hero.tsx` while preserving the entrance reveal animation and white-to-grey `.hero-gradient`.
-  - Lights only the single letter under the cursor (spaces and line gaps excluded), clipping strictly to the letter's outline via `background-clip: text` + final `feComposite operator="in" in2="SourceAlpha"`, with `150ms` fade-in and `500ms` fade-out transitions.
-  - Combines a subtle local specular glow (`<= 36px` radius shifting with cursor inside the letter), animated blue/cyan caustic bands (`--accent` `#0071e3`, `--accent-2` `#34aadc`), and an `aria-hidden` inline SVG filter (`feTurbulence` + `feDisplacementMap` + `feSpecularLighting`) applied only to the currently lit letter with a single `requestAnimationFrame` loop that stops immediately when no letter is lit.
-  - Zero React re-renders on pointer move, disabled on `@media (hover: none)`, static `var(--accent)` blue fill under `@media (prefers-reduced-motion: reduce)`, and automatic gradient-only fallback (`data-water-fallback="true"`) on Safari/WebKit or sustained slow frames.
+  - Replaced all earlier headline hover effects (`WaterLetterText`, `.hero-water-*`, `tests/unit/water-letter-text.test.tsx`) with a client-only lazy-loaded WebGL2/WebGL1 stable-fluids dye simulation (`src/lib/fluid/config.ts`, `shaders.ts`, `engine.ts`, `text-mask.ts`, `src/components/public/FluidHeadline.tsx`, `FluidCanvasLayer.tsx`, integrated into `src/sections/Hero.tsx`).
+  - Adapted from Pavel Dobryakov's MIT-licensed `WebGL-Fluid-Simulation` (license notice included in `src/lib/fluid/shaders.ts`), adding an anti-aliased DOM-aligned `Range` + `alphabetic` baseline text mask (`text-mask.ts`) rebuilt on resize, font load, and breakpoint changes, plus a curated 5-stop pastel holographic palette (hot pink, peach, mint/lime-yellow, aqua, lavender/violet) with thin bright iridescent filament edges.
+  - Tuned parameters (`DEFAULT_FLUID_CONFIG`): `simResolution: 128`, `dyeResolution: 512`, `curl: 35`, `splatRadiusMin: 0.28`, `splatRadiusMax: 0.42`, `splatForce: 9500`, `velocityDissipation: 0.2`, `dyeDissipation: 0.4`, `pressure: 0.8`, `pressureIterations: 20`, `idleThreshold: 0.012`.
+  - Pauses on `IntersectionObserver` off-screen or hidden tab, caps DPR at 2, auto-scales resolution (`1.0 -> 0.75 -> 0.5`) below `45 fps`, stops cleanly when idle, disables on `(hover: none)` and `(prefers-reduced-motion: reduce)`, and provides a CSS blue-pink fallback if WebGL / float FBOs are unavailable.
 - **Verified**:
-  - Unit tests (`tests/unit/water-letter-text.test.tsx`), Playwright E2E test (`tests/e2e/home.spec.ts`), `typecheck`, `lint`, `format:check`, `test` (31/31), `build`, and `test:e2e` (7/7), Chromium 60fps (`16.6–16.7ms` frame deltas), plus 1440px (line 1 letter, space, line 2 letter) and 360px screenshots.
+  - `typecheck`, `lint`, `format:check`, `test` (`34/34` with `--fileParallelism=false`; parallel run occasionally hit a 5s Neon import timeout in `cms-publish.test.ts`), `build`, and `test:e2e` (`7/7` against `next start`, verifying canvas creation, active dye state, natural idle return, zero console errors).
+  - Headless Chromium WebGL2 (`ANGLE`/`SwiftShader`, auto-scaled `0.5`): `20 fps` (`50ms` avg frame); zero main-thread loop overhead when idle.
+  - Lighthouse Home (`/`): Desktop `99 -> 98` Perf, `100` A11y, `96` Best Practices, `100` SEO (`CLS 0`); Mobile `84 -> 88` Perf, `100` A11y, `96` Best Practices, `100` SEO (`CLS 0`).
+  - Screenshots verified at `1440px` (before hover, mid-swirl, far-reach swirl, after fade-out) and `360px`.
