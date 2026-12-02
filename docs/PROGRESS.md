@@ -100,3 +100,12 @@ Dev Neon Branch: `ep-misty-field-bib3mfvi` (`ap-southeast-1`)
   - `typecheck`, `lint`, `format:check`, `test`, `build`, and `test:e2e` (including manifest, icon/OG asset HTTP 200 checks, sidebar collapse, and zero console/image errors).
 - **Next Step**:
   - Manual user actions: create Neon production branch, configure Vercel Production/Preview env vars, fix Cloudinary credentials, verify Resend sending domain (and set `NEXT_PUBLIC_SITE_URL` to HTTPS domain for email logo rendering), review `/privacy` and `/terms`, and promote to production.
+
+### Hero Cursor Color-Reveal Effect
+
+- **Done**:
+  - Built reusable typed `CursorSpotlightText` / `useCursorSpotlight` (`src/components/public/CursorSpotlightText.tsx`) and integrated it into `src/sections/Hero.tsx` preserving the entrance reveal animation and white-to-grey `.hero-gradient`.
+  - Styled `.hero-spotlight-overlay` (`src/styles/globals.css`) with a `140px` feathered `radial-gradient` (`--accent-2` `#34aadc` center to `--accent` `#0071e3` accent, transparent outer edge) clipped strictly to letter shapes via `background-clip: text`.
+  - Updates `--mx` / `--my` CSS custom properties inside `requestAnimationFrame` without React re-renders, cleans up listeners on unmount, hides the decorative duplicate from assistive tech (`aria-hidden="true"`), keeps text selectable, and disables on `@media (hover: none)` and `@media (prefers-reduced-motion: reduce)`.
+- **Verified**:
+  - Unit tests (`tests/unit/cursor-spotlight.test.tsx`), Playwright E2E cursor-move test (`tests/e2e/home.spec.ts`), `typecheck`, `lint`, `format:check`, `test` (31/31), `build`, and `test:e2e` (7/7), plus 1440px (left/middle/right across both lines) and 360px screenshots.

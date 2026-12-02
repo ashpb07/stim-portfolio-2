@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import Navbar, { type VisibleSections } from '@/components/public/Navbar'
 import Penguin from '@/components/public/Penguin'
 import Magnet from '@/components/public/Magnet'
+import CursorSpotlightText from '@/components/public/CursorSpotlightText'
 import type { PublicHeroStat } from '@/lib/services/public-content'
 
 const TICKER_ITEMS = [
@@ -123,20 +124,18 @@ export default function Hero({
 
         {/* Headline */}
         <div style={{ overflow: 'hidden', marginBottom: 28 }}>
-          <motion.h1
-            className="display hero-gradient"
+          <motion.div
             initial={prefersReduced ? false : { y: 24 }}
             animate={ready || prefersReduced ? { y: 0 } : {}}
             transition={prefersReduced ? { duration: 0 } : { duration: 0.85, delay: 0.05, ease }}
-            style={{ fontSize: 'clamp(3.5rem,11vw,10rem)', textTransform: 'uppercase' }}
           >
-            {headlineLines.map((line, idx) => (
-              <span key={idx}>
-                {idx > 0 && <br />}
-                {line}
-              </span>
-            ))}
-          </motion.h1>
+            <CursorSpotlightText
+              as="h1"
+              lines={headlineLines}
+              className="display"
+              style={{ fontSize: 'clamp(3.5rem,11vw,10rem)', textTransform: 'uppercase' }}
+            />
+          </motion.div>
         </div>
 
         {/* Sub */}

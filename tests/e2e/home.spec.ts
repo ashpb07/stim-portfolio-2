@@ -105,4 +105,60 @@ test.describe('Public pages & responsiveness', () => {
     )
     expect(overflow).toBe(false)
   })
+
+  test('updates hero headline --mx and --my spotlight variables on pointer move and clears on leave', async ({
+    page,
+    request,
+  }) => {
+    const health = await request.get('/api/health')
+    test.skip(!health.ok(), 'Skipped when database is not configured (e.g. secretless CI)')
+
+    const errors: string[] = []
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text())
+    })
+
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+
+    const heading = page.getByRole('heading', { level: 1, name: /where tech meets creativity/i })
+    await expect(heading).toBeVisible()
+    await page.waitForTimeout(950)
+
+    const box = await heading.boundingBox()
+    expect(box).not.toBeNull()
+    if (!box) return
+
+    await page.mouse.move(box.x + box.width * 0.18, box.y + box.height * 0.25)
+    await expect
+      .poll(async () => heading.evaluate((el) => el.style.getPropertyValue('--mx')))
+      .not.toBe('')
+
+    const leftState = await heading.evaluate((el) => ({
+      mx: parseFloat(el.style.getPropertyValue('--mx')),
+      my: parseFloat(el.style.getPropertyValue('--my')),
+      active: el.getAttribute('data-spotlight-active'),
+    }))
+    expect(leftState.active).toBe('true')
+    expect(leftState.mx).toBeGreaterThan(0)
+    expect(leftState.mx).toBeLessThan(box.width * 0.35)
+
+    await page.mouse.move(box.x + box.width * 0.82, box.y + box.height * 0.75)
+    await expect
+      .poll(async () => heading.evaluate((el) => parseFloat(el.style.getPropertyValue('--mx'))))
+      .toBeGreaterThan(box.width * 0.65)
+
+    const rightState = await heading.evaluate((el) => ({
+      mx: parseFloat(el.style.getPropertyValue('--mx')),
+      my: parseFloat(el.style.getPropertyValue('--my')),
+    }))
+    expect(rightState.my).toBeGreaterThan(leftState.my)
+
+    await page.mouse.move(10, 10)
+    await expect
+      .poll(async () => heading.evaluate((el) => el.getAttribute('data-spotlight-active')))
+      .toBeNull()
+
+    expect(errors).toEqual([])
+  })
 })
