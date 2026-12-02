@@ -174,7 +174,7 @@ export function buildEmailBrandHeader(siteUrl: string = getEmailSiteUrl()): stri
   const logoSrc = escapeHtml(`${siteUrl}/brand/generated/logo-full.png`)
   const safeSiteUrl = escapeHtml(siteUrl)
   return `
-    <div style="background: #f5f5f7; border-radius: 14px; padding: 18px 20px; text-align: center; margin-bottom: 20px;">
+    <div style="text-align: center; margin-bottom: 20px;">
       <a href="${safeSiteUrl}" style="text-decoration: none; color: #0b224b; font-weight: 700; font-size: 16px;">
         <img
           src="${logoSrc}"

@@ -102,19 +102,16 @@ export default function Footer({
               href="/"
               style={{
                 display: 'inline-block',
-                background: 'rgba(245, 245, 247, 0.94)',
-                borderRadius: 14,
-                padding: '10px 14px',
                 marginBottom: 18,
                 textDecoration: 'none',
                 maxWidth: '100%',
               }}
             >
               <Image
-                src="/brand/generated/wordmark-tagline.png"
+                src="/brand/generated/wordmark-tagline-light.png"
                 alt={`${companyName} — Build. Scale. Grow.`}
-                width={520}
-                height={86}
+                width={600}
+                height={100}
                 unoptimized
                 style={{ width: 204, maxWidth: '100%', height: 'auto', display: 'block' }}
               />

@@ -100,9 +100,6 @@ export default function AdminNav({ user }: AdminNavProps) {
                 justifyContent: 'center',
                 gap: 8,
                 textDecoration: 'none',
-                background: 'rgba(245, 245, 247, 0.94)',
-                borderRadius: 999,
-                padding: collapsed ? '6px' : '5px 12px 5px 8px',
                 minWidth: 0,
               }}
             >
@@ -116,7 +113,7 @@ export default function AdminNav({ user }: AdminNavProps) {
               />
               {!collapsed && (
                 <Image
-                  src="/brand/generated/wordmark.png"
+                  src="/brand/generated/wordmark-light.png"
                   alt="Stim Solutions"
                   width={440}
                   height={40}
@@ -312,9 +309,6 @@ export default function AdminNav({ user }: AdminNavProps) {
               alignItems: 'center',
               gap: 7,
               textDecoration: 'none',
-              background: 'rgba(245, 245, 247, 0.94)',
-              borderRadius: 999,
-              padding: '4px 10px 4px 6px',
               minWidth: 0,
             }}
           >
@@ -327,7 +321,7 @@ export default function AdminNav({ user }: AdminNavProps) {
               style={{ width: 22, height: 22, display: 'block', flexShrink: 0 }}
             />
             <Image
-              src="/brand/generated/wordmark.png"
+              src="/brand/generated/wordmark-light.png"
               alt="Stim Solutions"
               width={440}
               height={40}

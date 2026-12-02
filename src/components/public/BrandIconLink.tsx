@@ -10,9 +10,6 @@ export default function BrandIconLink({ href = '/' }: { href?: string }) {
         alignItems: 'center',
         justifyContent: 'center',
         marginBottom: 18,
-        padding: 10,
-        borderRadius: 20,
-        background: 'rgba(245, 245, 247, 0.94)',
         textDecoration: 'none',
       }}
     >

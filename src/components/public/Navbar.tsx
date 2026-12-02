@@ -81,10 +81,6 @@ export default function Navbar({
             flexShrink: 1,
             minWidth: 0,
             textDecoration: 'none',
-            background: 'rgba(245, 245, 247, 0.94)',
-            border: '1px solid rgba(255,255,255,0.22)',
-            borderRadius: 999,
-            padding: '5px 12px 5px 8px',
           }}
         >
           <Image
@@ -97,7 +93,7 @@ export default function Navbar({
             style={{ width: 26, height: 26, display: 'block', flexShrink: 0 }}
           />
           <Image
-            src="/brand/generated/wordmark.png"
+            src="/brand/generated/wordmark-light.png"
             alt={companyName}
             width={440}
             height={40}
@@ -152,9 +148,6 @@ export default function Navbar({
               gap: 8,
               alignSelf: 'flex-start',
               textDecoration: 'none',
-              background: 'rgba(245, 245, 247, 0.94)',
-              borderRadius: 999,
-              padding: '5px 12px 5px 8px',
               marginBottom: 4,
             }}
           >
@@ -167,7 +160,7 @@ export default function Navbar({
               style={{ width: 22, height: 22, display: 'block', flexShrink: 0 }}
             />
             <Image
-              src="/brand/generated/wordmark.png"
+              src="/brand/generated/wordmark-light.png"
               alt=""
               width={440}
               height={40}

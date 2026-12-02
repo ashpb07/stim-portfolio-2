@@ -40,21 +40,29 @@ export default function AuthShell({ title, subtitle, children }: AuthShellProps)
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 24 }}>
           <Link
             href="/"
+            aria-label="Stim Solutions home"
             style={{
-              display: 'inline-block',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 12,
               textDecoration: 'none',
-              background: 'rgba(245, 245, 247, 0.96)',
-              borderRadius: 20,
-              padding: '14px 24px',
             }}
           >
             <Image
-              src="/brand/generated/logo-full.png"
-              alt="Stim Solutions — Build. Scale. Grow."
-              width={371}
-              height={320}
+              src="/brand/generated/icon-128.png"
+              alt=""
+              width={48}
+              height={48}
               unoptimized
-              style={{ width: 148, height: 'auto', display: 'block' }}
+              style={{ width: 48, height: 48, display: 'block', flexShrink: 0 }}
+            />
+            <Image
+              src="/brand/generated/wordmark-light.png"
+              alt="Stim Solutions"
+              width={440}
+              height={40}
+              unoptimized
+              style={{ height: 18, width: 'auto', display: 'block' }}
             />
           </Link>
         </div>
