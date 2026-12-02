@@ -19,6 +19,10 @@ interface SettingsData {
   heroSubheadline: string
   processTitle: string
   processSubtitle: string
+  productsTitle: string
+  productsSubtitle: string
+  productsCtaLabel: string
+  productsCtaHref: string
   aboutEyebrow: string
   aboutTitle: string
   aboutText: string
@@ -225,6 +229,90 @@ export default function SettingsAdminClient({
               placeholder="From kickoff to launch in structured sprints."
               value={form.processSubtitle}
               onChange={(e) => setForm({ ...form, processSubtitle: e.target.value })}
+              className="c-input"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Products Collage Section */}
+      <section
+        className="glass-dark"
+        style={{ borderRadius: 16, padding: 22, display: 'grid', gap: 14 }}
+      >
+        <h2 className="display" style={{ fontSize: '1.3rem' }}>
+          Products Collage Section (#products)
+        </h2>
+        <div className="contact-row">
+          <div>
+            <label
+              htmlFor="set-pr-t"
+              className="label"
+              style={{ display: 'block', marginBottom: 6 }}
+            >
+              Heading
+            </label>
+            <input
+              id="set-pr-t"
+              required
+              minLength={1}
+              maxLength={80}
+              value={form.productsTitle}
+              onChange={(e) => setForm({ ...form, productsTitle: e.target.value })}
+              className="c-input"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="set-pr-s"
+              className="label"
+              style={{ display: 'block', marginBottom: 6 }}
+            >
+              Optional Subtitle
+            </label>
+            <input
+              id="set-pr-s"
+              maxLength={200}
+              placeholder="Leave blank to hide subtitle."
+              value={form.productsSubtitle}
+              onChange={(e) => setForm({ ...form, productsSubtitle: e.target.value })}
+              className="c-input"
+            />
+          </div>
+        </div>
+        <div className="contact-row">
+          <div>
+            <label
+              htmlFor="set-pr-cl"
+              className="label"
+              style={{ display: 'block', marginBottom: 6 }}
+            >
+              Button Label
+            </label>
+            <input
+              id="set-pr-cl"
+              required
+              minLength={1}
+              maxLength={40}
+              value={form.productsCtaLabel}
+              onChange={(e) => setForm({ ...form, productsCtaLabel: e.target.value })}
+              className="c-input"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="set-pr-ch"
+              className="label"
+              style={{ display: 'block', marginBottom: 6 }}
+            >
+              Button Link (#section, /path, or https://...)
+            </label>
+            <input
+              id="set-pr-ch"
+              required
+              maxLength={300}
+              value={form.productsCtaHref}
+              onChange={(e) => setForm({ ...form, productsCtaHref: e.target.value })}
               className="c-input"
             />
           </div>

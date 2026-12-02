@@ -220,6 +220,8 @@ export const projectMedia = pgTable(
     slot: text('slot').$type<ProjectMediaSlot>().notNull().default('gallery'),
     altText: text('alt_text').notNull().default(''),
     sortOrder: integer('sort_order').notNull().default(0),
+    showInProductsCollage: boolean('show_in_products_collage').notNull().default(false),
+    productsSortOrder: integer('products_sort_order').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -228,8 +230,10 @@ export const projectMedia = pgTable(
       'project_media_source_check',
       sql`${t.mediaId} IS NOT NULL OR ${t.fallbackUrl} IS NOT NULL`
     ),
+    check('project_media_products_sort_order_check', sql`${t.productsSortOrder} >= 0`),
     index('project_media_project_idx').on(t.projectId, t.sortOrder),
     index('project_media_media_idx').on(t.mediaId),
+    index('project_media_products_collage_idx').on(t.showInProductsCollage, t.productsSortOrder),
   ]
 )
 
@@ -422,6 +426,10 @@ export const siteSettings = pgTable(
     heroSubheadline: text('hero_subheadline').notNull(),
     processTitle: text('process_title').notNull().default('How the work gets done'),
     processSubtitle: text('process_subtitle').notNull().default(''),
+    productsTitle: text('products_title').notNull().default('Products we offer'),
+    productsSubtitle: text('products_subtitle').notNull().default(''),
+    productsCtaLabel: text('products_cta_label').notNull().default('Start a Project'),
+    productsCtaHref: text('products_cta_href').notNull().default('#contact'),
     aboutEyebrow: text('about_eyebrow').notNull(),
     aboutTitle: text('about_title').notNull(),
     aboutText: text('about_text').notNull(),
@@ -441,7 +449,10 @@ export const siteSettings = pgTable(
     ogImageMediaId: uuid('og_image_media_id').references(() => media.id, { onDelete: 'set null' }),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [check('site_settings_singleton_check', sql`${t.id} = 1`)]
+  (t) => [
+    check('site_settings_singleton_check', sql`${t.id} = 1`),
+    check('site_settings_products_cta_href_check', sql`${t.productsCtaHref} ~ '^(#|/|https://)'`),
+  ]
 )
 
 // ── Invitations ─────────────────────────────────────────────────────────────

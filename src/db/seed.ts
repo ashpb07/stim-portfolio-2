@@ -91,6 +91,10 @@ export async function runSeed(databaseUrl?: string) {
             'We craft exceptional digital experiences — pixel-perfect design, scalable engineering, and brand strategy that makes ambitious companies unforgettable.',
           processTitle: 'How the work gets done',
           processSubtitle: '',
+          productsTitle: 'Products we offer',
+          productsSubtitle: '',
+          productsCtaLabel: 'Start a Project',
+          productsCtaHref: '#contact',
           aboutEyebrow: 'About Us',
           aboutTitle: 'About Us',
           aboutText:
@@ -157,6 +161,8 @@ export async function runSeed(databaseUrl?: string) {
               slot: 'c1a',
               altText: `${project.name} preview 1`,
               sortOrder: 0,
+              showInProductsCollage: false,
+              productsSortOrder: 0,
             },
             {
               projectId: created.id,
@@ -164,6 +170,8 @@ export async function runSeed(databaseUrl?: string) {
               slot: 'c1b',
               altText: `${project.name} preview 2`,
               sortOrder: 1,
+              showInProductsCollage: false,
+              productsSortOrder: 0,
             },
             {
               projectId: created.id,
@@ -171,6 +179,8 @@ export async function runSeed(databaseUrl?: string) {
               slot: 'c2',
               altText: `${project.name} main showcase`,
               sortOrder: 2,
+              showInProductsCollage: false,
+              productsSortOrder: 0,
             },
           ])
         }

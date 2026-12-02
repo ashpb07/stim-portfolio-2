@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Hero from '@/sections/Hero'
+import ProductsCollage from '@/sections/ProductsCollage'
 import ProcessTimeline from '@/sections/ProcessTimeline'
 import Marquee from '@/sections/Marquee'
 import About from '@/sections/About'
@@ -126,6 +127,13 @@ export default async function HomePage() {
           decorativeImages={data.settings.decorativeImages}
         />
         <Services items={data.services} />
+        <ProductsCollage
+          title={data.settings.productsTitle}
+          subtitle={data.settings.productsSubtitle}
+          ctaLabel={data.settings.productsCtaLabel}
+          ctaHref={data.settings.productsCtaHref}
+          items={data.productsCollage}
+        />
         <ProcessTimeline
           title={data.settings.processTitle}
           subtitle={data.settings.processSubtitle}

@@ -47,6 +47,8 @@ export default async function AdminProjectsPage() {
       mediaId: pm.mediaId,
       fallbackUrl: pm.fallbackUrl,
       altText: pm.altText,
+      showInProductsCollage: pm.showInProductsCollage,
+      productsSortOrder: pm.productsSortOrder,
     })
     attachmentsByProject.set(pm.projectId, list)
   }

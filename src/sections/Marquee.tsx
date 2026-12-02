@@ -56,7 +56,7 @@ export default function Marquee({ items }: MarqueeProps) {
           observer.disconnect()
         }
       },
-      { rootMargin: '60px' }
+      { threshold: 0.05 }
     )
     observer.observe(el)
     return () => observer.disconnect()

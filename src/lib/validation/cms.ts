@@ -129,11 +129,24 @@ export const heroStatInputSchema = z.object({
   status: statusSchema,
 })
 
+export const MAX_PRODUCTS_COLLAGE_IMAGES = 20
+
+export const ctaHrefSchema = z
+  .string()
+  .trim()
+  .min(1, 'CTA link is required.')
+  .max(300, 'CTA link must be at most 300 characters.')
+  .refine((val) => /^(#|\/(?!\/)|https:\/\/)/.test(val), {
+    message: 'CTA link must start with #, / (single slash), or https://.',
+  })
+
 export const projectMediaAttachmentSchema = z.object({
   slot: z.enum(['c1a', 'c1b', 'c2', 'gallery']),
   mediaId: z.string().uuid().nullable().optional(),
   fallbackUrl: optionalHttpsUrlSchema.nullable().optional(),
   altText: z.string().trim().max(240).default(''),
+  showInProductsCollage: z.boolean().default(false),
+  productsSortOrder: z.coerce.number().int().min(0).max(999).default(0),
 })
 
 export const projectInputSchema = z.object({
@@ -195,6 +208,22 @@ export const siteSettingsInputSchema = z.object({
   heroSubheadline: z.string().trim().min(5).max(600),
   processTitle: z.string().trim().min(2).max(100),
   processSubtitle: z.string().trim().max(200).default(''),
+  productsTitle: z
+    .string()
+    .trim()
+    .min(1, 'Products heading must be at least 1 character.')
+    .max(80, 'Products heading must be at most 80 characters.'),
+  productsSubtitle: z
+    .string()
+    .trim()
+    .max(200, 'Products subtitle must be at most 200 characters.')
+    .default(''),
+  productsCtaLabel: z
+    .string()
+    .trim()
+    .min(1, 'Products button label must be at least 1 character.')
+    .max(40, 'Products button label must be at most 40 characters.'),
+  productsCtaHref: ctaHrefSchema,
   aboutEyebrow: z.string().trim().min(2).max(80),
   aboutTitle: z.string().trim().min(2).max(80),
   aboutText: z.string().trim().min(10).max(3000),

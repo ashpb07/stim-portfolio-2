@@ -22,6 +22,13 @@
       "when": 1796207633323,
       "tag": "0002_add_process_steps_timeline",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796241393482,
+      "tag": "0003_add_products_collage",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,4 @@
-import { asc, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq, inArray } from 'drizzle-orm'
 import { revalidatePath, revalidateTag, unstable_cache } from 'next/cache'
 import {
   db,
@@ -142,6 +142,16 @@ export interface PublicProcessStep {
   icon: ProcessStepIcon
 }
 
+export interface PublicProductCollageItem {
+  id: string
+  projectSlug: string
+  projectTitle: string
+  altText: string
+  url: string
+  width: number
+  height: number
+}
+
 export interface PublicSiteSettings {
   companyName: string
   tagline: string
@@ -150,6 +160,10 @@ export interface PublicSiteSettings {
   heroSubheadline: string
   processTitle: string
   processSubtitle: string
+  productsTitle: string
+  productsSubtitle: string
+  productsCtaLabel: string
+  productsCtaHref: string
   aboutEyebrow: string
   aboutTitle: string
   aboutText: string
@@ -175,6 +189,7 @@ export interface PublicHomeData {
   settings: PublicSiteSettings
   heroStats: PublicHeroStat[]
   processSteps: PublicProcessStep[]
+  productsCollage: PublicProductCollageItem[]
   services: PublicService[]
   projects: PublicProject[]
   pricingPlans: PublicPricingPlan[]
@@ -288,6 +303,10 @@ async function fetchSiteSettingsUncached(): Promise<PublicSiteSettings> {
     heroSubheadline: row.heroSubheadline,
     processTitle: row.processTitle,
     processSubtitle: row.processSubtitle,
+    productsTitle: row.productsTitle,
+    productsSubtitle: row.productsSubtitle,
+    productsCtaLabel: row.productsCtaLabel,
+    productsCtaHref: row.productsCtaHref,
     aboutEyebrow: row.aboutEyebrow,
     aboutTitle: row.aboutTitle,
     aboutText: row.aboutText,
@@ -547,9 +566,51 @@ async function fetchPublishedProcessStepsUncached(): Promise<PublicProcessStep[]
     .orderBy(asc(processSteps.sortOrder), asc(processSteps.createdAt))
 }
 
+async function fetchPublishedProductsCollageUncached(): Promise<PublicProductCollageItem[]> {
+  assertDb()
+  const rows = await db
+    .select({
+      id: projectMedia.id,
+      altText: projectMedia.altText,
+      projectSlug: projects.slug,
+      projectTitle: projects.title,
+      mediaSecureUrl: media.secureUrl,
+      mediaResourceType: media.resourceType,
+      mediaAltText: media.altText,
+    })
+    .from(projectMedia)
+    .innerJoin(projects, eq(projectMedia.projectId, projects.id))
+    .innerJoin(media, eq(projectMedia.mediaId, media.id))
+    .where(
+      and(
+        eq(projectMedia.showInProductsCollage, true),
+        eq(projects.status, 'published'),
+        eq(media.resourceType, 'image')
+      )
+    )
+    .orderBy(
+      asc(projectMedia.productsSortOrder),
+      asc(projects.sortOrder),
+      asc(projectMedia.createdAt)
+    )
+    .limit(20)
+
+  return rows
+    .filter((row) => !row.mediaSecureUrl.includes('images.higgs.ai'))
+    .map((row) => ({
+      id: row.id,
+      projectSlug: row.projectSlug,
+      projectTitle: row.projectTitle,
+      altText: row.altText.trim() || row.mediaAltText.trim() || row.projectTitle,
+      url: row.mediaSecureUrl,
+      width: 360,
+      height: 480,
+    }))
+}
+
 export const getPublicSiteSettings = unstable_cache(
   fetchSiteSettingsUncached,
-  ['public-site-settings'],
+  ['public-site-settings-v2'],
   { tags: [CACHE_TAGS.ALL, CACHE_TAGS.SETTINGS], revalidate: 3600 }
 )
 
@@ -578,22 +639,33 @@ export async function getProjectForPreview(slug: string): Promise<PublicProject 
 
 export const getPublicHomeData = unstable_cache(
   async (): Promise<PublicHomeData> => {
-    const [settings, stats, processList, serviceList, projectList, plans, team, testimonialList] =
-      await Promise.all([
-        fetchSiteSettingsUncached(),
-        fetchPublishedHeroStatsUncached(),
-        fetchPublishedProcessStepsUncached(),
-        fetchPublishedServicesUncached(),
-        fetchProjectsByFilter({ onlyPublished: true }),
-        fetchPublishedPricingUncached(),
-        fetchPublishedTeamUncached(),
-        fetchPublishedTestimonialsUncached(),
-      ])
+    const [
+      settings,
+      stats,
+      processList,
+      productsCollageList,
+      serviceList,
+      projectList,
+      plans,
+      team,
+      testimonialList,
+    ] = await Promise.all([
+      fetchSiteSettingsUncached(),
+      fetchPublishedHeroStatsUncached(),
+      fetchPublishedProcessStepsUncached(),
+      fetchPublishedProductsCollageUncached(),
+      fetchPublishedServicesUncached(),
+      fetchProjectsByFilter({ onlyPublished: true }),
+      fetchPublishedPricingUncached(),
+      fetchPublishedTeamUncached(),
+      fetchPublishedTestimonialsUncached(),
+    ])
 
     return {
       settings,
       heroStats: stats,
       processSteps: processList,
+      productsCollage: productsCollageList,
       services: serviceList,
       projects: projectList,
       pricingPlans: plans,
@@ -601,7 +673,7 @@ export const getPublicHomeData = unstable_cache(
       testimonials: testimonialList,
     }
   },
-  ['public-home-data-v3'],
+  ['public-home-data-v4'],
   {
     tags: [
       CACHE_TAGS.ALL,

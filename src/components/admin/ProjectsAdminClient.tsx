@@ -17,6 +17,8 @@ export interface AdminProjectMediaRow {
   mediaId: string | null
   fallbackUrl: string | null
   altText: string
+  showInProductsCollage: boolean
+  productsSortOrder: number
 }
 
 export interface AdminProjectRow {
@@ -71,11 +73,28 @@ export default function ProjectsAdminClient({ projects, mediaOptions }: Projects
   const [featured, setFeatured] = useState(true)
   const [status, setStatus] = useState<ContentStatus>('draft')
   const [attachments, setAttachments] = useState<
-    Array<{ slot: ProjectMediaSlot; mediaId: string; fallbackUrl: string; altText: string }>
+    Array<{
+      slot: ProjectMediaSlot
+      mediaId: string
+      fallbackUrl: string
+      altText: string
+      showInProductsCollage: boolean
+      productsSortOrder: number
+    }>
   >([])
   const [confirmDelete, setConfirmDelete] = useState<AdminProjectRow | null>(null)
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+
+  const mediaTypeById = new Map(mediaOptions.map((m) => [m.id, m.resourceType]))
+  const otherCollageCount = projects
+    .filter((p) => p.id !== editingId)
+    .reduce(
+      (sum, p) => sum + p.mediaAttachments.filter((att) => att.showInProductsCollage).length,
+      0
+    )
+  const activeCollageCount =
+    otherCollageCount + attachments.filter((att) => att.showInProductsCollage).length
 
   const openNew = () => {
     setEditingId('new')
@@ -90,7 +109,16 @@ export default function ProjectsAdminClient({ projects, mediaOptions }: Projects
     setDeliverablesText('')
     setFeatured(true)
     setStatus('draft')
-    setAttachments([{ slot: 'c2', mediaId: '', fallbackUrl: '', altText: '' }])
+    setAttachments([
+      {
+        slot: 'c2',
+        mediaId: '',
+        fallbackUrl: '',
+        altText: '',
+        showInProductsCollage: false,
+        productsSortOrder: 0,
+      },
+    ])
     setFeedback(null)
   }
 
@@ -113,6 +141,8 @@ export default function ProjectsAdminClient({ projects, mediaOptions }: Projects
         mediaId: att.mediaId ?? '',
         fallbackUrl: att.fallbackUrl ?? '',
         altText: att.altText,
+        showInProductsCollage: att.showInProductsCollage,
+        productsSortOrder: att.productsSortOrder,
       }))
     )
     setFeedback(null)
@@ -143,6 +173,8 @@ export default function ProjectsAdminClient({ projects, mediaOptions }: Projects
         mediaId: att.mediaId || null,
         fallbackUrl: att.fallbackUrl || null,
         altText: att.altText,
+        showInProductsCollage: att.showInProductsCollage,
+        productsSortOrder: att.productsSortOrder,
       })),
     })
     setBusy(false)
@@ -464,7 +496,14 @@ export default function ProjectsAdminClient({ projects, mediaOptions }: Projects
                 onClick={() =>
                   setAttachments((prev) => [
                     ...prev,
-                    { slot: 'gallery', mediaId: '', fallbackUrl: '', altText: '' },
+                    {
+                      slot: 'gallery',
+                      mediaId: '',
+                      fallbackUrl: '',
+                      altText: '',
+                      showInProductsCollage: false,
+                      productsSortOrder: 0,
+                    },
                   ])
                 }
                 className="btn-secondary"
@@ -473,93 +512,214 @@ export default function ProjectsAdminClient({ projects, mediaOptions }: Projects
                 + Add Attachment
               </button>
             </div>
+            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.62)', marginBottom: 8 }}>
+              Products collage slots used: <strong>{activeCollageCount} / 20</strong> (uploaded
+              Media Library images only; published projects only).
+            </div>
             <div style={{ display: 'grid', gap: 10 }}>
-              {attachments.map((att, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '110px 1fr 1fr auto',
-                    gap: 8,
-                    alignItems: 'center',
-                  }}
-                >
-                  <select
-                    aria-label={`Attachment ${idx + 1} slot`}
-                    value={att.slot}
-                    onChange={(e) => {
-                      const val = e.target.value as ProjectMediaSlot
-                      setAttachments((prev) =>
-                        prev.map((item, i) => (i === idx ? { ...item, slot: val } : item))
-                      )
-                    }}
-                    className="c-input"
-                  >
-                    <option value="c1a" style={{ color: '#000' }}>
-                      c1a
-                    </option>
-                    <option value="c1b" style={{ color: '#000' }}>
-                      c1b
-                    </option>
-                    <option value="c2" style={{ color: '#000' }}>
-                      c2 (main)
-                    </option>
-                    <option value="gallery" style={{ color: '#000' }}>
-                      gallery
-                    </option>
-                  </select>
-
-                  <select
-                    aria-label={`Attachment ${idx + 1} library media`}
-                    value={att.mediaId}
-                    onChange={(e) => {
-                      const val = e.target.value
-                      setAttachments((prev) =>
-                        prev.map((item, i) => (i === idx ? { ...item, mediaId: val } : item))
-                      )
-                    }}
-                    className="c-input"
-                  >
-                    <option value="" style={{ color: '#000' }}>
-                      -- Select from Media Library --
-                    </option>
-                    {mediaOptions.map((m) => (
-                      <option key={m.id} value={m.id} style={{ color: '#000' }}>
-                        {m.publicId} ({m.resourceType})
-                      </option>
-                    ))}
-                  </select>
-
-                  <input
-                    aria-label={`Attachment ${idx + 1} fallback URL or alt`}
-                    value={att.fallbackUrl}
-                    placeholder="Or existing fallback URL"
-                    onChange={(e) => {
-                      const val = e.target.value
-                      setAttachments((prev) =>
-                        prev.map((item, i) => (i === idx ? { ...item, fallbackUrl: val } : item))
-                      )
-                    }}
-                    className="c-input"
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() => setAttachments((prev) => prev.filter((_, i) => i !== idx))}
+              {attachments.map((att, idx) => {
+                const isLibraryImage =
+                  Boolean(att.mediaId) && mediaTypeById.get(att.mediaId) === 'image'
+                return (
+                  <div
+                    key={idx}
                     style={{
-                      padding: '8px 10px',
-                      borderRadius: 8,
-                      border: '1px solid rgba(239,68,68,0.4)',
-                      background: 'transparent',
-                      color: '#fca5a5',
-                      fontSize: 12,
-                      cursor: 'pointer',
+                      display: 'grid',
+                      gap: 8,
+                      padding: 10,
+                      borderRadius: 10,
+                      background: 'rgba(255,255,255,0.03)',
+                      border: '1px solid rgba(255,255,255,0.08)',
                     }}
                   >
-                    Remove
-                  </button>
-                </div>
-              ))}
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: '110px 1fr 1fr auto',
+                        gap: 8,
+                        alignItems: 'center',
+                      }}
+                    >
+                      <select
+                        aria-label={`Attachment ${idx + 1} slot`}
+                        value={att.slot}
+                        onChange={(e) => {
+                          const val = e.target.value as ProjectMediaSlot
+                          setAttachments((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, slot: val } : item))
+                          )
+                        }}
+                        className="c-input"
+                      >
+                        <option value="c1a" style={{ color: '#000' }}>
+                          c1a
+                        </option>
+                        <option value="c1b" style={{ color: '#000' }}>
+                          c1b
+                        </option>
+                        <option value="c2" style={{ color: '#000' }}>
+                          c2 (main)
+                        </option>
+                        <option value="gallery" style={{ color: '#000' }}>
+                          gallery
+                        </option>
+                      </select>
+
+                      <select
+                        aria-label={`Attachment ${idx + 1} library media`}
+                        value={att.mediaId}
+                        onChange={(e) => {
+                          const val = e.target.value
+                          const nextIsImg = Boolean(val) && mediaTypeById.get(val) === 'image'
+                          setAttachments((prev) =>
+                            prev.map((item, i) =>
+                              i === idx
+                                ? {
+                                    ...item,
+                                    mediaId: val,
+                                    showInProductsCollage: nextIsImg
+                                      ? item.showInProductsCollage
+                                      : false,
+                                  }
+                                : item
+                            )
+                          )
+                        }}
+                        className="c-input"
+                      >
+                        <option value="" style={{ color: '#000' }}>
+                          -- Select from Media Library --
+                        </option>
+                        {mediaOptions.map((m) => (
+                          <option key={m.id} value={m.id} style={{ color: '#000' }}>
+                            {m.publicId} ({m.resourceType})
+                          </option>
+                        ))}
+                      </select>
+
+                      <input
+                        aria-label={`Attachment ${idx + 1} fallback URL`}
+                        value={att.fallbackUrl}
+                        placeholder="Or existing fallback URL"
+                        onChange={(e) => {
+                          const val = e.target.value
+                          setAttachments((prev) =>
+                            prev.map((item, i) =>
+                              i === idx ? { ...item, fallbackUrl: val } : item
+                            )
+                          )
+                        }}
+                        className="c-input"
+                      />
+
+                      <button
+                        type="button"
+                        onClick={() => setAttachments((prev) => prev.filter((_, i) => i !== idx))}
+                        style={{
+                          padding: '8px 10px',
+                          borderRadius: 8,
+                          border: '1px solid rgba(239,68,68,0.4)',
+                          background: 'transparent',
+                          color: '#fca5a5',
+                          fontSize: 12,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Remove
+                      </button>
+                    </div>
+
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: '1fr auto auto',
+                        gap: 10,
+                        alignItems: 'center',
+                      }}
+                    >
+                      <input
+                        aria-label={`Attachment ${idx + 1} alt text`}
+                        value={att.altText}
+                        maxLength={240}
+                        placeholder="Image alt text (falls back to library/project title)"
+                        onChange={(e) => {
+                          const val = e.target.value
+                          setAttachments((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, altText: val } : item))
+                          )
+                        }}
+                        className="c-input"
+                      />
+                      <label
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          fontSize: 12,
+                          color: isLibraryImage
+                            ? 'rgba(255,255,255,0.88)'
+                            : 'rgba(255,255,255,0.4)',
+                          cursor: isLibraryImage ? 'pointer' : 'not-allowed',
+                          whiteSpace: 'nowrap',
+                        }}
+                        title={
+                          isLibraryImage
+                            ? 'Include this image in the homepage Products collage'
+                            : 'Select a Cloudinary image from Media Library first'
+                        }
+                      >
+                        <input
+                          type="checkbox"
+                          checked={att.showInProductsCollage}
+                          disabled={
+                            !isLibraryImage ||
+                            (!att.showInProductsCollage && activeCollageCount >= 20)
+                          }
+                          onChange={(e) => {
+                            const checked = e.target.checked
+                            setAttachments((prev) =>
+                              prev.map((item, i) =>
+                                i === idx ? { ...item, showInProductsCollage: checked } : item
+                              )
+                            )
+                          }}
+                        />
+                        Show in Products collage
+                      </label>
+                      {att.showInProductsCollage && (
+                        <label
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                            fontSize: 12,
+                            color: 'rgba(255,255,255,0.75)',
+                          }}
+                        >
+                          Order
+                          <input
+                            type="number"
+                            min={0}
+                            max={999}
+                            aria-label={`Attachment ${idx + 1} collage order`}
+                            value={att.productsSortOrder}
+                            onChange={(e) => {
+                              const nextOrder = Math.max(0, Number(e.target.value) || 0)
+                              setAttachments((prev) =>
+                                prev.map((item, i) =>
+                                  i === idx ? { ...item, productsSortOrder: nextOrder } : item
+                                )
+                              )
+                            }}
+                            className="c-input"
+                            style={{ width: 68, padding: '6px 8px' }}
+                          />
+                        </label>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
             </div>
           </div>
 
@@ -573,109 +733,113 @@ export default function ProjectsAdminClient({ projects, mediaOptions }: Projects
 
       {/* Projects list */}
       <div style={{ display: 'grid', gap: 12 }}>
-        {projects.map((p, idx) => (
-          <div
-            key={p.id}
-            className="glass-dark"
-            style={{
-              borderRadius: 16,
-              padding: 18,
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: 12,
-            }}
-          >
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-                <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)' }}>
-                  {p.numberLabel}
-                </span>
-                <strong style={{ fontSize: 16 }}>{p.title}</strong>
-                <span
+        {projects.map((p, idx) => {
+          const collageCount = p.mediaAttachments.filter((a) => a.showInProductsCollage).length
+          return (
+            <div
+              key={p.id}
+              className="glass-dark"
+              style={{
+                borderRadius: 16,
+                padding: 18,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 12,
+              }}
+            >
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
+                  <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)' }}>
+                    {p.numberLabel}
+                  </span>
+                  <strong style={{ fontSize: 16 }}>{p.title}</strong>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      padding: '2px 8px',
+                      borderRadius: 999,
+                      textTransform: 'uppercase',
+                      background:
+                        p.status === 'published' ? 'rgba(34,197,94,0.16)' : 'rgba(245,158,11,0.16)',
+                      color: p.status === 'published' ? '#86efac' : '#fcd34d',
+                    }}
+                  >
+                    {p.status}
+                  </span>
+                </div>
+                <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)' }}>
+                  /{p.slug} · {p.category} · {p.mediaAttachments.length} media attachment(s)
+                  {collageCount > 0 ? ` · ${collageCount} in Products collage` : ''}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  disabled={busy || idx === 0}
+                  onClick={() => handleReorder(p.id, 'up')}
+                  className="btn-secondary"
+                  style={{ padding: '6px 10px', fontSize: 12 }}
+                  aria-label={`Move ${p.title} up`}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  disabled={busy || idx === projects.length - 1}
+                  onClick={() => handleReorder(p.id, 'down')}
+                  className="btn-secondary"
+                  style={{ padding: '6px 10px', fontSize: 12 }}
+                  aria-label={`Move ${p.title} down`}
+                >
+                  ↓
+                </button>
+                <Link
+                  href={`/projects/${p.slug}?preview=1`}
+                  target="_blank"
+                  className="btn-secondary"
+                  style={{ padding: '6px 12px', fontSize: 12 }}
+                >
+                  Preview ↗
+                </Link>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => handleToggleStatus(p)}
+                  className="btn-secondary"
+                  style={{ padding: '6px 12px', fontSize: 12 }}
+                >
+                  {p.status === 'published' ? 'Unpublish' : 'Publish'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openEdit(p)}
+                  className="btn-primary"
+                  style={{ padding: '6px 14px', fontSize: 12 }}
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(p)}
                   style={{
-                    fontSize: 11,
-                    padding: '2px 8px',
+                    padding: '6px 12px',
                     borderRadius: 999,
-                    textTransform: 'uppercase',
-                    background:
-                      p.status === 'published' ? 'rgba(34,197,94,0.16)' : 'rgba(245,158,11,0.16)',
-                    color: p.status === 'published' ? '#86efac' : '#fcd34d',
+                    border: '1px solid rgba(239,68,68,0.4)',
+                    background: 'transparent',
+                    color: '#fca5a5',
+                    fontSize: 12,
+                    cursor: 'pointer',
                   }}
                 >
-                  {p.status}
-                </span>
-              </div>
-              <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)' }}>
-                /{p.slug} · {p.category} · {p.mediaAttachments.length} media attachment(s)
+                  Delete
+                </button>
               </div>
             </div>
-
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                disabled={busy || idx === 0}
-                onClick={() => handleReorder(p.id, 'up')}
-                className="btn-secondary"
-                style={{ padding: '6px 10px', fontSize: 12 }}
-                aria-label={`Move ${p.title} up`}
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                disabled={busy || idx === projects.length - 1}
-                onClick={() => handleReorder(p.id, 'down')}
-                className="btn-secondary"
-                style={{ padding: '6px 10px', fontSize: 12 }}
-                aria-label={`Move ${p.title} down`}
-              >
-                ↓
-              </button>
-              <Link
-                href={`/projects/${p.slug}?preview=1`}
-                target="_blank"
-                className="btn-secondary"
-                style={{ padding: '6px 12px', fontSize: 12 }}
-              >
-                Preview ↗
-              </Link>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => handleToggleStatus(p)}
-                className="btn-secondary"
-                style={{ padding: '6px 12px', fontSize: 12 }}
-              >
-                {p.status === 'published' ? 'Unpublish' : 'Publish'}
-              </button>
-              <button
-                type="button"
-                onClick={() => openEdit(p)}
-                className="btn-primary"
-                style={{ padding: '6px 14px', fontSize: 12 }}
-              >
-                Edit
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmDelete(p)}
-                style={{
-                  padding: '6px 12px',
-                  borderRadius: 999,
-                  border: '1px solid rgba(239,68,68,0.4)',
-                  background: 'transparent',
-                  color: '#fca5a5',
-                  fontSize: 12,
-                  cursor: 'pointer',
-                }}
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
 
       {confirmDelete && (

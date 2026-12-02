@@ -1,4 +1,8 @@
 import { test, expect } from '@playwright/test'
+import { eq } from 'drizzle-orm'
+import { db, media } from '../../src/db'
+
+test.describe.configure({ mode: 'serial' })
 
 test.describe('Public pages & responsiveness', () => {
   test('renders desktop home page and /projects without console errors or horizontal overflow', async ({
@@ -252,7 +256,9 @@ test.describe('Public pages & responsiveness', () => {
     expect(mobileOverflow).toBe(false)
     expect(errors).toEqual([])
   })
+})
 
+test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () => {
   test('hides timeline when draft and reveals staggered grid & 360px vertical layout when published', async ({
     page,
     request,
@@ -510,6 +516,230 @@ test.describe('Public pages & responsiveness', () => {
           .click()
         await expect(page.getByRole('button', { name: /^Unpublish$/ })).toHaveCount(before - 1)
       }
+    }
+
+    expect(errors).toEqual([])
+  })
+
+  test('hides #products when unflagged and renders Services -> #products -> #process order with Wall-to-Flank pin/unpin', async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(60_000)
+    const health = await request.get('/api/health')
+    test.skip(!health.ok(), 'Skipped when database is not configured (e.g. secretless CI)')
+
+    const adminEmail = process.env.ADMIN_EMAIL
+    const adminPassword = process.env.ADMIN_PASSWORD
+    test.skip(!adminEmail || !adminPassword, 'Skipped without ADMIN_EMAIL/ADMIN_PASSWORD')
+
+    const errors: string[] = []
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text())
+    })
+
+    // 1. Default unflagged state -> #products hidden with no gap
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+    await expect(page.locator('#products')).toHaveCount(0)
+
+    const insertedMedia = await db
+      .insert(media)
+      .values({
+        publicId: `stim-test/e2e-collage-${Date.now()}`,
+        url: '/brand/generated/icon-512.png',
+        secureUrl: '/brand/generated/icon-512.png',
+        resourceType: 'image',
+        format: 'png',
+        bytes: 12000,
+        width: 512,
+        height: 512,
+        altText: 'E2E product showcase frame',
+        folder: 'stim-test',
+      })
+      .returning({ id: media.id })
+    const tempMediaId = insertedMedia[0]!.id
+
+    try {
+      // 2. Log into admin, create a published project with 4 flagged collage images, and publish 1 timeline step
+      await page.goto('/login')
+      await page.getByLabel('Email').fill(adminEmail!)
+      await page.getByLabel('Password').fill(adminPassword!)
+      await page.getByRole('button', { name: /sign in/i }).click()
+      await expect(page).toHaveURL(/\/admin/)
+
+      await page.goto('/admin/projects')
+      await page.getByRole('button', { name: /\+ New Project/i }).click()
+      await page.locator('#proj-title').fill('E2E Collage Showcase')
+      await page.locator('#proj-cat').fill('Product Platform')
+      await page
+        .locator('#proj-summary')
+        .fill('Temporary published project for #products collage E2E verification.')
+      await page.locator('#proj-status').selectOption('published')
+
+      // Attach 4 library image rows and flag each for Products collage
+      for (let i = 0; i < 3; i++) {
+        await page.getByRole('button', { name: /\+ Add Attachment/i }).click()
+      }
+      for (let i = 0; i < 4; i++) {
+        await page.getByLabel(`Attachment ${i + 1} library media`).selectOption(tempMediaId)
+      }
+      const collageCheckboxes = page.getByLabel('Show in Products collage')
+      for (let i = 0; i < 4; i++) {
+        await collageCheckboxes.nth(i).check()
+      }
+
+      await page.getByRole('button', { name: /^Save Project$/ }).click()
+      await expect(page.getByText('Project saved.')).toBeVisible()
+
+      await page.goto('/admin/process')
+      const firstPub = page.getByRole('button', { name: /^Publish$/ }).first()
+      if ((await firstPub.count()) > 0) {
+        await firstPub.click()
+        await expect(page.getByRole('button', { name: /^Unpublish$/ })).toHaveCount(1)
+      }
+
+      // 3. 1440px verification: DOM order, 0%/50%/100% Wall->Flank transition, pin/unpin, reverse
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.goto('/')
+
+      const productsSection = page.locator('#products')
+      await expect(productsSection).toBeAttached()
+      await expect(
+        page.getByRole('heading', { level: 2, name: /products we offer/i })
+      ).toBeVisible()
+
+      const orderOkDesktop = await page.evaluate(() => {
+        const services = document.getElementById('services')
+        const products = document.getElementById('products')
+        const process = document.getElementById('process')
+        return Boolean(
+          services &&
+          products &&
+          process &&
+          services.nextElementSibling === products &&
+          products.nextElementSibling === process
+        )
+      })
+      expect(orderOkDesktop).toBe(true)
+
+      const box = await productsSection.boundingBox()
+      expect(box).not.toBeNull()
+      if (!box) return
+
+      const stage = productsSection.locator('.products-sticky-stage')
+      const centerCol = productsSection.locator('.products-col-center').first()
+      const span = Math.max(200, box.height - 900)
+
+      // 0% (Wall state): pinned at top = 0 and center wall opaque
+      await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), box.y)
+      await page.waitForTimeout(500)
+      const stageTop0 = await stage.evaluate((el) => el.getBoundingClientRect().top)
+      expect(Math.abs(stageTop0)).toBeLessThanOrEqual(2)
+      await expect
+        .poll(async () => Number(await centerCol.evaluate((el) => getComputedStyle(el).opacity)))
+        .toBeGreaterThan(0.9)
+
+      // 50% (Transition): still pinned and center columns clearing
+      await page.evaluate(
+        (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+        box.y + span * 0.5
+      )
+      await page.waitForTimeout(700)
+      const stageTop50 = await stage.evaluate((el) => el.getBoundingClientRect().top)
+      expect(Math.abs(stageTop50)).toBeLessThanOrEqual(2)
+      await expect
+        .poll(async () => Number(await centerCol.evaluate((el) => getComputedStyle(el).opacity)))
+        .toBeLessThan(0.6)
+
+      // 100% (Flank state): center cleared (opacity ≈ 0), linked photo cards interactive
+      await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), box.y + span)
+      await page.waitForTimeout(800)
+      await expect
+        .poll(async () => Number(await centerCol.evaluate((el) => getComputedStyle(el).opacity)))
+        .toBeLessThan(0.05)
+
+      const linkedCard = productsSection.locator('a[href="/projects/e2e-collage-showcase"]').first()
+      await expect(linkedCard).toBeVisible()
+
+      // Past track: unpins cleanly upward
+      await page.evaluate(
+        (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+        box.y + span + 350
+      )
+      await page.waitForTimeout(200)
+      const stageTopAfter = await stage.evaluate((el) => el.getBoundingClientRect().top)
+      expect(stageTopAfter).toBeLessThan(-100)
+
+      // Reverse scroll back to 0%: Wall restores cleanly
+      await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), box.y)
+      await page.waitForTimeout(800)
+      await expect
+        .poll(async () => Number(await centerCol.evaluate((el) => getComputedStyle(el).opacity)))
+        .toBeGreaterThan(0.85)
+
+      const desktopOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+      )
+      expect(desktopOverflow).toBe(false)
+
+      // 4. 360px mobile verification: DOM order, non-pinned, <= 8 mobile images, zero overflow
+      await page.setViewportSize({ width: 360, height: 800 })
+      await page.goto('/')
+      const mobileProducts = page.locator('#products')
+      await expect(mobileProducts).toHaveAttribute('data-products-state', 'mobile')
+      const mStagePos = await mobileProducts
+        .locator('.products-sticky-stage')
+        .evaluate((el) => getComputedStyle(el).position)
+      expect(mStagePos).not.toBe('sticky')
+
+      const orderOkMobile = await page.evaluate(() => {
+        const services = document.getElementById('services')
+        const products = document.getElementById('products')
+        const process = document.getElementById('process')
+        return Boolean(
+          services &&
+          products &&
+          process &&
+          services.nextElementSibling === products &&
+          products.nextElementSibling === process
+        )
+      })
+      expect(orderOkMobile).toBe(true)
+
+      const mobileImgCount = await mobileProducts.locator('.products-mobile-grid img').count()
+      expect(mobileImgCount).toBeGreaterThan(0)
+      expect(mobileImgCount).toBeLessThanOrEqual(8)
+
+      const mobileOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+      )
+      expect(mobileOverflow).toBe(false)
+    } finally {
+      // Clean up temporary project, unpublish process step, and remove temp media row
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.goto('/admin/projects')
+      const cardRow = page.locator('.glass-dark', { hasText: 'E2E Collage Showcase' })
+      if ((await cardRow.count()) > 0) {
+        await cardRow.getByRole('button', { name: /^Delete$/ }).click()
+        await page
+          .getByRole('dialog', { name: /confirm project deletion/i })
+          .getByRole('button', { name: /^Confirm Delete$/ })
+          .click()
+        await expect(cardRow).toHaveCount(0)
+      }
+
+      await page.goto('/admin/process')
+      while ((await page.getByRole('button', { name: /^Unpublish$/ }).count()) > 0) {
+        const before = await page.getByRole('button', { name: /^Unpublish$/ }).count()
+        await page
+          .getByRole('button', { name: /^Unpublish$/ })
+          .first()
+          .click()
+        await expect(page.getByRole('button', { name: /^Unpublish$/ })).toHaveCount(before - 1)
+      }
+
+      await db.delete(media).where(eq(media.id, tempMediaId))
     }
 
     expect(errors).toEqual([])
