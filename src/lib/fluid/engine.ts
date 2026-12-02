@@ -1,6 +1,8 @@
 import {
+  DEFAULT_BLUE_PALETTE,
   DEFAULT_FLUID_CONFIG,
   computeAspectDimensions,
+  type BlueFluidPaletteConfig,
   type FluidSimulationConfig,
   type RgbTuple,
 } from './config'
@@ -211,7 +213,8 @@ function resolveFloatFormat(gl: GlContext): TextureFormatSpec | null {
 export function createFluidEngine(
   canvas: HTMLCanvasElement,
   initialMaskCanvas: HTMLCanvasElement,
-  config: FluidSimulationConfig = DEFAULT_FLUID_CONFIG
+  config: FluidSimulationConfig = DEFAULT_FLUID_CONFIG,
+  palette: BlueFluidPaletteConfig = DEFAULT_BLUE_PALETTE
 ): FluidEngine | null {
   const ctxAttrs: WebGLContextAttributes = {
     alpha: true,
@@ -479,12 +482,14 @@ export function createFluidEngine(
       gl.uniform2f(pSplat.uniforms.point ?? null, uvX, uvY)
       gl.uniform3f(pSplat.uniforms.color ?? null, velocityX, velocityY, 0)
       gl.uniform1f(pSplat.uniforms.radius ?? null, gaussianRadius)
+      gl.uniform1f(pSplat.uniforms.uClampDye ?? null, 0)
       blit(velocity.write)
       velocity.swap()
 
       gl.uniform1i(pSplat.uniforms.uTarget ?? null, dye.read.attach(0))
       gl.uniform3f(pSplat.uniforms.color ?? null, color[0], color[1], color[2])
       gl.uniform1f(pSplat.uniforms.radius ?? null, gaussianRadius)
+      gl.uniform1f(pSplat.uniforms.uClampDye ?? null, 1)
       blit(dye.write)
       dye.swap()
     },
@@ -566,6 +571,21 @@ export function createFluidEngine(
       gl.activeTexture(gl.TEXTURE2)
       gl.bindTexture(gl.TEXTURE_2D, maskTexture)
       gl.uniform1i(pDisplay.uniforms.uTextMask ?? null, 2)
+      const { deepNavy, accentBlue, skyBlue, nearWhiteBlue } = palette.shades
+      gl.uniform3f(pDisplay.uniforms.uDeepNavy ?? null, deepNavy[0], deepNavy[1], deepNavy[2])
+      gl.uniform3f(
+        pDisplay.uniforms.uAccentBlue ?? null,
+        accentBlue[0],
+        accentBlue[1],
+        accentBlue[2]
+      )
+      gl.uniform3f(pDisplay.uniforms.uSkyBlue ?? null, skyBlue[0], skyBlue[1], skyBlue[2])
+      gl.uniform3f(
+        pDisplay.uniforms.uNearWhiteBlue ?? null,
+        nearWhiteBlue[0],
+        nearWhiteBlue[1],
+        nearWhiteBlue[2]
+      )
       blit(null)
     },
 

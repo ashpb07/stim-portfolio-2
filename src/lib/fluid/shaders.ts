@@ -69,13 +69,22 @@ export const SPLAT_SHADER = `
   uniform vec3 color;
   uniform vec2 point;
   uniform float radius;
+  uniform float uClampDye;
 
   void main () {
     vec2 p = vUv - point.xy;
     p.x *= aspectRatio;
-    vec3 splat = exp(-dot(p, p) / max(radius, 0.0001)) * color;
+    float falloff = exp(-dot(p, p) / max(radius, 0.0001));
     vec3 base = texture2D(uTarget, vUv).xyz;
-    gl_FragColor = vec4(base + splat, 1.0);
+    vec3 splat = falloff * color;
+
+    if (uClampDye > 0.5) {
+      // Soft-saturating blue dye blend preserves light/dark bands without blowing out
+      vec3 next = clamp(base + splat * (1.0 - 0.65 * base), vec3(0.0), vec3(1.0));
+      gl_FragColor = vec4(next, 1.0);
+    } else {
+      gl_FragColor = vec4(base + splat, 1.0);
+    }
   }
 `
 
@@ -272,6 +281,10 @@ export const DISPLAY_SHADER = `
 
   uniform sampler2D uTexture;
   uniform sampler2D uTextMask;
+  uniform vec3 uDeepNavy;
+  uniform vec3 uAccentBlue;
+  uniform vec3 uSkyBlue;
+  uniform vec3 uNearWhiteBlue;
 
   void main () {
     vec3 c = texture2D(uTexture, vUv).rgb;
@@ -283,17 +296,22 @@ export const DISPLAY_SHADER = `
     float m = texture2D(uTextMask, vec2(vUv.x, 1.0 - vUv.y)).a;
     float maskAlpha = smoothstep(0.08, 0.92, m);
 
-    float rawMag = max(c.r, max(c.g, c.b));
-    vec3 purePastel = rawMag > 0.0001 ? c / rawMag : vec3(0.0);
+    // Blue-channel density and R/B sky-band ratio keep light & dark blue contrast clear
+    float density = clamp(c.b, 0.0, 1.0);
+    float skyRatio = c.r / max(c.b, 0.001);
+    float bandT = smoothstep(0.03, 0.25, skyRatio);
+    vec3 coreBlue = mix(uAccentBlue, uSkyBlue, bandT);
 
-    float dx = max(r.r, max(r.g, r.b)) - max(l.r, max(l.g, l.b));
-    float dy = max(t.r, max(t.g, t.b)) - max(b.r, max(b.g, b.b));
-    float edge = clamp(length(vec2(dx, dy)) * 3.8, 0.0, 1.0);
+    // Dark deep navy-blue swirl troughs and outer curl borders for strong contrast
+    float depthT = smoothstep(0.08, 0.56, density);
+    vec3 shadedBlue = mix(uDeepNavy, coreBlue, depthT);
 
-    // Keep dye pastel & luminous at all densities (never darkening DOM letters to grey)
-    vec3 luminousColor = mix(purePastel * 0.96, vec3(1.0, 0.96, 1.0), edge * 0.65);
+    float dx = r.b - l.b;
+    float dy = t.b - b.b;
+    float edge = clamp(length(vec2(dx, dy)) * 4.4, 0.0, 1.0);
+    vec3 finalBlue = mix(shadedBlue, uNearWhiteBlue, clamp(edge * 0.85, 0.0, 0.85));
 
-    float outAlpha = smoothstep(0.015, 0.46, rawMag) * maskAlpha;
-    gl_FragColor = vec4(luminousColor * outAlpha, outAlpha);
+    float outAlpha = smoothstep(0.015, 0.50, density) * maskAlpha;
+    gl_FragColor = vec4(finalBlue * outAlpha, outAlpha);
   }
 `

@@ -101,15 +101,19 @@ Dev Neon Branch: `ep-misty-field-bib3mfvi` (`ap-southeast-1`)
 - **Next Step**:
   - Manual user actions: create Neon production branch, configure Vercel Production/Preview env vars, fix Cloudinary credentials, verify Resend sending domain (and set `NEXT_PUBLIC_SITE_URL` to HTTPS domain for email logo rendering), review `/privacy` and `/terms`, and promote to production.
 
-### Hero WebGL Fluid Dye Hover Effect
+### Hero WebGL Fluid Dye Hover Effect (Blue Palette)
 
 - **Done**:
   - Replaced all earlier headline hover effects (`WaterLetterText`, `.hero-water-*`, `tests/unit/water-letter-text.test.tsx`) with a client-only lazy-loaded WebGL2/WebGL1 stable-fluids dye simulation (`src/lib/fluid/config.ts`, `shaders.ts`, `engine.ts`, `text-mask.ts`, `src/components/public/FluidHeadline.tsx`, `FluidCanvasLayer.tsx`, integrated into `src/sections/Hero.tsx`).
-  - Adapted from Pavel Dobryakov's MIT-licensed `WebGL-Fluid-Simulation` (license notice included in `src/lib/fluid/shaders.ts`), adding an anti-aliased DOM-aligned `Range` + `alphabetic` baseline text mask (`text-mask.ts`) rebuilt on resize, font load, and breakpoint changes, plus a curated 5-stop pastel holographic palette (hot pink, peach, mint/lime-yellow, aqua, lavender/violet) with thin bright iridescent filament edges.
-  - Tuned parameters (`DEFAULT_FLUID_CONFIG`): `simResolution: 128`, `dyeResolution: 512`, `curl: 35`, `splatRadiusMin: 0.28`, `splatRadiusMax: 0.42`, `splatForce: 9500`, `velocityDissipation: 0.2`, `dyeDissipation: 0.4`, `pressure: 0.8`, `pressureIterations: 20`, `idleThreshold: 0.012`.
-  - Pauses on `IntersectionObserver` off-screen or hidden tab, caps DPR at 2, auto-scales resolution (`1.0 -> 0.75 -> 0.5`) below `45 fps`, stops cleanly when idle, disables on `(hover: none)` and `(prefers-reduced-motion: reduce)`, and provides a CSS blue-pink fallback if WebGL / float FBOs are unavailable.
+  - Adapted from Pavel Dobryakov's MIT-licensed `WebGL-Fluid-Simulation` (license notice in `src/lib/fluid/shaders.ts`) with an anti-aliased DOM-aligned `Range` + `alphabetic` baseline text mask (`text-mask.ts`) rebuilt on resize, font load, and breakpoint changes.
+  - Switched to a monochromatic **blue-only** palette (`BlueFluidPaletteConfig`, `hueRange: [205, 225]` deg) derived at runtime from the CSS `--accent` (`#0071e3`) variable, removing all hue-cycling code:
+    - Deep navy-blue (`~#04244e` / `[0.016, 0.142, 0.304]`) for swirl troughs and outer curl borders
+    - Main accent blue (`#0071e3` / `[0.0, 0.443, 0.890]`) for the dye body
+    - Lighter sky blue (`~#49a8fa` / `[0.286, 0.659, 0.980]`) for flowing bands
+    - Near-white blue (`~#d7edff` / `[0.843, 0.929, 1.0]`) for thin bright curl edges & highlights
+  - Soft-clamps dye density in `SPLAT_SHADER` (`clamp(base + splat * (1 - 0.65 * base))`) and blends over the white-to-grey DOM gradient via dye density alpha so thin areas transition seamlessly without washing out.
+  - CSS fallback highlight (`.hero-fluid-css-fallback`) also uses `--accent` blue only. Pauses off-screen / hidden tabs, caps DPR at 2, scales below `45 fps`, stops when idle, and disables on `(hover: none)` and `(prefers-reduced-motion: reduce)`.
 - **Verified**:
-  - `typecheck`, `lint`, `format:check`, `test` (`34/34` with `--fileParallelism=false`; parallel run occasionally hit a 5s Neon import timeout in `cms-publish.test.ts`), `build`, and `test:e2e` (`7/7` against `next start`, verifying canvas creation, active dye state, natural idle return, zero console errors).
-  - Headless Chromium WebGL2 (`ANGLE`/`SwiftShader`, auto-scaled `0.5`): `20 fps` (`50ms` avg frame); zero main-thread loop overhead when idle.
-  - Lighthouse Home (`/`): Desktop `99 -> 98` Perf, `100` A11y, `96` Best Practices, `100` SEO (`CLS 0`); Mobile `84 -> 88` Perf, `100` A11y, `96` Best Practices, `100` SEO (`CLS 0`).
-  - Screenshots verified at `1440px` (before hover, mid-swirl, far-reach swirl, after fade-out) and `360px`.
+  - `typecheck`, `lint`, `format:check`, `vitest` (`8` files, `35/35` tests with `--fileParallelism=false`), `build`, and `test:e2e` (`7/7` against `next start`, zero console errors).
+  - Rendered pixel hue audit on `mid-swirl-1440.png`: `120,119` chromatic pixels sampled inside the heading measured **`204.7°` to `220.0°`** with **`0` non-blue pixels**.
+  - Screenshots verified at `1440px` (before hover, mid-swirl, after fade-out) and `360px`.

@@ -1,10 +1,16 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import {
+  BLUE_HUE_RANGE,
+  DEFAULT_ACCENT_BLUE_HEX,
+  DEFAULT_BLUE_PALETTE,
   DEFAULT_FLUID_CONFIG,
   computeAspectDimensions,
   computeSplatParams,
-  sampleHolographicColor,
+  createBlueFluidPalette,
+  parseCssColorToRgb,
+  rgbToHsl,
+  sampleBlueDyeColor,
 } from '@/lib/fluid/config'
 import { extractHeadlineGlyphRuns, paintMaskLayoutToCanvas } from '@/lib/fluid/text-mask'
 import FluidHeadline from '@/components/public/FluidHeadline'
@@ -24,7 +30,7 @@ function createMatchMediaStub(overrides: { hoverNone?: boolean; reducedMotion?: 
   })
 }
 
-describe('Fluid configuration and holographic palette', () => {
+describe('Fluid configuration and monochromatic blue palette', () => {
   it('uses expected default simulation tuning parameters', () => {
     expect(DEFAULT_FLUID_CONFIG.simResolution).toBe(128)
     expect(DEFAULT_FLUID_CONFIG.dyeResolution).toBe(512)
@@ -36,21 +42,56 @@ describe('Fluid configuration and holographic palette', () => {
     expect(DEFAULT_FLUID_CONFIG.pressureIterations).toBe(20)
   })
 
-  it('cycles smoothly through luminous pastel holographic stops without wrap discontinuities', () => {
-    const start = sampleHolographicColor(0)
-    const end = sampleHolographicColor(0.9999)
-    expect(Math.abs(start[0] - end[0])).toBeLessThan(0.01)
-    expect(Math.abs(start[1] - end[1])).toBeLessThan(0.01)
+  it('derives all blue shades from CSS --accent inside narrow 205-225 deg hue range with distinct lightness', () => {
+    expect(parseCssColorToRgb(DEFAULT_ACCENT_BLUE_HEX)).not.toBeNull()
+    expect(parseCssColorToRgb('rgb(0, 113, 227)')).toEqual(
+      parseCssColorToRgb(DEFAULT_ACCENT_BLUE_HEX)
+    )
+
+    const palette = createBlueFluidPalette('rgb(0, 113, 227)')
+    expect(palette.hueRange).toEqual(BLUE_HUE_RANGE)
+
+    const shades = [
+      palette.shades.deepNavy,
+      palette.shades.accentBlue,
+      palette.shades.skyBlue,
+      palette.shades.nearWhiteBlue,
+    ]
+    const lightnesses = shades.map((rgb) => {
+      const [h, , l] = rgbToHsl(rgb)
+      expect(h).toBeGreaterThanOrEqual(BLUE_HUE_RANGE[0])
+      expect(h).toBeLessThanOrEqual(BLUE_HUE_RANGE[1])
+      expect(rgb[2]).toBeGreaterThan(rgb[1])
+      expect(rgb[1]).toBeGreaterThanOrEqual(rgb[0])
+      return l
+    })
+
+    // Strict lightness contrast ladder from deep navy up to near-white blue
+    expect(lightnesses[0]).toBeLessThan(lightnesses[1]!)
+    expect(lightnesses[1]).toBeLessThan(lightnesses[2]!)
+    expect(lightnesses[2]).toBeLessThan(lightnesses[3]!)
+  })
+
+  it('varies lightness along cursor path and speed without leaving blue hue range', () => {
+    const start = sampleBlueDyeColor(0, 0.2, DEFAULT_BLUE_PALETTE)
+    const end = sampleBlueDyeColor(0.9999, 0.2, DEFAULT_BLUE_PALETTE)
     expect(Math.abs(start[2] - end[2])).toBeLessThan(0.01)
 
+    let minBlue = 1
+    let maxBlue = 0
     for (let i = 0; i < 20; i++) {
-      const [r, g, b] = sampleHolographicColor(i / 20)
-      const max = Math.max(r, g, b)
-      const min = Math.min(r, g, b)
-      // High luminance pastel stops never drop into muddy dark brown tones
-      expect(max).toBeGreaterThanOrEqual(0.85)
-      expect(min).toBeGreaterThanOrEqual(0.43)
+      for (const speed of [0, 0.5, 1]) {
+        const rgb = sampleBlueDyeColor(i / 20, speed, DEFAULT_BLUE_PALETTE)
+        const [h] = rgbToHsl(rgb)
+        expect(h).toBeGreaterThanOrEqual(BLUE_HUE_RANGE[0])
+        expect(h).toBeLessThanOrEqual(BLUE_HUE_RANGE[1])
+        expect(rgb[2]).toBeGreaterThan(rgb[1])
+        expect(rgb[1]).toBeGreaterThanOrEqual(rgb[0])
+        minBlue = Math.min(minBlue, rgb[2])
+        maxBlue = Math.max(maxBlue, rgb[2])
+      }
     }
+    expect(maxBlue - minBlue).toBeGreaterThan(0.35)
   })
 
   it('scales splat radius between min and max of height with cursor speed', () => {

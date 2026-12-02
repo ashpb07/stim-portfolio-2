@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, type RefObject } from 'react'
 import {
+  DEFAULT_ACCENT_BLUE_HEX,
   DEFAULT_FLUID_CONFIG,
   computeSplatParams,
-  sampleHolographicColor,
+  createBlueFluidPalette,
+  sampleBlueDyeColor,
 } from '@/lib/fluid/config'
 import { createFluidEngine, type FluidEngine } from '@/lib/fluid/engine'
 import { renderHeadlineMaskCanvas } from '@/lib/fluid/text-mask'
@@ -36,6 +38,9 @@ export default function FluidCanvasLayer({
     if (hoverNone.matches || reducedMotion.matches) return
 
     const config = DEFAULT_FLUID_CONFIG
+    const accentCss =
+      window.getComputedStyle(wrap).getPropertyValue('--accent').trim() || DEFAULT_ACCENT_BLUE_HEX
+    const palette = createBlueFluidPalette(accentCss)
     const maskCanvas = document.createElement('canvas')
 
     const syncCanvasSizeAndMask = (): { width: number; height: number; dpr: number } | null => {
@@ -64,7 +69,7 @@ export default function FluidCanvasLayer({
       return
     }
 
-    let engine: FluidEngine | null = createFluidEngine(canvas, maskCanvas, config)
+    let engine: FluidEngine | null = createFluidEngine(canvas, maskCanvas, config, palette)
     if (!engine) {
       triggerFallback()
       return
@@ -84,7 +89,7 @@ export default function FluidCanvasLayer({
     let qualityScale = 1
     let slowFrameCount = 0
     let activeFrameCount = 0
-    let huePhase = 0.08
+    let pathTonePhase = 0.15
     let lastPointer: { x: number; y: number; time: number } | null = null
     let contextLost = false
 
@@ -188,16 +193,16 @@ export default function FluidCanvasLayer({
         const dtSec = Math.max(0.008, (now - lastPointer.time) / 1000)
         const dist = Math.hypot(dx, dy)
         speedPxPerSec = dist / dtSec
-        huePhase = (huePhase + dist * 0.0012) % 1
+        pathTonePhase = (pathTonePhase + dist * 0.0022) % 1
       } else {
         dx = 18
         dy = -10
-        huePhase = (huePhase + 0.08) % 1
+        pathTonePhase = (pathTonePhase + 0.18) % 1
       }
       lastPointer = { x: localX, y: localY, time: now }
 
       const splatParams = computeSplatParams(speedPxPerSec, config)
-      const [r, g, b] = sampleHolographicColor(huePhase)
+      const [r, g, b] = sampleBlueDyeColor(pathTonePhase, splatParams.speedFactor, palette)
       const velX = (dx / rect.height) * config.splatForce
       const velY = -(dy / rect.height) * config.splatForce
 
@@ -244,7 +249,7 @@ export default function FluidCanvasLayer({
         return
       }
       engine?.dispose()
-      engine = createFluidEngine(canvas, maskCanvas, config)
+      engine = createFluidEngine(canvas, maskCanvas, config, palette)
       if (!engine) {
         triggerFallback()
         return
