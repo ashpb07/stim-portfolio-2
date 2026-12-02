@@ -17,6 +17,8 @@ interface SettingsData {
   heroEyebrow: string
   heroHeadline: string
   heroSubheadline: string
+  processTitle: string
+  processSubtitle: string
   aboutEyebrow: string
   aboutTitle: string
   aboutText: string
@@ -187,6 +189,45 @@ export default function SettingsAdminClient({
             onChange={(e) => setForm({ ...form, heroSubheadline: e.target.value })}
             className="c-input"
           />
+        </div>
+      </section>
+
+      {/* Project Timeline Section */}
+      <section
+        className="glass-dark"
+        style={{ borderRadius: 16, padding: 22, display: 'grid', gap: 14 }}
+      >
+        <h2 className="display" style={{ fontSize: '1.3rem' }}>
+          Project Timeline Section
+        </h2>
+        <div className="contact-row">
+          <div>
+            <label htmlFor="set-pt" className="label" style={{ display: 'block', marginBottom: 6 }}>
+              Section Heading
+            </label>
+            <input
+              id="set-pt"
+              required
+              minLength={2}
+              maxLength={100}
+              value={form.processTitle}
+              onChange={(e) => setForm({ ...form, processTitle: e.target.value })}
+              className="c-input"
+            />
+          </div>
+          <div>
+            <label htmlFor="set-ps" className="label" style={{ display: 'block', marginBottom: 6 }}>
+              Optional Subtitle (one line)
+            </label>
+            <input
+              id="set-ps"
+              maxLength={200}
+              placeholder="From kickoff to launch in structured sprints."
+              value={form.processSubtitle}
+              onChange={(e) => setForm({ ...form, processSubtitle: e.target.value })}
+              className="c-input"
+            />
+          </div>
         </div>
       </section>
 

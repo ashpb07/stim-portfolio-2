@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PROCESS_STEP_ICONS } from '@/db/schema'
 
 export const statusSchema = z.enum(['draft', 'published'])
 
@@ -151,12 +152,49 @@ export const projectInputSchema = z.object({
   mediaAttachments: z.array(projectMediaAttachmentSchema).max(20),
 })
 
+export const processStepIconSchema = z.enum(PROCESS_STEP_ICONS, {
+  message: 'Select a valid step icon.',
+})
+
+export const processStepInputSchema = z
+  .object({
+    id: z.string().uuid().optional(),
+    title: z
+      .string()
+      .trim()
+      .min(1, 'Step title must be at least 1 character.')
+      .max(80, 'Step title must be at most 80 characters.'),
+    phaseLabel: z
+      .string()
+      .trim()
+      .min(1, 'Phase label must be at least 1 character.')
+      .max(24, 'Phase label must be at most 24 characters.'),
+    weekStart: z.coerce
+      .number()
+      .int('Start week must be a whole number.')
+      .min(1, 'Start week must be at least 1.')
+      .max(12, 'Start week must be at most 12.'),
+    weekEnd: z.coerce
+      .number()
+      .int('End week must be a whole number.')
+      .min(1, 'End week must be at least 1.')
+      .max(12, 'End week must be at most 12.'),
+    icon: processStepIconSchema,
+    status: statusSchema,
+  })
+  .refine((val) => val.weekStart <= val.weekEnd, {
+    message: 'End week must be greater than or equal to start week.',
+    path: ['weekEnd'],
+  })
+
 export const siteSettingsInputSchema = z.object({
   companyName: z.string().trim().min(2).max(100),
   tagline: z.string().trim().min(2).max(160),
   heroEyebrow: z.string().trim().min(2).max(80),
   heroHeadline: z.string().trim().min(2).max(160),
   heroSubheadline: z.string().trim().min(5).max(600),
+  processTitle: z.string().trim().min(2).max(100),
+  processSubtitle: z.string().trim().max(200).default(''),
   aboutEyebrow: z.string().trim().min(2).max(80),
   aboutTitle: z.string().trim().min(2).max(80),
   aboutText: z.string().trim().min(10).max(3000),

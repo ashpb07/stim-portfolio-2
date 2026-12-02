@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Hero from '@/sections/Hero'
+import ProcessTimeline from '@/sections/ProcessTimeline'
 import Marquee from '@/sections/Marquee'
 import About from '@/sections/About'
 import Services from '@/sections/Services'
@@ -9,7 +10,7 @@ import Team from '@/sections/Team'
 import Testimonials from '@/sections/Testimonials'
 import Contact from '@/sections/Contact'
 import Footer from '@/components/public/Footer'
-import { getPublicHomeData } from '@/lib/services/public-content'
+import { getPublicHomeData, getPublicSiteSettings } from '@/lib/services/public-content'
 import { createContactFormToken } from '@/lib/leads/form-token'
 import { isDatabaseConfigured } from '@/db'
 
@@ -39,7 +40,7 @@ export async function generateMetadata(): Promise<Metadata> {
     }
   }
   try {
-    const { settings } = await getPublicHomeData()
+    const settings = await getPublicSiteSettings()
     return {
       title: settings.seoTitle,
       description: settings.seoDescription,
@@ -116,6 +117,11 @@ export default async function HomePage() {
           subheadline={data.settings.heroSubheadline}
           stats={data.heroStats}
           visibleSections={visibleSections}
+        />
+        <ProcessTimeline
+          title={data.settings.processTitle}
+          subtitle={data.settings.processSubtitle}
+          steps={data.processSteps}
         />
         <Marquee items={data.settings.marqueeItems} />
         <About

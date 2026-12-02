@@ -25,6 +25,8 @@ export async function updateSiteSettingsAction(input: unknown): Promise<ActionRe
         heroEyebrow: d.heroEyebrow,
         heroHeadline: d.heroHeadline,
         heroSubheadline: d.heroSubheadline,
+        processTitle: d.processTitle,
+        processSubtitle: d.processSubtitle,
         aboutEyebrow: d.aboutEyebrow,
         aboutTitle: d.aboutTitle,
         aboutText: d.aboutText,

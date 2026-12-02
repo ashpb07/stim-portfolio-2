@@ -89,6 +89,8 @@ export async function runSeed(databaseUrl?: string) {
           heroHeadline: 'Where Tech\nMeets Creativity',
           heroSubheadline:
             'We craft exceptional digital experiences — pixel-perfect design, scalable engineering, and brand strategy that makes ambitious companies unforgettable.',
+          processTitle: 'How the work gets done',
+          processSubtitle: '',
           aboutEyebrow: 'About Us',
           aboutTitle: 'About Us',
           aboutText:
@@ -240,6 +242,69 @@ export async function runSeed(databaseUrl?: string) {
       }
 
       // 7. Testimonials: intentionally empty (no real testimonials exist in codebase)
+
+      // 8. Process timeline placeholder steps -> draft (only if table is empty, never overwrites edits)
+      const existingProcessSteps = await tx
+        .select({ id: schema.processSteps.id })
+        .from(schema.processSteps)
+        .limit(1)
+      if (existingProcessSteps.length === 0) {
+        const draftProcessSteps: Array<{
+          title: string
+          phaseLabel: string
+          weekStart: number
+          weekEnd: number
+          icon: schema.ProcessStepIcon
+        }> = [
+          {
+            title: 'Discovery and Strategy',
+            phaseLabel: 'Kick-Off',
+            weekStart: 1,
+            weekEnd: 2,
+            icon: 'compass',
+          },
+          {
+            title: 'Design',
+            phaseLabel: 'Design',
+            weekStart: 2,
+            weekEnd: 4,
+            icon: 'palette',
+          },
+          {
+            title: 'Development',
+            phaseLabel: 'Build',
+            weekStart: 4,
+            weekEnd: 6,
+            icon: 'code',
+          },
+          {
+            title: 'Testing and QA',
+            phaseLabel: 'QA',
+            weekStart: 6,
+            weekEnd: 7,
+            icon: 'shield-check',
+          },
+          {
+            title: 'Launch and Support',
+            phaseLabel: 'Launch',
+            weekStart: 7,
+            weekEnd: 8,
+            icon: 'rocket',
+          },
+        ]
+
+        await tx.insert(schema.processSteps).values(
+          draftProcessSteps.map((step, index) => ({
+            title: step.title,
+            phaseLabel: step.phaseLabel,
+            weekStart: step.weekStart,
+            weekEnd: step.weekEnd,
+            icon: step.icon,
+            status: 'draft' as const,
+            sortOrder: index,
+          }))
+        )
+      }
     })
 
     const [
@@ -253,6 +318,7 @@ export async function runSeed(databaseUrl?: string) {
       teamCount,
       statsCount,
       testimonialsCount,
+      processStepsCount,
     ] = await Promise.all([
       db.select({ value: count() }).from(schema.siteSettings),
       db.select({ value: count() }).from(schema.services),
@@ -264,6 +330,7 @@ export async function runSeed(databaseUrl?: string) {
       db.select({ value: count() }).from(schema.teamMembers),
       db.select({ value: count() }).from(schema.heroStats),
       db.select({ value: count() }).from(schema.testimonials),
+      db.select({ value: count() }).from(schema.processSteps),
     ])
 
     return {
@@ -277,6 +344,7 @@ export async function runSeed(databaseUrl?: string) {
       team_members: teamCount[0]?.value ?? 0,
       hero_stats: statsCount[0]?.value ?? 0,
       testimonials: testimonialsCount[0]?.value ?? 0,
+      process_steps: processStepsCount[0]?.value ?? 0,
     }
   } finally {
     await pool.end()

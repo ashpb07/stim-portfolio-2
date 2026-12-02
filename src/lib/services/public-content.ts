@@ -7,6 +7,7 @@ import {
   media,
   pricingFeatures,
   pricingPlans,
+  processSteps,
   projectMedia,
   projects,
   serviceMedia,
@@ -17,6 +18,7 @@ import {
   type DecorativeImagesConfig,
   type FooterLinkItem,
   type MarqueeMediaItem,
+  type ProcessStepIcon,
   type SocialLinks,
 } from '@/db'
 
@@ -30,12 +32,13 @@ export class DatabaseNotConfiguredError extends Error {
 export const CACHE_TAGS = {
   ALL: 'public-content',
   SETTINGS: 'site-settings',
+  HERO_STATS: 'hero-stats',
+  PROCESS: 'process-steps',
   SERVICES: 'services',
   PROJECTS: 'projects',
   PRICING: 'pricing',
   TEAM: 'team',
   TESTIMONIALS: 'testimonials',
-  HERO_STATS: 'hero-stats',
 } as const
 
 export interface ResolvedMediaAsset {
@@ -130,12 +133,23 @@ export interface PublicMarqueeItem {
   asset: ResolvedMediaAsset
 }
 
+export interface PublicProcessStep {
+  id: string
+  title: string
+  phaseLabel: string
+  weekStart: number
+  weekEnd: number
+  icon: ProcessStepIcon
+}
+
 export interface PublicSiteSettings {
   companyName: string
   tagline: string
   heroEyebrow: string
   heroHeadline: string
   heroSubheadline: string
+  processTitle: string
+  processSubtitle: string
   aboutEyebrow: string
   aboutTitle: string
   aboutText: string
@@ -160,6 +174,7 @@ export interface PublicSiteSettings {
 export interface PublicHomeData {
   settings: PublicSiteSettings
   heroStats: PublicHeroStat[]
+  processSteps: PublicProcessStep[]
   services: PublicService[]
   projects: PublicProject[]
   pricingPlans: PublicPricingPlan[]
@@ -271,6 +286,8 @@ async function fetchSiteSettingsUncached(): Promise<PublicSiteSettings> {
     heroEyebrow: row.heroEyebrow,
     heroHeadline: row.heroHeadline,
     heroSubheadline: row.heroSubheadline,
+    processTitle: row.processTitle,
+    processSubtitle: row.processSubtitle,
     aboutEyebrow: row.aboutEyebrow,
     aboutTitle: row.aboutTitle,
     aboutText: row.aboutText,
@@ -514,6 +531,22 @@ async function fetchPublishedTestimonialsUncached(): Promise<PublicTestimonial[]
   }))
 }
 
+async function fetchPublishedProcessStepsUncached(): Promise<PublicProcessStep[]> {
+  assertDb()
+  return db
+    .select({
+      id: processSteps.id,
+      title: processSteps.title,
+      phaseLabel: processSteps.phaseLabel,
+      weekStart: processSteps.weekStart,
+      weekEnd: processSteps.weekEnd,
+      icon: processSteps.icon,
+    })
+    .from(processSteps)
+    .where(eq(processSteps.status, 'published'))
+    .orderBy(asc(processSteps.sortOrder), asc(processSteps.createdAt))
+}
+
 export const getPublicSiteSettings = unstable_cache(
   fetchSiteSettingsUncached,
   ['public-site-settings'],
@@ -545,10 +578,11 @@ export async function getProjectForPreview(slug: string): Promise<PublicProject 
 
 export const getPublicHomeData = unstable_cache(
   async (): Promise<PublicHomeData> => {
-    const [settings, stats, serviceList, projectList, plans, team, testimonialList] =
+    const [settings, stats, processList, serviceList, projectList, plans, team, testimonialList] =
       await Promise.all([
         fetchSiteSettingsUncached(),
         fetchPublishedHeroStatsUncached(),
+        fetchPublishedProcessStepsUncached(),
         fetchPublishedServicesUncached(),
         fetchProjectsByFilter({ onlyPublished: true }),
         fetchPublishedPricingUncached(),
@@ -559,6 +593,7 @@ export const getPublicHomeData = unstable_cache(
     return {
       settings,
       heroStats: stats,
+      processSteps: processList,
       services: serviceList,
       projects: projectList,
       pricingPlans: plans,
@@ -566,12 +601,13 @@ export const getPublicHomeData = unstable_cache(
       testimonials: testimonialList,
     }
   },
-  ['public-home-data-v2'],
+  ['public-home-data-v3'],
   {
     tags: [
       CACHE_TAGS.ALL,
       CACHE_TAGS.SETTINGS,
       CACHE_TAGS.HERO_STATS,
+      CACHE_TAGS.PROCESS,
       CACHE_TAGS.SERVICES,
       CACHE_TAGS.PROJECTS,
       CACHE_TAGS.PRICING,

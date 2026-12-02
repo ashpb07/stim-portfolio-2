@@ -15,6 +15,13 @@
       "when": 1796205558495,
       "tag": "0001_add_service_tags_and_media",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796207633323,
+      "tag": "0002_add_process_steps_timeline",
+      "breakpoints": true
     }
   ]
 }

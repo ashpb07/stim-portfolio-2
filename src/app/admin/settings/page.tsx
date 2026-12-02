@@ -38,6 +38,8 @@ export default async function AdminSettingsPage() {
         heroEyebrow: s.heroEyebrow,
         heroHeadline: s.heroHeadline,
         heroSubheadline: s.heroSubheadline,
+        processTitle: s.processTitle,
+        processSubtitle: s.processSubtitle,
         aboutEyebrow: s.aboutEyebrow,
         aboutTitle: s.aboutTitle,
         aboutText: s.aboutText,

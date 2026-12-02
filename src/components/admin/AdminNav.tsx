@@ -7,6 +7,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import {
   ChevronLeft,
   ChevronRight,
+  Clock,
   ExternalLink,
   FileText,
   FolderKanban,
@@ -42,6 +43,7 @@ export default function AdminNav({ user }: AdminNavProps) {
   const links = [
     { href: '/admin', label: 'Overview', icon: LayoutDashboard, adminOnly: false },
     { href: '/admin/content', label: 'Content CMS', icon: FileText, adminOnly: false },
+    { href: '/admin/process', label: 'Process Timeline', icon: Clock, adminOnly: false },
     { href: '/admin/projects', label: 'Projects', icon: FolderKanban, adminOnly: false },
     { href: '/admin/media', label: 'Media Library', icon: ImageIcon, adminOnly: false },
     { href: '/admin/leads', label: 'Lead Inbox', icon: Inbox, adminOnly: false },

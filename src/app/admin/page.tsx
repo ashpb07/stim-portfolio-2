@@ -109,7 +109,7 @@ export default async function AdminOverviewPage() {
   const failedEmails = emailFailed[0]?.value ?? 0
 
   return (
-    <div style={{ display: 'grid', gap: 28 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 28 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
         <div>
           <h1 className="display" style={{ fontSize: 'clamp(1.8rem,4vw,2.4rem)', marginBottom: 6 }}>
@@ -241,7 +241,7 @@ export default async function AdminOverviewPage() {
 
       {/* Recent Audit Activity (admin only) */}
       {actor.user.role === 'admin' && (
-        <section aria-label="Recent audit events">
+        <section aria-label="Recent audit events" style={{ minWidth: 0 }}>
           <div
             style={{
               display: 'flex',

@@ -20,6 +20,16 @@ test.describe('Public pages & responsiveness', () => {
     await expect(page.getByRole('heading', { name: /where tech meets creativity/i })).toBeVisible()
     await expect(page.getByRole('heading', { name: /^services$/i })).toBeVisible()
 
+    // Removed hero elements stay absent cleanly
+    await expect(page.getByLabel(/stim solutions penguin mascot/i)).toHaveCount(0)
+    await expect(page.locator('.ticker-wrap')).toHaveCount(0)
+
+    // Verify smooth anchor navigation (#services) still scrolls cleanly
+    await page.getByRole('link', { name: /explore services/i }).click()
+    await expect
+      .poll(async () => page.evaluate(() => window.scrollY), { timeout: 3000 })
+      .toBeGreaterThan(200)
+
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth
     )
@@ -240,6 +250,99 @@ test.describe('Public pages & responsiveness', () => {
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth
     )
     expect(mobileOverflow).toBe(false)
+    expect(errors).toEqual([])
+  })
+
+  test('hides timeline when draft and reveals staggered grid & 360px vertical layout when published', async ({
+    page,
+    request,
+  }) => {
+    const health = await request.get('/api/health')
+    test.skip(!health.ok(), 'Skipped when database is not configured (e.g. secretless CI)')
+
+    const adminEmail = process.env.ADMIN_EMAIL
+    const adminPassword = process.env.ADMIN_PASSWORD
+    test.skip(!adminEmail || !adminPassword, 'Skipped without ADMIN_EMAIL/ADMIN_PASSWORD')
+
+    const errors: string[] = []
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text())
+    })
+
+    // 1. Default seeded state has draft steps only -> #process hidden cleanly
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+    await expect(page.locator('#process')).toHaveCount(0)
+
+    // 2. Log into admin and temporarily publish first 2 steps
+    await page.goto('/login')
+    await page.getByLabel('Email').fill(adminEmail!)
+    await page.getByLabel('Password').fill(adminPassword!)
+    await page.getByRole('button', { name: /sign in/i }).click()
+    await expect(page).toHaveURL(/\/admin/)
+
+    await page.goto('/admin/process')
+    await expect(page.getByRole('heading', { name: /project timeline/i })).toBeVisible()
+
+    const initialPublished = await page.getByRole('button', { name: /^Unpublish$/ }).count()
+    const publishButtons = page.getByRole('button', { name: /^Publish$/ })
+    const publishedCountHere = Math.min(2, await publishButtons.count())
+    for (let i = 0; i < publishedCountHere; i++) {
+      await page
+        .getByRole('button', { name: /^Publish$/ })
+        .first()
+        .click()
+      await expect(page.getByRole('button', { name: /^Unpublish$/ })).toHaveCount(
+        initialPublished + i + 1
+      )
+    }
+    const totalPublished = initialPublished + publishedCountHere
+
+    try {
+      // 3. Verify 1440px scroll reveal
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.goto('/')
+
+      const processSection = page.locator('#process')
+      await expect(processSection).toBeAttached()
+      await expect(processSection).toHaveAttribute('data-process-revealed', 'false')
+
+      await processSection.scrollIntoViewIfNeeded()
+      await expect(processSection).toHaveAttribute('data-process-revealed', 'true')
+      await expect(
+        page.getByRole('heading', { level: 2, name: /how the work gets done/i })
+      ).toBeVisible()
+      await expect(processSection.locator('ol.process-steps-list li')).toHaveCount(totalPublished)
+
+      const desktopOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+      )
+      expect(desktopOverflow).toBe(false)
+
+      // 4. Verify 360px mobile vertical timeline without horizontal overflow
+      await page.setViewportSize({ width: 360, height: 800 })
+      await page.goto('/')
+      const mobileProcess = page.locator('#process')
+      await mobileProcess.scrollIntoViewIfNeeded()
+      await expect(mobileProcess).toHaveAttribute('data-process-revealed', 'true')
+
+      const mobileOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+      )
+      expect(mobileOverflow).toBe(false)
+    } finally {
+      // Revert steps back to draft so seeded placeholder state stays clean
+      await page.goto('/admin/process')
+      while ((await page.getByRole('button', { name: /^Unpublish$/ }).count()) > 0) {
+        const before = await page.getByRole('button', { name: /^Unpublish$/ }).count()
+        await page
+          .getByRole('button', { name: /^Unpublish$/ })
+          .first()
+          .click()
+        await expect(page.getByRole('button', { name: /^Unpublish$/ })).toHaveCount(before - 1)
+      }
+    }
+
     expect(errors).toEqual([])
   })
 })

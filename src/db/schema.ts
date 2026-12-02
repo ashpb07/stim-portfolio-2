@@ -20,6 +20,17 @@ export type ProjectMediaSlot = 'c1a' | 'c1b' | 'c2' | 'gallery'
 export type LeadStatus = 'new' | 'contacted' | 'qualified' | 'closed' | 'spam'
 export type EmailKind = 'lead_admin' | 'lead_confirmation' | 'password_reset' | 'invitation'
 export type EmailDeliveryStatus = 'pending' | 'sent' | 'failed' | 'skipped'
+export const PROCESS_STEP_ICONS = [
+  'compass',
+  'layers',
+  'palette',
+  'code',
+  'shield-check',
+  'rocket',
+  'sparkles',
+  'zap',
+] as const
+export type ProcessStepIcon = (typeof PROCESS_STEP_ICONS)[number]
 
 export interface SocialLinks {
   x?: string
@@ -269,6 +280,30 @@ export const serviceMedia = pgTable(
   ]
 )
 
+export const processSteps = pgTable(
+  'process_steps',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    title: text('title').notNull(),
+    phaseLabel: text('phase_label').notNull(),
+    weekStart: integer('week_start').notNull(),
+    weekEnd: integer('week_end').notNull(),
+    icon: text('icon').$type<ProcessStepIcon>().notNull(),
+    sortOrder: integer('sort_order').notNull().default(0),
+    status: text('status').$type<ContentStatus>().notNull().default('draft'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('process_steps_status_check', sql`${t.status} IN ('draft', 'published')`),
+    check('process_steps_sort_order_check', sql`${t.sortOrder} >= 0`),
+    check('process_steps_week_start_check', sql`${t.weekStart} >= 1`),
+    check('process_steps_week_end_check', sql`${t.weekEnd} <= 12`),
+    check('process_steps_week_range_check', sql`${t.weekStart} <= ${t.weekEnd}`),
+    index('process_steps_status_sort_idx').on(t.status, t.sortOrder),
+  ]
+)
+
 export const pricingPlans = pgTable(
   'pricing_plans',
   {
@@ -385,6 +420,8 @@ export const siteSettings = pgTable(
     heroEyebrow: text('hero_eyebrow').notNull(),
     heroHeadline: text('hero_headline').notNull(),
     heroSubheadline: text('hero_subheadline').notNull(),
+    processTitle: text('process_title').notNull().default('How the work gets done'),
+    processSubtitle: text('process_subtitle').notNull().default(''),
     aboutEyebrow: text('about_eyebrow').notNull(),
     aboutTitle: text('about_title').notNull(),
     aboutText: text('about_text').notNull(),

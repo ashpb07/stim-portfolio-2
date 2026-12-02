@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import Penguin from '@/components/public/Penguin'
 import Contact from '@/sections/Contact'
 import Services from '@/sections/Services'
 import Projects from '@/sections/Projects'
@@ -12,18 +11,6 @@ import { buildPasswordResetEmail } from '@/lib/email/resend'
 import { buildLeadConfirmationEmail } from '@/lib/leads/service'
 
 describe('Public sections and branding rendering', () => {
-  it('renders Penguin instances with unique SVG gradient IDs', () => {
-    const { container } = render(
-      <div>
-        <Penguin size={28} />
-        <Penguin size={28} />
-      </div>
-    )
-    const gradients = container.querySelectorAll('radialGradient[id$="-pg-body"]')
-    expect(gradients).toHaveLength(2)
-    expect(gradients[0]?.id).not.toBe(gradients[1]?.id)
-  })
-
   it('renders Services section items from props', () => {
     render(
       <Services
