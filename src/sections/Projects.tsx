@@ -6,6 +6,7 @@ import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } fro
 import FadeIn from '@/components/public/FadeIn'
 import { buildCloudinaryPortraitSrcSet } from '@/lib/media/transforms'
 import {
+  PROJECTS_CARD_DIMENSIONS,
   PROJECTS_CLOSING_GHOST_COLOR,
   PROJECTS_EAGER_PREDECODE_LIMIT,
   PROJECTS_SPRING,
@@ -14,6 +15,7 @@ import {
   clamp01,
   computeCardFocusScrollY,
   computeClosingGhostTranslateY,
+  computeClosingMarginTopPx,
   computeTrackScrollSpec,
   computeTrackTranslateX,
   getCardPolygon,
@@ -57,7 +59,7 @@ const ProjectGalleryCard = memo(function ProjectGalleryCard({
 
   const srcSetInfo = useMemo(() => {
     if (!cover) return null
-    return buildCloudinaryPortraitSrcSet(cover.asset.url, 420)
+    return buildCloudinaryPortraitSrcSet(cover.asset.url, PROJECTS_CARD_DIMENSIONS.imageSmallWidth)
   }, [cover])
 
   const cardStyle = {
@@ -88,10 +90,10 @@ const ProjectGalleryCard = memo(function ProjectGalleryCard({
             <img
               src={srcSetInfo.src}
               srcSet={srcSetInfo.isCloudinary ? srcSetInfo.srcSet : undefined}
-              sizes="(max-width: 767px) 54vw, 22vw"
+              sizes="(max-width: 767px) 56vw, 27vw"
               alt=""
-              width={420}
-              height={560}
+              width={PROJECTS_CARD_DIMENSIONS.imageSmallWidth}
+              height={PROJECTS_CARD_DIMENSIONS.imageSmallHeight}
               loading="lazy"
               decoding="async"
               className="projects-card-img"
@@ -222,6 +224,23 @@ function ProjectsGallery({ items }: ProjectsProps) {
 
       const closingEl = closingRef.current
       if (closingEl) {
+        if (isPinned && listEl) {
+          const firstCardEl = listEl.children[0] as HTMLElement | undefined
+          const cardHeight = firstCardEl?.offsetHeight ?? 0
+          const zigzagOffsetPx =
+            (stageEl?.clientWidth ?? window.innerWidth) < 768
+              ? PROJECTS_ZIGZAG_OFFSET_MOBILE_PX
+              : PROJECTS_ZIGZAG_OFFSET_DESKTOP_PX
+          const marginTopPx = computeClosingMarginTopPx({
+            viewportHeight: vh,
+            cardHeight,
+            zigzagOffsetPx,
+          })
+          closingEl.style.marginTop = `${marginTopPx}px`
+        } else {
+          closingEl.style.marginTop = ''
+        }
+
         const closingRect = closingEl.getBoundingClientRect()
         const absTop = closingRect.top + sy
         metricsRef.current.closingStartY = absTop - vh
@@ -346,6 +365,14 @@ function ProjectsGallery({ items }: ProjectsProps) {
       data-projects-mode={mode}
       data-active="false"
       aria-labelledby="projects-heading"
+      style={
+        {
+          '--projects-card-width': PROJECTS_CARD_DIMENSIONS.desktopWidthClamp,
+          '--projects-card-width-mobile': PROJECTS_CARD_DIMENSIONS.mobileWidthClamp,
+          '--projects-card-max-height-vh': String(PROJECTS_CARD_DIMENSIONS.maxHeightVh),
+          '--projects-card-aspect': PROJECTS_CARD_DIMENSIONS.aspectRatio,
+        } as CSSProperties
+      }
     >
       {/* Preserved section heading block */}
       <div className="projects-header-wrap">

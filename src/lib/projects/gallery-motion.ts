@@ -10,6 +10,25 @@ export interface ProjectCardSurface {
   decorativeFillCss: string
 }
 
+export interface ProjectCardDimensions {
+  desktopWidthClamp: string
+  mobileWidthClamp: string
+  maxHeightVh: number
+  aspectRatio: string
+  imageSmallWidth: number
+  imageSmallHeight: number
+}
+
+/** Single source of truth for card sizing (~20% larger than 32.4vw, capped at 62vh while keeping 5:3) */
+export const PROJECTS_CARD_DIMENSIONS: ProjectCardDimensions = {
+  desktopWidthClamp: 'clamp(280px, 39vw, 820px)',
+  mobileWidthClamp: 'clamp(240px, 82vw, 540px)',
+  maxHeightVh: 62,
+  aspectRatio: '5 / 3',
+  imageSmallWidth: 510,
+  imageSmallHeight: 680,
+} as const
+
 /** Minimum published project count required to activate the pinned horizontal scroll track */
 export const PROJECTS_MIN_PINNED_COUNT = 5
 
@@ -35,11 +54,11 @@ export const PROJECTS_SPRING = {
   restDelta: 0.0005,
 } as const
 
-/** Zig-zag vertical half-offset (px) on desktop (total stagger = 2 * 24 = 48px, measured from reference) */
-export const PROJECTS_ZIGZAG_OFFSET_DESKTOP_PX = 24
+/** Zig-zag vertical half-offset (px) on desktop (total stagger = 58px, +20% proportional to 39vw cards) */
+export const PROJECTS_ZIGZAG_OFFSET_DESKTOP_PX = 29
 
-/** Zig-zag vertical half-offset (px) on viewports < 768px (total stagger = 24px) */
-export const PROJECTS_ZIGZAG_OFFSET_MOBILE_PX = 12
+/** Zig-zag vertical half-offset (px) on viewports < 768px (total stagger = 28px) */
+export const PROJECTS_ZIGZAG_OFFSET_MOBILE_PX = 14
 
 /** Maximum number of card cover images promoted to eager loading / pre-decoding near the stage */
 export const PROJECTS_EAGER_PREDECODE_LIMIT = 8
@@ -191,6 +210,24 @@ export function computeClosingGhostTranslateY(
   const endPx = (endVh / 100) * vh
   const y = startPx + (endPx - startPx) * t
   return Object.is(y, -0) ? 0 : y
+}
+
+export function computeClosingMarginTopPx({
+  viewportHeight,
+  cardHeight,
+  zigzagOffsetPx,
+  desiredGapVh = 6,
+}: {
+  viewportHeight: number
+  cardHeight: number
+  zigzagOffsetPx: number
+  desiredGapVh?: number
+}): number {
+  const vh = Math.max(1, Number.isFinite(viewportHeight) ? viewportHeight : 900)
+  const emptyBelowCards = Math.max(0, vh / 2 - cardHeight / 2 - Math.max(0, zigzagOffsetPx))
+  const desiredGapPx = Math.round(vh * (desiredGapVh / 100))
+  const pullUp = Math.max(0, emptyBelowCards - desiredGapPx)
+  return pullUp === 0 ? 0 : -Math.round(pullUp)
 }
 
 export function computeCardFocusScrollY({

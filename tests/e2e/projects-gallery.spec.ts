@@ -110,6 +110,31 @@ test.describe('Projects horizontal card gallery', () => {
       await expect(section).toBeAttached()
       await expect(section).toHaveAttribute('data-projects-mode', 'pinned')
 
+      // Verify scaled card size (~39vw, 5:3 ratio, <= 62vh height) on 1440x900
+      const desktopCardRect = await section
+        .locator('.projects-card-item')
+        .first()
+        .evaluate((el) => {
+          const r = el.getBoundingClientRect()
+          return { width: r.width, height: r.height }
+        })
+      expect(desktopCardRect.width).toBeGreaterThan(540)
+      expect(desktopCardRect.width).toBeLessThan(585)
+      expect(desktopCardRect.width / desktopCardRect.height).toBeCloseTo(5 / 3, 1)
+      expect(desktopCardRect.height).toBeLessThanOrEqual(900 * 0.62)
+
+      // Verify title text stays left of the photo diagonal edge
+      const textWithinSafeLeftZone = await section
+        .locator('.projects-card-item')
+        .first()
+        .evaluate((el) => {
+          const cardR = el.getBoundingClientRect()
+          const textR = el.querySelector('.projects-card-text')?.getBoundingClientRect()
+          if (!textR) return false
+          return textR.right - cardR.left <= cardR.width * 0.48
+        })
+      expect(textWithinSafeLeftZone).toBe(true)
+
       const trackContainer = section.locator('.projects-track-container')
       const stage = section.locator('.projects-sticky-stage')
       const track = section.locator('.projects-card-track')
@@ -302,6 +327,34 @@ test.describe('Projects horizontal card gallery', () => {
       )
       expect(desktopOverflow).toBe(false)
 
+      // Short laptop 1366x650 check: card height <= 62vh, entire zig-zag row fits inside stage, zero overflow
+      await page.setViewportSize({ width: 1366, height: 650 })
+      await page.waitForTimeout(350)
+      const laptopTrackTop = await trackContainer.evaluate(
+        (el) => el.getBoundingClientRect().top + window.scrollY
+      )
+      await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), laptopTrackTop)
+      await page.waitForTimeout(350)
+      const laptopChecks = await page.evaluate(() => {
+        const cards = Array.from(document.querySelectorAll('#projects .projects-card-item'))
+        const rects = cards.map((c) => c.getBoundingClientRect())
+        const minTop = Math.min(...rects.map((r) => r.top))
+        const maxBottom = Math.max(...rects.map((r) => r.bottom))
+        const first = rects[0]
+        return {
+          width: first?.width ?? 0,
+          height: first?.height ?? 0,
+          minTop,
+          maxBottom,
+          overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        }
+      })
+      expect(laptopChecks.width).toBeGreaterThan(510)
+      expect(laptopChecks.height).toBeLessThanOrEqual(650 * 0.62 + 1)
+      expect(laptopChecks.minTop).toBeGreaterThanOrEqual(0)
+      expect(laptopChecks.maxBottom).toBeLessThanOrEqual(650)
+      expect(laptopChecks.overflow).toBe(false)
+
       // Tablet 768px check: closing block visible, links aligned left/right without overflow
       await page.setViewportSize({ width: 768, height: 900 })
       await page.waitForTimeout(250)
@@ -316,17 +369,21 @@ test.describe('Projects horizontal card gallery', () => {
       expect(tabletClosingRects[0]!.x).toBeLessThan(tabletClosingRects[1]!.x)
       expect(Math.abs(tabletClosingRects[0]!.y - tabletClosingRects[1]!.y)).toBeLessThanOrEqual(4)
 
-      // 2. Mobile 360px: pinned horizontal scroll, ~78vw cards, <= 8 eager images, zero overflow
+      // 2. Mobile 360px: pinned horizontal scroll, ~82vw cards, <= 8 eager images, zero overflow
       await page.setViewportSize({ width: 360, height: 800 })
       await page.goto('/')
       const mobileSection = page.locator('#projects')
       await expect(mobileSection).toHaveAttribute('data-projects-mode', 'pinned')
-      const firstCardWidth = await mobileSection
+      const mobileCardRect = await mobileSection
         .locator('.projects-card-item')
         .first()
-        .evaluate((el) => el.getBoundingClientRect().width)
-      expect(firstCardWidth).toBeGreaterThan(260)
-      expect(firstCardWidth).toBeLessThan(300)
+        .evaluate((el) => {
+          const r = el.getBoundingClientRect()
+          return { width: r.width, height: r.height }
+        })
+      expect(mobileCardRect.width).toBeGreaterThan(285)
+      expect(mobileCardRect.width).toBeLessThan(310)
+      expect(mobileCardRect.width / mobileCardRect.height).toBeCloseTo(5 / 3, 1)
 
       const eagerImgs = await mobileSection
         .locator('img.projects-card-img[loading="eager"]')

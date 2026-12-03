@@ -215,3 +215,20 @@ Dev Neon Branch: `ep-misty-field-bib3mfvi` (`ap-southeast-1`)
   - Vitest (`12` files, `62/62` tests with `--fileParallelism=false`).
   - Playwright (`next start` on `127.0.0.1:3000`): `projects-gallery.spec.ts` (`2/2`), `auth.spec.ts` (`2/2`), `admin.spec.ts` (`1/1`).
   - Before/After closing block screenshots at `0%`, `50%`, `100%` on `1440px` and `360px` (`1440px` ghost Y `128.44 → 31.54 → -69.62 px`; `360px` ghost Y `104.61 → 24.29 → -58.35 px`).
+
+### Projects Card Size Increase (+20% Proportional Scale)
+
+- **Done**:
+  - Added single typed `PROJECTS_CARD_DIMENSIONS` constant in [src/lib/projects/gallery-motion.ts](file:///c:/vscode/stim/stim-portfolio-2/src/lib/projects/gallery-motion.ts): `desktopWidthClamp: 'clamp(280px, 39vw, 820px)'` (~`750×450 px` at `1920px`), `mobileWidthClamp: 'clamp(240px, 82vw, 540px)'`, `maxHeightVh: 62` (with `min(..., calc(62vh * 5 / 3))` preserving exact `5:3` aspect ratio on short laptop screens such as `1366×650`), `imageSmallWidth: 510`, `imageSmallHeight: 680`.
+  - Scaled zig-zag offsets proportionally (`PROJECTS_ZIGZAG_OFFSET_DESKTOP_PX = 29`, `MOBILE_PX = 14`), track gap (`clamp(20px, 2.35vw, 48px)`, `19px` mobile), and all card internals via `container-type: inline-size` (`cqw`) in [src/styles/globals.css](file:///c:/vscode/stim/stim-portfolio-2/src/styles/globals.css) (`border-radius: clamp(12px, 3.1cqw, 26px)`, padding `clamp(14px, 4.6cqw, 36px)`, badge `clamp(28px, 6.2cqw, 50px)`, category `clamp(9.5px, 1.85cqw, 14px)`, title `clamp(1rem, 4.45cqw, 2.15rem)`, `max-width: clamp(118px, 40cqw, 310px)` keeping titles strictly left of the photo diagonal edge).
+  - Updated Cloudinary `buildCloudinaryPortraitSrcSet` width to `510w` (`1020w` 2x, `width=510, height=680`) in [src/sections/Projects.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/sections/Projects.tsx) and added dynamic `computeClosingMarginTopPx` so the closing block follows within `6vh` (`39–54 px`) across `1440×900`, `1366×650`, and `360×800` with zero card overlap.
+  - Updated [tests/unit/projects-gallery.test.tsx](file:///c:/vscode/stim/stim-portfolio-2/tests/unit/projects-gallery.test.tsx) and [tests/e2e/projects-gallery.spec.ts](file:///c:/vscode/stim/stim-portfolio-2/tests/e2e/projects-gallery.spec.ts) covering `1440×900`, `1366×650`, and `360×800`.
+- **Verified**:
+  - `npm run format:check`, `npm run typecheck`, `npm run lint`, `npm run build`.
+  - Vitest (`12` files, `63/63` tests with `--fileParallelism=false`).
+  - Playwright (`next start` on `127.0.0.1:3000`): `projects-gallery.spec.ts` (`2/2`), `auth.spec.ts` (`2/2`), `admin.spec.ts` (`1/1`).
+  - **Image bytes loaded (Cloudinary `1x`, `1440px`)**: `82,999 → 94,832` bytes (`w_420 → w_510`); full page `1,958,900 → 1,970,733` bytes (`10` requests).
+  - **CDP Frame Times (`next start` `127.0.0.1:3111`, 6 temp published projects)**:
+    - `1440px (1x CPU)`: median `16.7 ms`, p95 `16.7–16.8 ms`, `>33 ms: 0`, `Layout: 1 (0.31–0.53 ms)`.
+    - `1440px (4x CPU)`: median `16.7 ms`, p95 `33.2 ms` (settled), `Layout: 3 (6.93 ms)`.
+    - `360px (1x CPU)`: median `16.7 ms`, p95 `16.7 ms`, `>33 ms: 0`, `Layout: 1 (0.38–0.58 ms)`.

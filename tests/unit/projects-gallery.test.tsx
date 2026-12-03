@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import Projects from '@/sections/Projects'
 import {
+  PROJECTS_CARD_DIMENSIONS,
   PROJECTS_CARD_POLYGON_VARIANTS,
   PROJECTS_CARD_SURFACES,
   PROJECTS_CLOSING_GHOST_ALPHA,
@@ -9,8 +10,11 @@ import {
   PROJECTS_CLOSING_PARALLAX_END_VH,
   PROJECTS_CLOSING_PARALLAX_START_VH,
   PROJECTS_MIN_PINNED_COUNT,
+  PROJECTS_ZIGZAG_OFFSET_DESKTOP_PX,
+  PROJECTS_ZIGZAG_OFFSET_MOBILE_PX,
   computeCardFocusScrollY,
   computeClosingGhostTranslateY,
+  computeClosingMarginTopPx,
   computeMaxTranslateX,
   computeTrackScrollSpec,
   computeTrackTranslateX,
@@ -165,10 +169,10 @@ describe('Projects horizontal gallery helpers and component', () => {
     expect(imgs).toHaveLength(2)
     expect(imgs[0]).toHaveAttribute('loading', 'lazy')
     expect(imgs[0]).toHaveAttribute('decoding', 'async')
-    expect(imgs[0]).toHaveAttribute('width', '420')
-    expect(imgs[0]).toHaveAttribute('height', '560')
-    expect(imgs[0]?.getAttribute('src')).toContain('c_fill,g_auto,ar_3:4,f_auto,q_auto,w_420')
-    expect(imgs[0]?.getAttribute('srcset')).toContain('w_840')
+    expect(imgs[0]).toHaveAttribute('width', String(PROJECTS_CARD_DIMENSIONS.imageSmallWidth))
+    expect(imgs[0]).toHaveAttribute('height', String(PROJECTS_CARD_DIMENSIONS.imageSmallHeight))
+    expect(imgs[0]?.getAttribute('src')).toContain('c_fill,g_auto,ar_3:4,f_auto,q_auto,w_510')
+    expect(imgs[0]?.getAttribute('srcset')).toContain('w_1020')
 
     // No-image card renders decorative diagonal shape and never invents an <img>
     const decorativeShapes = container.querySelectorAll('.projects-card-decorative-shape')
@@ -238,5 +242,41 @@ describe('Projects horizontal gallery helpers and component', () => {
     expect(document.activeElement).toBe(caseStudiesLink)
     startProjectLink?.focus()
     expect(document.activeElement).toBe(startProjectLink)
+  })
+
+  it('defines scaled 39vw/82vw card dimensions with 62vh cap and computes safe closing pull-up for 1366x650, 1440x900, and 360x800', () => {
+    expect(PROJECTS_CARD_DIMENSIONS.desktopWidthClamp).toContain('39vw')
+    expect(PROJECTS_CARD_DIMENSIONS.mobileWidthClamp).toContain('82vw')
+    expect(PROJECTS_CARD_DIMENSIONS.maxHeightVh).toBe(62)
+    expect(PROJECTS_CARD_DIMENSIONS.aspectRatio).toBe('5 / 3')
+    expect(PROJECTS_ZIGZAG_OFFSET_DESKTOP_PX).toBe(29)
+    expect(PROJECTS_ZIGZAG_OFFSET_MOBILE_PX).toBe(14)
+
+    // 1440x900 -> cardHeight ~337px
+    expect(
+      computeClosingMarginTopPx({
+        viewportHeight: 900,
+        cardHeight: 337,
+        zigzagOffsetPx: 29,
+      })
+    ).toBe(-199)
+
+    // 1366x650 -> cardHeight ~320px (never overlaps card row)
+    expect(
+      computeClosingMarginTopPx({
+        viewportHeight: 650,
+        cardHeight: 320,
+        zigzagOffsetPx: 29,
+      })
+    ).toBe(-97)
+
+    // 360x800 -> cardHeight ~177px (400 - 88.5 - 14 - 48 = 249.5 -> -250)
+    expect(
+      computeClosingMarginTopPx({
+        viewportHeight: 800,
+        cardHeight: 177,
+        zigzagOffsetPx: 14,
+      })
+    ).toBe(-250)
   })
 })

@@ -758,7 +758,7 @@
 
   .projects-track-container {
     position: relative;
-    height: calc(100vh + var(--projects-fallback-cards, 5) * 34vw);
+    height: calc(100vh + var(--projects-fallback-cards, 5) * 41vw);
   }
 
   .projects-sticky-stage {
@@ -776,8 +776,8 @@
     list-style: none;
     display: flex;
     align-items: center;
-    gap: clamp(18px, 1.95vw, 38px);
-    padding: 40px clamp(20px, 4vw, 56px);
+    gap: clamp(20px, 2.35vw, 48px);
+    padding: 44px clamp(20px, 4vw, 56px);
     margin: 0;
     width: max-content;
   }
@@ -792,9 +792,9 @@
 
   .projects-card-track-static {
     width: 100%;
-    max-width: 1380px;
+    max-width: 1520px;
     margin: 0 auto;
-    padding: 36px 0;
+    padding: 40px 0;
     justify-content: center;
     flex-wrap: wrap;
   }
@@ -808,7 +808,7 @@
   }
 
   .projects-card-track-reduced {
-    padding: 36px clamp(20px, 4vw, 56px);
+    padding: 40px clamp(20px, 4vw, 56px);
   }
 
   .projects-card-track-reduced .projects-card-item {
@@ -817,8 +817,11 @@
 
   .projects-card-item {
     flex: 0 0 auto;
-    width: clamp(300px, 32.4vw, 620px);
-    aspect-ratio: 5 / 3;
+    width: min(
+      var(--projects-card-width, clamp(280px, 39vw, 820px)),
+      calc(var(--projects-card-max-height-vh, 62) * 1vh * 5 / 3)
+    );
+    aspect-ratio: var(--projects-card-aspect, 5 / 3);
     contain: layout paint;
     transform: translate3d(0px, var(--projects-card-zigzag, 0px), 0);
   }
@@ -828,7 +831,8 @@
     display: block;
     width: 100%;
     height: 100%;
-    border-radius: clamp(14px, 1vw, 20px);
+    container-type: inline-size;
+    border-radius: clamp(12px, 3.1cqw, 26px);
     background: var(--projects-card-bg, var(--mid));
     color: var(--projects-card-fg, var(--white));
     text-decoration: none;
@@ -862,7 +866,7 @@
     position: relative;
     z-index: 2;
     height: 100%;
-    padding: clamp(18px, 1.9vw, 30px);
+    padding: clamp(14px, 4.6cqw, 36px);
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -873,35 +877,35 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: clamp(32px, 2.3vw, 40px);
-    height: clamp(32px, 2.3vw, 40px);
+    width: clamp(28px, 6.2cqw, 50px);
+    height: clamp(28px, 6.2cqw, 50px);
     border-radius: 999px;
     border: 1.5px solid var(--projects-card-badge-border, rgba(255, 255, 255, 0.45));
     font-family: var(--font-kanit), 'Kanit', sans-serif;
     font-weight: 700;
-    font-size: clamp(12px, 0.9vw, 15px);
+    font-size: clamp(11px, 2.3cqw, 19px);
     letter-spacing: -0.02em;
     color: var(--projects-card-fg, var(--white));
   }
 
   .projects-card-text {
-    max-width: min(46%, 275px);
+    max-width: clamp(118px, 40cqw, 310px);
   }
 
   .projects-card-category {
     font-family: var(--font-dm-sans), 'DM Sans', sans-serif;
-    font-size: 11px;
+    font-size: clamp(9.5px, 1.85cqw, 14px);
     font-weight: 600;
     letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--projects-card-cat, rgba(255, 255, 255, 0.92));
-    margin-bottom: 6px;
+    margin-bottom: clamp(4px, 1cqw, 8px);
   }
 
   .projects-card-title {
     font-family: var(--font-kanit), 'Kanit', sans-serif;
     font-weight: 800;
-    font-size: clamp(1.1rem, 1.75vw, 1.7rem);
+    font-size: clamp(1rem, 4.45cqw, 2.15rem);
     line-height: 1.04;
     letter-spacing: -0.03em;
     color: var(--projects-card-fg, var(--white));
@@ -1005,32 +1009,15 @@
 
   @media (max-width: 767px) {
     .projects-card-track {
-      gap: 16px;
+      gap: 19px;
       padding: 28px 20px;
     }
 
     .projects-card-item {
-      width: 78vw;
-      min-height: 176px;
-    }
-
-    .projects-card-content {
-      padding: 16px;
-    }
-
-    .projects-card-badge {
-      width: 30px;
-      height: 30px;
-      font-size: 12px;
-    }
-
-    .projects-card-category {
-      font-size: 10px;
-      margin-bottom: 4px;
-    }
-
-    .projects-card-title {
-      font-size: 1.05rem;
+      width: min(
+        var(--projects-card-width-mobile, clamp(240px, 82vw, 540px)),
+        calc(var(--projects-card-max-height-vh, 62) * 1vh * 5 / 3)
+      );
     }
 
     .projects-track-container + .projects-closing-block {
