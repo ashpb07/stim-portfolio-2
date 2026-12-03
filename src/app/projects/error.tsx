@@ -4,7 +4,6 @@ import Link from 'next/link'
 import BrandIconLink from '@/components/public/BrandIconLink'
 
 export default function ProjectsError({
-  error,
   reset,
 }: {
   error: Error & { digest?: string }
@@ -38,7 +37,7 @@ export default function ProjectsError({
             marginBottom: 24,
           }}
         >
-          {error.message || 'Could not load project portfolio data.'}
+          Could not load project portfolio data. Please try again shortly.
         </p>
         <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
           <button type="button" onClick={reset} className="btn-primary">

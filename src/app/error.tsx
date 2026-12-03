@@ -4,7 +4,6 @@ import Link from 'next/link'
 import BrandIconLink from '@/components/public/BrandIconLink'
 
 export default function GlobalError({
-  error,
   reset,
 }: {
   error: Error & { digest?: string }
@@ -49,7 +48,7 @@ export default function GlobalError({
             marginBottom: 24,
           }}
         >
-          {error.message || 'An unexpected error occurred while loading data from the database.'}
+          An unexpected error occurred while loading content. Please try again shortly.
         </p>
         <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
           <button type="button" onClick={reset} className="btn-primary">

@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm'
 import { db, invitations, session as sessionTable, user as userTable, type UserRole } from '@/db'
 import { createInvitation } from '@/lib/auth/invitations'
 import { assertNotLastAdmin, requirePermission, writeAuditLog } from '@/lib/auth/permissions'
+import { resolveSiteUrl } from '@/lib/seo/indexing'
 import { inviteUserSchema } from '@/lib/validation/cms'
 import type { ActionResult } from './content'
 
@@ -18,10 +19,7 @@ export async function inviteUserAction(
       return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid invitation input.' }
     }
 
-    const siteUrl =
-      process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-      process.env.BETTER_AUTH_URL?.trim() ||
-      (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000')
+    const siteUrl = process.env.BETTER_AUTH_URL?.trim() || resolveSiteUrl()
 
     const { inviteUrl, emailResult } = await createInvitation({
       email: parsed.data.email,

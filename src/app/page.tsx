@@ -13,6 +13,7 @@ import Contact from '@/sections/Contact'
 import Footer from '@/components/public/Footer'
 import { getPublicHomeData, getPublicSiteSettings } from '@/lib/services/public-content'
 import { createContactFormToken } from '@/lib/leads/form-token'
+import { resolveSiteUrl } from '@/lib/seo/indexing'
 import { isDatabaseConfigured } from '@/db'
 
 export const dynamic = 'force-dynamic'
@@ -102,10 +103,7 @@ export default async function HomePage({
     contact: true,
   }
 
-  const siteUrl = (
-    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000')
-  ).replace(/\/$/, '')
+  const siteUrl = resolveSiteUrl()
 
   const jsonLd = {
     '@context': 'https://schema.org',

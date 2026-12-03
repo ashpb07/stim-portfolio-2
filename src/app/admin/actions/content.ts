@@ -1,7 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { asc, eq, inArray, max } from 'drizzle-orm'
+import { eq, inArray, max } from 'drizzle-orm'
 import {
   db,
   heroStats,
@@ -583,13 +583,4 @@ export async function reorderContentAction(
   } catch (err) {
     return formatActionError(err)
   }
-}
-
-export async function listAllPricingFeaturesForPlan(planId: string) {
-  await requirePermission('content:read')
-  return db
-    .select()
-    .from(pricingFeatures)
-    .where(eq(pricingFeatures.planId, planId))
-    .orderBy(asc(pricingFeatures.sortOrder))
 }

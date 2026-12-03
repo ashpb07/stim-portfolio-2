@@ -21,5 +21,11 @@ jobs:
       - run: npm run format:check
       - run: npm run test
       - run: npm run build
+        env:
+          CLOUDINARY_CLOUD_NAME: h2etbhww
+          NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3000
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+        env:
+          CLOUDINARY_CLOUD_NAME: h2etbhww
+          NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3000

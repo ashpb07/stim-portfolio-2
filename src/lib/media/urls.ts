@@ -1,3 +1,7 @@
+export function ensureHttpsCloudinaryUrl(url: string): string {
+  return url.replace(/^http:\/\/(res\.cloudinary\.com\/)/i, 'https://$1')
+}
+
 export function optimizeCloudinaryUrl(
   url: string,
   options: {
@@ -8,17 +12,18 @@ export function optimizeCloudinaryUrl(
     format?: string
   } = {}
 ): string {
-  if (!url.includes('res.cloudinary.com') || !url.includes('/upload/')) {
-    return url
+  const safeUrl = ensureHttpsCloudinaryUrl(url)
+  if (!safeUrl.includes('res.cloudinary.com') || !safeUrl.includes('/upload/')) {
+    return safeUrl
   }
-  const parts = url.split('/upload/')
-  if (parts.length !== 2) return url
+  const parts = safeUrl.split('/upload/')
+  if (parts.length !== 2) return safeUrl
   const [prefix, rest] = parts
-  if (!prefix || !rest) return url
+  if (!prefix || !rest) return safeUrl
 
   // Avoid double-transforming URLs that already contain f_auto or q_auto
   if (rest.startsWith('f_auto') || rest.includes('/f_auto')) {
-    return url
+    return safeUrl
   }
 
   const transforms: string[] = [`f_${options.format ?? 'auto'}`, `q_${options.quality ?? 'auto'}`]
@@ -32,8 +37,4 @@ export function optimizeCloudinaryUrl(
     transforms.push(`c_${options.crop ?? 'limit'}`)
   }
   return `${prefix}/upload/${transforms.join(',')}/${rest}`
-}
-
-export function isRemoteImageHost(url: string): boolean {
-  return url.startsWith('https://') || url.startsWith('http://') || url.startsWith('/')
 }

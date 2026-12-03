@@ -18,7 +18,7 @@ export function isDatabaseConfigured(): boolean {
   return Boolean(process.env.DATABASE_URL?.trim())
 }
 
-export function getPool(): Pool {
+function getPool(): Pool {
   if (globalForDb.__stimPool) {
     return globalForDb.__stimPool
   }
@@ -31,7 +31,7 @@ export function getPool(): Pool {
   return pool
 }
 
-export function getDb(): AppDatabase {
+function getDb(): AppDatabase {
   if (globalForDb.__stimDb) {
     return globalForDb.__stimDb
   }

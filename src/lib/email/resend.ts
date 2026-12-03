@@ -1,6 +1,7 @@
 import { Resend } from 'resend'
 import { eq } from 'drizzle-orm'
 import { db, emailDeliveries, isDatabaseConfigured, type EmailKind } from '@/db'
+import { resolveSiteUrl } from '@/lib/seo/indexing'
 
 export function escapeHtml(input: string): string {
   return input
@@ -60,7 +61,10 @@ async function defaultResendAdapter(payload: {
   text: string
   replyTo?: string
 }): Promise<{ id: string | null; error: string | null }> {
-  if (process.env.EMAIL_TRANSPORT === 'mock' || process.env.NODE_ENV === 'test') {
+  if (
+    process.env.NODE_ENV === 'test' ||
+    (process.env.NODE_ENV !== 'production' && process.env.EMAIL_TRANSPORT === 'mock')
+  ) {
     return { id: `mock-${Date.now()}`, error: null }
   }
 
@@ -162,11 +166,8 @@ export async function sendTrackedEmail(
   }
 }
 
-export function getEmailSiteUrl(): string {
-  const raw =
-    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-    process.env.BETTER_AUTH_URL?.trim() ||
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000')
+function getEmailSiteUrl(): string {
+  const raw = process.env.BETTER_AUTH_URL?.trim() || resolveSiteUrl()
   return raw.replace(/\/$/, '')
 }
 

@@ -8,6 +8,7 @@ import { PLANS } from '../data/pricing'
 import { PROJECTS } from '../data/projects'
 import { SERVICES } from '../data/services'
 import { TEAM } from '../data/team'
+import { assertSafeDatabaseCliExecution } from './cli-guard'
 import * as schema from './schema'
 
 config({ path: '.env.local', override: false })
@@ -367,7 +368,18 @@ const isEntryPoint =
   process.argv[1]?.replace(/\\/g, '/').endsWith('src/db/seed.ts')
 
 if (isEntryPoint) {
-  runSeed()
+  const url = process.env.DATABASE_URL
+  if (!url) {
+    console.error('Seed failed: DATABASE_URL is required to run seed.')
+    process.exit(1)
+  }
+  try {
+    assertSafeDatabaseCliExecution('db:seed', url)
+  } catch (error: unknown) {
+    console.error('Seed blocked:', error instanceof Error ? error.message : String(error))
+    process.exit(1)
+  }
+  runSeed(url)
     .then((counts) => {
       console.log('Seed completed. Row counts:', counts)
     })

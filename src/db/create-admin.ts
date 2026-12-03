@@ -5,6 +5,7 @@ import { drizzle } from 'drizzle-orm/neon-serverless'
 import { and, eq } from 'drizzle-orm'
 import { hashPassword } from 'better-auth/crypto'
 import ws from 'ws'
+import { assertSafeDatabaseCliExecution } from './cli-guard'
 import * as schema from './schema'
 
 config({ path: '.env.local', override: false })
@@ -126,7 +127,18 @@ const isEntryPoint =
   process.argv[1]?.replace(/\\/g, '/').endsWith('src/db/create-admin.ts')
 
 if (isEntryPoint) {
-  createFirstAdmin()
+  const url = process.env.DATABASE_URL
+  if (!url) {
+    console.error('Create admin failed: DATABASE_URL is required.')
+    process.exit(1)
+  }
+  try {
+    assertSafeDatabaseCliExecution('admin:create', url)
+  } catch (error: unknown) {
+    console.error('Create admin blocked:', error instanceof Error ? error.message : String(error))
+    process.exit(1)
+  }
+  createFirstAdmin({ databaseUrl: url })
     .then((result) => {
       console.log(
         result.created

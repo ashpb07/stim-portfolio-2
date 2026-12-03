@@ -4,7 +4,6 @@ import Link from 'next/link'
 import BrandIconLink from '@/components/public/BrandIconLink'
 
 export default function ProjectDetailError({
-  error,
   reset,
 }: {
   error: Error & { digest?: string }
@@ -31,7 +30,7 @@ export default function ProjectDetailError({
           Unable to Load Project
         </h1>
         <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: 14, marginBottom: 24 }}>
-          {error.message || 'An unexpected error occurred.'}
+          An unexpected error occurred while loading this project. Please try again shortly.
         </p>
         <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
           <button type="button" onClick={reset} className="btn-primary">

@@ -1,3 +1,5 @@
+import { ensureHttpsCloudinaryUrl } from '@/lib/media/urls'
+
 /**
  * Pure URL helper for responsive Cloudinary portrait crops (no Node SDK imports).
  * Falls back cleanly for non-Cloudinary local or external URLs.
@@ -11,16 +13,17 @@ export function buildCloudinaryPortraitSrcSet(
   srcSet: string
   isCloudinary: boolean
 } {
+  const safeUrl = ensureHttpsCloudinaryUrl(secureUrl)
   const doubleWidth = smallWidth * 2
-  const cloudinaryMatch = secureUrl.match(
+  const cloudinaryMatch = safeUrl.match(
     /^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(.*)$/i
   )
 
   if (!cloudinaryMatch) {
     return {
-      src: secureUrl,
-      src2x: secureUrl,
-      srcSet: `${secureUrl} ${smallWidth}w`,
+      src: safeUrl,
+      src2x: safeUrl,
+      srcSet: `${safeUrl} ${smallWidth}w`,
       isCloudinary: false,
     }
   }

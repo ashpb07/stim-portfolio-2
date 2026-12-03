@@ -3,6 +3,7 @@ import { neonConfig, Pool } from '@neondatabase/serverless'
 import { drizzle } from 'drizzle-orm/neon-serverless'
 import { migrate } from 'drizzle-orm/neon-serverless/migrator'
 import ws from 'ws'
+import { assertSafeDatabaseCliExecution } from './cli-guard'
 
 config({ path: '.env.local', override: false })
 
@@ -15,6 +16,8 @@ async function main() {
   if (!url) {
     throw new Error('DATABASE_URL_UNPOOLED (or DATABASE_URL) is required to run migrations.')
   }
+
+  assertSafeDatabaseCliExecution('db:migrate', url)
 
   const pool = new Pool({ connectionString: url })
   const db = drizzle({ client: pool })

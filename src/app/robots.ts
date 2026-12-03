@@ -1,25 +1,48 @@
 import type { MetadataRoute } from 'next'
+import { headers } from 'next/headers'
+import { isIndexingAllowed, resolveSiteUrl } from '@/lib/seo/indexing'
 
-export default function robots(): MetadataRoute.Robots {
-  const baseUrl =
-    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000')
+export const dynamic = 'force-dynamic'
+
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  let requestHost: string | null = null
+  try {
+    const headerStore = await headers()
+    requestHost = headerStore.get('x-forwarded-host') ?? headerStore.get('host')
+  } catch {
+    requestHost = null
+  }
+
+  const protectedPaths = [
+    '/admin',
+    '/api',
+    '/login',
+    '/forgot-password',
+    '/reset-password',
+    '/accept-invite',
+  ]
+
+  if (!isIndexingAllowed(requestHost)) {
+    return {
+      rules: [
+        {
+          userAgent: '*',
+          disallow: ['/', ...protectedPaths],
+        },
+      ],
+    }
+  }
+
+  const baseUrl = resolveSiteUrl(requestHost)
 
   return {
     rules: [
       {
         userAgent: '*',
         allow: '/',
-        disallow: [
-          '/admin',
-          '/api',
-          '/login',
-          '/forgot-password',
-          '/reset-password',
-          '/accept-invite',
-        ],
+        disallow: protectedPaths,
       },
     ],
-    sitemap: `${baseUrl.replace(/\/$/, '')}/sitemap.xml`,
+    sitemap: `${baseUrl}/sitemap.xml`,
   }
 }

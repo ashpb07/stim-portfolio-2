@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { revalidatePath, revalidateTag, unstable_cache } from 'next/cache'
+import { ensureHttpsCloudinaryUrl } from '@/lib/media/urls'
 import {
   db,
   heroStats,
@@ -220,10 +221,10 @@ function toResolvedAsset(
   if (mediaRow) {
     return {
       id: mediaRow.id,
-      url: mediaRow.secureUrl,
+      url: ensureHttpsCloudinaryUrl(mediaRow.secureUrl),
       resourceType: mediaRow.resourceType,
       altText: mediaRow.altText || fallbackAlt,
-      posterUrl: mediaRow.posterUrl,
+      posterUrl: mediaRow.posterUrl ? ensureHttpsCloudinaryUrl(mediaRow.posterUrl) : null,
       captionsUrl: mediaRow.captionsUrl,
       width: mediaRow.width,
       height: mediaRow.height,
@@ -325,7 +326,7 @@ async function fetchSiteSettingsUncached(): Promise<PublicSiteSettings> {
     },
     seoTitle: row.seoTitle,
     seoDescription: row.seoDescription,
-    ogImageUrl: ogMedia?.secureUrl ?? null,
+    ogImageUrl: ogMedia?.secureUrl ? ensureHttpsCloudinaryUrl(ogMedia.secureUrl) : null,
   }
 }
 
@@ -379,11 +380,11 @@ async function fetchPublishedServicesUncached(): Promise<PublicService[]> {
       id: sm.id,
       asset: {
         id: mediaRow.id,
-        url: mediaRow.secureUrl,
+        url: ensureHttpsCloudinaryUrl(mediaRow.secureUrl),
         resourceType: mediaRow.resourceType,
         // Override alt text takes priority; fall back to media library alt text when empty
         altText: sm.altText.trim() || mediaRow.altText.trim() || '',
-        posterUrl: mediaRow.posterUrl,
+        posterUrl: mediaRow.posterUrl ? ensureHttpsCloudinaryUrl(mediaRow.posterUrl) : null,
         captionsUrl: mediaRow.captionsUrl,
         width: mediaRow.width,
         height: mediaRow.height,
@@ -602,7 +603,7 @@ async function fetchPublishedProductsCollageUncached(): Promise<PublicProductCol
       projectSlug: row.projectSlug,
       projectTitle: row.projectTitle,
       altText: row.altText.trim() || row.mediaAltText.trim() || row.projectTitle,
-      url: row.mediaSecureUrl,
+      url: ensureHttpsCloudinaryUrl(row.mediaSecureUrl),
       width: 360,
       height: 480,
     }))

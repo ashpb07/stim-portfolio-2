@@ -1,6 +1,7 @@
 import { v2 as cloudinary } from 'cloudinary'
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
+import { ensureHttpsCloudinaryUrl } from '@/lib/media/urls'
 import {
   db,
   media,
@@ -241,8 +242,9 @@ export function isVerifiedResourceWithinPolicy(
 }
 
 export function deriveVideoPosterUrl(secureUrl: string): string | null {
-  if (!secureUrl.includes('/video/upload/')) return null
-  return secureUrl
+  const safeUrl = ensureHttpsCloudinaryUrl(secureUrl)
+  if (!safeUrl.includes('/video/upload/')) return null
+  return safeUrl
     .replace('/video/upload/', '/video/upload/so_0,f_jpg,q_auto/')
     .replace(/\.[a-z0-9]+$/i, '.jpg')
 }
@@ -270,14 +272,19 @@ export async function verifyAndSaveUploadedMedia(input: {
   }
 
   const folder = remote.public_id.split('/')[0] || DEFAULT_MEDIA_FOLDER
-  const posterUrl = input.resourceType === 'video' ? deriveVideoPosterUrl(remote.secure_url) : null
+  const normalizedSecureUrl = ensureHttpsCloudinaryUrl(remote.secure_url || remote.url).replace(
+    /^http:\/\//i,
+    'https://'
+  )
+  const posterUrl =
+    input.resourceType === 'video' ? deriveVideoPosterUrl(normalizedSecureUrl) : null
 
   const inserted = await db
     .insert(media)
     .values({
       publicId: remote.public_id,
-      url: remote.url,
-      secureUrl: remote.secure_url,
+      url: normalizedSecureUrl,
+      secureUrl: normalizedSecureUrl,
       resourceType: input.resourceType,
       format: remote.format || 'raw',
       bytes: remote.bytes,

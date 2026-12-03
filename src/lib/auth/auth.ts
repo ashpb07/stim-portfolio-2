@@ -45,7 +45,9 @@ function createAuthInstance() {
     throw new Error('BETTER_AUTH_SECRET is required to initialize authentication.')
   }
 
+  const isPreview = process.env.VERCEL_ENV?.trim() === 'preview'
   const baseURL =
+    (isPreview && process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined) ||
     process.env.BETTER_AUTH_URL?.trim() ||
     process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
     (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3000')
@@ -54,6 +56,9 @@ function createAuthInstance() {
     secret,
     baseURL,
     trustedOrigins: getTrustedOrigins(),
+    advanced: {
+      useSecureCookies: baseURL.startsWith('https://'),
+    },
     database: drizzleAdapter(db, {
       provider: 'pg',
       schema,

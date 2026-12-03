@@ -1,15 +1,25 @@
 import type { NextConfig } from 'next'
 
 const isDev = process.env.NODE_ENV !== 'production'
+const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim()
+
+if (!cloudName) {
+  throw new Error(
+    'CLOUDINARY_CLOUD_NAME environment variable is required to build next.config.ts (res.cloudinary.com/<CLOUDINARY_CLOUD_NAME>/**).'
+  )
+}
+
+const cloudinaryOrigin = `https://res.cloudinary.com/${cloudName}/`
 
 const cspDirectives = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://res.cloudinary.com https://motionsites.ai https://shrug-person-78902957.figma.site https://images.higgs.ai",
-  "media-src 'self' blob: https://res.cloudinary.com",
-  "connect-src 'self' https://api.cloudinary.com https://res.cloudinary.com",
+  `img-src 'self' data: blob: ${cloudinaryOrigin} https://motionsites.ai https://shrug-person-78902957.figma.site https://images.higgs.ai`,
+  `media-src 'self' blob: ${cloudinaryOrigin}`,
+  `connect-src 'self' https://api.cloudinary.com ${cloudinaryOrigin}`,
   "font-src 'self' data:",
+  "frame-src 'none'",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -27,9 +37,23 @@ const securityHeaders = [
 
 const noIndexHeaders = [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }]
 
+const indexingEnabledInBuild =
+  process.env.ALLOW_INDEXING?.trim().toLowerCase() === 'true' &&
+  (!process.env.VERCEL_ENV || process.env.VERCEL_ENV === 'production')
+
 const nextConfig: NextConfig = {
+  reactStrictMode: true,
+  poweredByHeader: false,
   images: {
+    // Cloudinary transform URLs already apply f_auto,q_auto,c_fill and responsive widths.
+    // Disabling Next.js image proxy avoids double-optimizing assets and unnecessary Vercel Image Optimization quota usage.
+    unoptimized: true,
     remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'res.cloudinary.com',
+        pathname: `/${cloudName}/**`,
+      },
       {
         protocol: 'https',
         hostname: 'motionsites.ai',
@@ -41,10 +65,6 @@ const nextConfig: NextConfig = {
       {
         protocol: 'https',
         hostname: 'images.higgs.ai',
-      },
-      {
-        protocol: 'https',
-        hostname: 'res.cloudinary.com',
       },
     ],
   },
@@ -61,7 +81,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: '/:path*',
-        headers: securityHeaders,
+        headers: indexingEnabledInBuild ? securityHeaders : [...securityHeaders, ...noIndexHeaders],
       },
       {
         source: '/admin/:path*',
