@@ -178,8 +178,10 @@ Private admin and authentication routes are excluded from indexing.
    ```bash
    npm run db:migrate
    npm run db:seed
-   npm run db:create-admin
+   npm run admin:create
    ```
+
+   _(All database scripts load `.env.local`, print the target DB hostname first, and require `--confirm-production` when targeting a non-dev or production host.)_
 
 5. Start the development server:
 
@@ -193,22 +195,25 @@ The site is available at `http://localhost:3000`.
 
 ## Environment Variables
 
-| Variable                   | Purpose                                                               |
-| -------------------------- | --------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SITE_URL`     | Canonical public origin used by metadata, sitemap, robots, and auth   |
-| `DATABASE_URL`             | Pooled Neon PostgreSQL connection for application runtime             |
-| `DATABASE_URL_UNPOOLED`    | Direct Neon PostgreSQL connection for migrations                      |
-| `BETTER_AUTH_SECRET`       | Random secret of at least 32 characters                               |
-| `BETTER_AUTH_URL`          | Public Better Auth origin                                             |
-| `ADMIN_NAME`               | Initial administrator name used by the bootstrap script               |
-| `ADMIN_EMAIL`              | Initial administrator email used by the bootstrap script              |
-| `ADMIN_PASSWORD`           | Initial administrator password used by the bootstrap script           |
-| `RESEND_API_KEY`           | Resend API key for transactional email                                |
-| `EMAIL_FROM`               | Verified sender address or `onboarding@resend.dev` for Resend testing |
-| `ADMIN_NOTIFICATION_EMAIL` | Inbox that receives public lead notifications                         |
-| `CLOUDINARY_CLOUD_NAME`    | Cloudinary cloud name                                                 |
-| `CLOUDINARY_API_KEY`       | Cloudinary API key                                                    |
-| `CLOUDINARY_API_SECRET`    | Server-only Cloudinary API secret                                     |
+| Variable                   | Purpose                                                                    |
+| -------------------------- | -------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SITE_URL`     | Canonical public origin used by metadata, sitemap, robots, and auth        |
+| `ALLOW_INDEXING`           | Search indexing toggle (`false` by default; `true` for live custom domain) |
+| `DATABASE_URL`             | Pooled Neon PostgreSQL connection for application runtime                  |
+| `DATABASE_URL_UNPOOLED`    | Direct Neon PostgreSQL connection for migrations                           |
+| `BETTER_AUTH_SECRET`       | Random secret of at least 32 characters                                    |
+| `BETTER_AUTH_URL`          | Public Better Auth origin                                                  |
+| `ADMIN_NAME`               | Initial administrator name used by the bootstrap script                    |
+| `ADMIN_EMAIL`              | Initial administrator email used by the bootstrap script                   |
+| `ADMIN_PASSWORD`           | Initial administrator password used by the bootstrap script                |
+| `RESEND_API_KEY`           | Resend API key for transactional email                                     |
+| `EMAIL_FROM`               | Verified sender address or `onboarding@resend.dev` for Resend testing      |
+| `ADMIN_NOTIFICATION_EMAIL` | Inbox that receives public lead notifications                              |
+| `CLOUDINARY_CLOUD_NAME`    | Public Cloudinary cloud identifier (required by `next.config.ts`)          |
+| `CLOUDINARY_API_KEY`       | Cloudinary API key                                                         |
+| `CLOUDINARY_API_SECRET`    | Server-only Cloudinary API secret                                          |
+
+See [`.env.example`](.env.example) for exact Preview vs. Production scopes and Public vs. Server-only visibility markers.
 
 Generate a suitable auth secret with:
 
@@ -224,33 +229,50 @@ Drizzle migrations are stored in `drizzle/`. The runtime uses the pooled Neon co
 npm run db:generate
 npm run db:migrate
 npm run db:seed
-npm run db:create-admin
+npm run admin:create
 ```
 
 - `db:generate` creates migration SQL from schema changes.
 - `db:migrate` applies migrations.
 - `db:seed` is idempotent and does not overwrite later admin edits.
-- `db:create-admin` is idempotent and creates or activates the configured first administrator.
+- `admin:create` (alias `db:create-admin`) is idempotent and creates or activates the configured first administrator.
 
 Draft placeholders are used for unconfirmed projects, pricing, team profiles, and statistics. Testimonials are seeded empty. See [Database Schema](docs/SCHEMA.md) for tables and constraints.
 
+## Folder Structure
+
+```text
+src/
+  app/            # App Router pages, API routes, error/not-found/global-error, robots & sitemap
+  components/     # Public UI, WebGL fluid hero, closing block, auth & admin clients
+  data/           # Initial placeholder seed arrays
+  db/             # Drizzle schema, Neon client proxy, CLI guard, migrate/seed/create-admin scripts
+  lib/            # Auth, RBAC, email, Cloudinary media signing/transforms, leads, SEO, validation
+  sections/       # Homepage sections (Hero, Marquee, About, Services, Products, Process, Projects, ...)
+  styles/         # Theme variables and global stylesheets
+drizzle/          # Versioned PostgreSQL SQL migrations & snapshots
+public/brand/     # Original brand assets + generated web/OG icons in generated/
+tests/            # Vitest unit/integration specs and Playwright E2E specs
+docs/             # Architecture, deployment runbook, content launch checklist, build log
+```
+
 ## Available Scripts
 
-| Command                   | Description                                  |
-| ------------------------- | -------------------------------------------- |
-| `npm run dev`             | Start Next.js development mode               |
-| `npm run build`           | Create a production build                    |
-| `npm run start`           | Start the production server                  |
-| `npm run typecheck`       | Run the TypeScript compiler                  |
-| `npm run lint`            | Run ESLint                                   |
-| `npm run format`          | Format the workspace with Prettier           |
-| `npm run format:check`    | Check workspace formatting                   |
-| `npm run test`            | Run unit and integration tests               |
-| `npm run test:e2e`        | Run Playwright end-to-end tests              |
-| `npm run db:generate`     | Generate Drizzle migrations                  |
-| `npm run db:migrate`      | Apply database migrations                    |
-| `npm run db:seed`         | Seed baseline content                        |
-| `npm run db:create-admin` | Create or activate the initial administrator |
+| Command                | Description                                  |
+| ---------------------- | -------------------------------------------- |
+| `npm run dev`          | Start Next.js development mode               |
+| `npm run build`        | Create a production build (`next build`)     |
+| `npm run start`        | Start the production server                  |
+| `npm run typecheck`    | Run the TypeScript compiler                  |
+| `npm run lint`         | Run ESLint                                   |
+| `npm run format`       | Format the workspace with Prettier           |
+| `npm run format:check` | Check workspace formatting                   |
+| `npm run test`         | Run unit and integration tests               |
+| `npm run test:e2e`     | Run Playwright end-to-end tests              |
+| `npm run db:generate`  | Generate Drizzle migrations                  |
+| `npm run db:migrate`   | Apply database migrations                    |
+| `npm run db:seed`      | Seed baseline content                        |
+| `npm run admin:create` | Create or activate the initial administrator |
 
 ## Testing
 
@@ -296,4 +318,5 @@ Builds do not mutate data. Run migrations, seed content, and create the first ad
 
 - [Database Schema](docs/SCHEMA.md)
 - [Deployment Runbook](docs/DEPLOY.md)
+- [Pre-Launch Content Checklist](docs/CONTENT-TODO.md)
 - [Build and Environment Progress](docs/PROGRESS.md)
