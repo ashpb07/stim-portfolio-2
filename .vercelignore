@@ -1,0 +1,23 @@
+# Local dev & CI files not needed for Vercel runtime/build
+node_modules
+.next
+.git
+.github
+.env.local
+.env*.local
+reference/
+test-results/
+playwright-report/
+playwright/
+blob-report/
+coverage/
+tests/
+playwright.config.ts
+vitest.config.ts
+docs/
+
+# Source brand artwork not served directly (app serves public/brand/generated/* only)
+public/brand/favicon.png
+public/brand/STIM Logo 1k x 1k PNG.png
+public/brand/STIM Text with Tag 1k PNG.png
+public/brand/STIM Text with Tag 3k PNG.png
