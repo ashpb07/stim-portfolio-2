@@ -231,7 +231,7 @@ Dev Neon Branch: `ep-misty-field-bib3mfvi` (`ap-southeast-1`)
   - **CDP Frame Times (`next start` `127.0.0.1:3111`, 6 temp published projects)**:
     - `1440px (1x CPU)`: median `16.7 ms`, p95 `16.7–16.8 ms`, `>33 ms: 0`, `Layout: 1 (0.31–0.53 ms)`.
     - `1440px (4x CPU)`: median `16.7 ms`, p95 `33.2 ms` (settled), `Layout: 3 (6.93 ms)`.
-    - `closing-1440-1x` / `closing-1440-4x` / `closing-360-1x` also measured cleanly after closing upgrade (see below).
+    - `360px (1x CPU)`: median `16.7 ms`, p95 `16.7 ms`, `>33 ms: 0`, `Layout: 1 (0.38–0.58 ms)`.
 
 ### Projects Gallery Closing Block Animation Upgrade
 
