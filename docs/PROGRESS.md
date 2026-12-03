@@ -1,0 +1,274 @@
+# Build Progress (`docs/PROGRESS.md`)
+
+Branch: `feat/fullstack`  
+Dev Neon Branch: `ep-misty-field-bib3mfvi` (`ap-southeast-1`)
+
+## Environment Checks
+
+- **Variables**: All 14 `.env.local` keys present. Note: `EMAIL_FROM` is currently `anishprabhu221@gmail.com` while Resend `GET /domains` shows 0 verified custom domains (so live Resend sends may require `onboarding@resend.dev` or domain verification).
+- **Neon**: Pooled (`DATABASE_URL`) and direct (`DATABASE_URL_UNPOOLED`) connections verified (`neondb`, initially empty).
+- **Cloudinary**: `GET /v1_1/stim-portfolio/ping` failed with `401 {"error":{"message":"cloud_name mismatch"}}`. Media uploads/deletes against live Cloudinary are marked **unverified** until credentials match the cloud name; all signing, validation, media library UI, and mocked tests are implemented.
+
+## Completed Phases
+
+### Phase 2 — Data Layer
+
+- **Done**:
+  - Drizzle ORM configured with `@neondatabase/serverless` `Pool` (`drizzle-orm/neon-serverless`) in `src/db/index.ts` for Vercel transaction support, and direct `DATABASE_URL_UNPOOLED` in `drizzle.config.ts` and `src/db/migrate.ts`.
+  - Complete 20-table schema (`src/db/schema.ts`), migration SQL (`drizzle/0000_init_schema.sql`), and schema documentation (`docs/SCHEMA.md`).
+  - Idempotent seed script (`src/db/seed.ts`): seeds `site_settings`, 5 published `services`, and unconfirmed `projects`, `pricing_plans`, `team_members`, `hero_stats` as `draft` with 0 `testimonials`.
+  - Public service layer (`src/lib/services/public-content.ts`) with `unstable_cache` tags and `revalidatePublicContent` invalidation, with zero silent hard-coded fallback.
+  - Public sections refactored to consume DB props and omit hidden sections & empty social links cleanly without dead nav links.
+  - Added `/projects`, `/projects/[slug]`, `/api/health`, loading, error, and 404 boundaries, plus `MediaRenderer`.
+- **Verified**:
+  - `npm run db:migrate` applied cleanly on dev Neon.
+  - `npm run db:seed` run twice consecutively with identical row counts.
+  - `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run test` (4/4), `npm run build`, `npm run test:e2e` (2/2).
+- **Unverified**:
+  - Live Cloudinary media storage (`cloud_name mismatch` in `.env.local`).
+
+### Phase 3 — Authentication and Authorization
+
+- **Done**:
+  - Better Auth configured (`src/lib/auth/auth.ts`, `src/app/api/auth/[...all]/route.ts`) with PostgreSQL database sessions, `disableSignUp: true` + route-level sign-up refusal, disabled/banned session hook enforcement, exact `trustedOrigins`, and Resend password reset integration.
+  - Idempotent first-admin CLI script (`src/db/create-admin.ts`).
+  - Central RBAC module (`src/lib/auth/permissions.ts`) enforcing `admin` and `editor` roles, `assertNotLastAdmin`, and `writeAuditLog`.
+  - Single-use expiring invitation flow storing SHA-256 `tokenHash` only (`src/lib/auth/invitations.ts`, `src/app/api/invitations/accept/route.ts`, `/accept-invite`).
+  - Atomic Postgres-backed rate limiting (`src/lib/rate-limit.ts`) on auth endpoints.
+  - Auth UI pages: `/login`, `/forgot-password`, `/reset-password`, `/accept-invite`, `/admin` guard layout, and `/admin/account` (change password + sign out everywhere).
+  - Draft project preview (`/projects/[slug]?preview=1`) gated behind authenticated staff session.
+- **Verified**:
+  - `npm run db:create-admin` run twice idempotently on dev Neon.
+  - Unit + DB integration tests for RBAC permissions, invitation reuse/expiry, rate limits, sign-up refusal, and generic login errors.
+  - `typecheck`, `lint`, `format:check`, `test`, `build`, `test:e2e`.
+- **Unverified**:
+  - Live Resend password reset email delivery when `EMAIL_FROM` is unverified `gmail.com` (verified via automated mock tests).
+
+### Phase 4 — Admin Dashboard and Media Library
+
+- **Done**:
+  - Admin Overview (`/admin`) with real database counts for all content tables, leads, media, failed emails, and recent audit activity.
+  - Projects CMS (`/admin/projects`): full create, edit, delete (with confirmation), reorder, draft/publish toggle, preview (`/projects/[slug]?preview=1`), and media attachments.
+  - Content CMS (`/admin/content`): tabbed management for Services, Pricing Plans + Features, Team Members, Testimonials, and Hero Stats with full CRUD, reorder, and draft/publish.
+  - Site Settings (`/admin/settings`, admin-only): company copy, hero/about copy, contact details, social links (empty hidden), footer links, SEO defaults, and replaceable marquee & decorative 3D assets.
+  - Users & Invitations (`/admin/users`, admin-only): invite users, role updates, disable/enable with immediate session revocation and last-admin protection, revoke pending invites.
+  - Audit Log (`/admin/audit`, admin-only): filterable by entity, action, actor email, with pagination.
+  - Cloudinary Media Library (`/admin/media`, `/api/media/sign`, `/api/media/complete`, `/api/media/[id]`): signed direct browser uploads, 10 MB image & 100 MB chunked video upload with progress/cancel/retry, server-side verification & rejected file cleanup, metadata editing, usage warning before delete, and Cloudinary + DB cleanup.
+- **Verified**:
+  - Unit & integration tests for upload signing/policy, server-side rejection cleanup, and draft-to-publish transitions.
+  - E2E tests for all `/admin` routes on desktop and 360px mobile.
+- **Unverified**:
+  - Live Cloudinary upload/delete end-to-end (blocked by `401 cloud_name mismatch` in `.env.local`).
+
+### Phase 5 — Leads and Email Delivery
+
+- **Done**:
+  - Public contact form (`src/sections/Contact.tsx`, `POST /api/contact`) with shared Zod validation (`src/lib/validation/leads.ts`), hidden honeypot field, HMAC-signed timestamp token (`src/lib/leads/form-token.ts`), and atomic Postgres rate limiting.
+  - Lead-first persistence (`src/lib/leads/service.ts`): saves lead to `leads` first, then sends admin notification (`ADMIN_NOTIFICATION_EMAIL`) and sender confirmation with HTML escaping and CR/LF header-injection stripping (`src/lib/email/resend.ts`), logging all attempts in `email_deliveries`.
+  - Lead Inbox (`/admin/leads`, `src/components/admin/LeadsInboxClient.tsx`, `src/app/admin/actions/leads.ts`): search, status filter, pagination, status updates, internal notes, admin-only delete with confirmation, delivery status + retry send, and formula-safe CSV export (`GET /api/leads/export`, `src/lib/leads/csv.ts`).
+- **Verified**:
+  - Unit & integration tests for Zod validation, signed form tokens, honeypot rejection, rate limiting, lead-first persistence on email error, formula-safe CSV escaping, and unauthenticated export rejection.
+  - E2E tests covering `/admin/leads`.
+- **Unverified**:
+  - Live Resend delivery (`EMAIL_FROM` is `anishprabhu221@gmail.com` with 0 verified Resend domains; `onboarding@resend.dev` is limited to the Resend account owner address).
+
+### Phase 6 — Hardening, SEO, Accessibility & Performance
+
+- **Done**:
+  - Security review: tightened URL validation (`optionalHttpsUrlSchema` blocks `//` protocol-relative URLs), added UUID checks on server action IDs, safe JSON-LD serialization (`<` escaped).
+  - Security headers & strict CSP (`next.config.ts`): CSP allowing `'self'` + required Cloudinary/existing media hosts, HSTS, `nosniff`, `DENY`, `Referrer-Policy`, `Permissions-Policy`, and `X-Robots-Tag: noindex, nofollow` on `/admin/*` and auth routes.
+  - Draft legal pages (`/privacy`, `/terms`) clearly marked for owner review.
+  - SEO (`layout.tsx`, `robots.ts`, `sitemap.ts`, `page.tsx`): `metadataBase`, canonical URLs, Open Graph, robots disallowing `/admin` and `/api`, dynamic sitemap, Organization JSON-LD.
+  - Accessibility: skip-to-content link, `<main id="main-content">` landmark, global `:focus-visible` outlines, fixed `RevealText` ARIA attribute (`sr-only`), and WCAG contrast fixes in ticker & footer.
+  - Performance: deferred offscreen Marquee GIF loading via `IntersectionObserver` with fixed-size placeholders to prevent 44.5 MB initial network payload and main-thread GIF decode work.
+  - `npm audit --omit=dev`: 0 production vulnerabilities (4 moderate dev-only via `drizzle-kit` -> `esbuild`).
+
+### Phase 7 — Deployment Preparation
+
+- **Done**:
+  - Updated `README.md`, `.env.example`, and `docs/DEPLOY.md` covering Vercel `sin1` setup, Preview vs Production env vars, Neon production branch + migrations + first-admin bootstrap, Resend domain verification, rollback, backups, custom domain, and Preview origin safety.
+- **Verified**:
+  - Full `typecheck`, `lint`, `format:check`, `test`, `build`, and `test:e2e` suite on `feat/fullstack`.
+
+### Official Branding (`public/brand/`)
+
+- **Done**:
+  - Kept original artwork untouched in `public/brand/` (`favicon.png`, `STIM Logo 1k x 1k PNG.png`, `STIM Text with Tag 1k PNG.png`, `STIM Text with Tag 3k PNG.png`) and generated sharp trimmed variants, pure-white (`#FFFFFF`) lettering variants (`wordmark-light.png`, `wordmark-tagline-light.png`), multi-size `favicon.ico` (`16`, `32`, `48`), `icon-32.png`, `apple-touch-icon.png` (`180`), manifest icons (`192`, `512`, `512-maskable`), and transparent dark-background `og-image.png` (`1200×630`) in `public/brand/generated/`.
+  - Removed all light/white logo backing pills, boxes, borders, and padding containers: dark surfaces (`Navbar`, mobile drawer, `Footer`, `AuthShell`, `AdminNav`, `BrandIconLink`, `og-image.png`) display the transparent penguin icon + white lettering (`wordmark-light.png` / `wordmark-tagline-light.png`) directly on the page background, while light-background HTML emails (`resend.ts`, `leads/service.ts`) use the original navy `logo-full.png` directly on white.
+  - Updated `src/app/layout.tsx` metadata, `src/app/manifest.ts`, `src/app/page.tsx` structured data, `src/db/seed.ts` defaults, `next.config.ts` `/favicon.ico` redirect, and removed legacy `public/favicon.svg`.
+- **Verified**:
+  - `typecheck`, `lint`, `format:check`, `test`, `build`, and `test:e2e` (including manifest, icon/OG asset HTTP 200 checks, sidebar collapse, and zero console/image errors).
+- **Next Step**:
+  - Manual user actions: create Neon production branch, configure Vercel Production/Preview env vars, fix Cloudinary credentials, verify Resend sending domain (and set `NEXT_PUBLIC_SITE_URL` to HTTPS domain for email logo rendering), review `/privacy` and `/terms`, and promote to production.
+
+### Hero WebGL Fluid Dye Hover Effect (Blue Palette)
+
+- **Done**:
+  - Replaced all earlier headline hover effects (`WaterLetterText`, `.hero-water-*`, `tests/unit/water-letter-text.test.tsx`) with a client-only lazy-loaded WebGL2/WebGL1 stable-fluids dye simulation (`src/lib/fluid/config.ts`, `shaders.ts`, `engine.ts`, `text-mask.ts`, `src/components/public/FluidHeadline.tsx`, `FluidCanvasLayer.tsx`, integrated into `src/sections/Hero.tsx`).
+  - Adapted from Pavel Dobryakov's MIT-licensed `WebGL-Fluid-Simulation` (license notice in `src/lib/fluid/shaders.ts`) with an anti-aliased DOM-aligned `Range` + `alphabetic` baseline text mask (`text-mask.ts`) rebuilt on resize, font load, and breakpoint changes.
+  - Switched to a monochromatic **blue-only** palette (`BlueFluidPaletteConfig`, `hueRange: [205, 225]` deg) derived at runtime from the CSS `--accent` (`#0071e3`) variable, removing all hue-cycling code:
+    - Deep navy-blue (`~#04244e` / `[0.016, 0.142, 0.304]`) for swirl troughs and outer curl borders
+    - Main accent blue (`#0071e3` / `[0.0, 0.443, 0.890]`) for the dye body
+    - Lighter sky blue (`~#49a8fa` / `[0.286, 0.659, 0.980]`) for flowing bands
+    - Near-white blue (`~#d7edff` / `[0.843, 0.929, 1.0]`) for thin bright curl edges & highlights
+  - Soft-clamps dye density in `SPLAT_SHADER` (`clamp(base + splat * (1 - 0.65 * base))`) and blends over the white-to-grey DOM gradient via dye density alpha so thin areas transition seamlessly without washing out.
+  - CSS fallback highlight (`.hero-fluid-css-fallback`) also uses `--accent` blue only. Pauses off-screen / hidden tabs, caps DPR at 2, scales below `45 fps`, stops when idle, and disables on `(hover: none)` and `(prefers-reduced-motion: reduce)`.
+- **Verified**:
+  - `typecheck`, `lint`, `format:check`, `vitest` (`8` files, `35/35` tests with `--fileParallelism=false`), `build`, and `test:e2e` (`7/7` against `next start`, zero console errors).
+  - Rendered pixel hue audit on `mid-swirl-1440.png`: `120,119` chromatic pixels sampled inside the heading measured **`204.7°` to `220.0°`** with **`0` non-blue pixels**.
+  - Screenshots verified at `1440px` (before hover, mid-swirl, after fade-out) and `360px`.
+
+### Services Hover & Focus Glowing Band (`#services`)
+
+- **Done**:
+  - Extended `services` schema (`src/db/schema.ts`, migration `drizzle/0001_add_service_tags_and_media.sql`, `docs/SCHEMA.md`) with `tags` (`text[]`, `CHECK (cardinality(tags) <= 8)`) and `service_media` (`service_id -> services.id ON DELETE CASCADE`, `media_id -> media.id NOT NULL ON DELETE CASCADE`, `UNIQUE (service_id, media_id)`, `alt_text`, `sort_order >= 0`).
+  - Applied migration to dev Neon (`ep-misty-field-bib3mfvi`) via `npm run db:migrate`; updated `src/db/seed.ts` to keep `tags: []` and zero `service_media` rows idempotently across consecutive runs.
+  - Enforced tag rules in Zod (`src/lib/validation/cms.ts`: trimmed, 1–40 chars, max 8, plain text, no case-insensitive duplicates) and image-only `media.resourceType === 'image'` checks in `saveServiceAction` (`src/app/admin/actions/content.ts`) plus usage warnings (`Service preview image: <name>`) in `getMediaUsageSummary` (`src/lib/media/cloudinary.ts`).
+  - Updated `/admin/content` (`src/app/admin/content/page.tsx`, `src/components/admin/ContentCmsClient.tsx`) Services editor to manage tags and attach, order, alt-text-edit (with empty-alt warning when both override and media alt text are empty), and remove Cloudinary image previews.
+  - Updated `src/lib/services/public-content.ts` (`PublicService.tags`, `PublicService.previewMedia` with override-first alt fallback) and built interactive Services band (`src/sections/Services.tsx`, `src/styles/globals.css`) with 450ms `cubic-bezier(0.22, 1, 0.36, 1)` height expansion, `--accent`-derived blue gradient + pure-CSS drifting crescent orb, title left-to-right underline + outer-arrow-to-badge handoff, lazy Cloudinary `next/image` preview (`110×75`, preloaded only on first hover/focus/tap, 1.2s multi-image crossfade), 60ms staggered blurred tag pills (screen-reader readable even collapsed, omitted cleanly when empty), keyboard focus parity (`aria-expanded`, `<button>`), mobile/touch accordion (`(hover: none)` or `< 768px`), and `prefers-reduced-motion` simplification.
+- **Content Remaining**:
+  - All 5 seeded published services (`Web Design & Development`, `UI / UX Design`, `Mobile Applications`, `Branding & Identity`, `AI & Automation`) have empty `tags` and zero `service_media` previews until added in `/admin/content`.
+- **Verified**:
+  - `typecheck`, `lint`, `format:check`, Vitest (`9` files, `43/43` tests), `build`, Playwright E2E (`8/8`), and screenshots (`1440px` idle/hover/mid-transition + `360px` expanded).
+
+### Project Timeline Section & Hero Cleanup (`#process`)
+
+- **Done**:
+  - Removed Hero animated penguin illustration, glow platform, `Magnet` wrapper, and `TICKER_ITEMS` marquee strip from `src/sections/Hero.tsx`, tightened Hero vertical rhythm for `360px`/`768px`/`1440px`, deleted unused `src/components/public/Penguin.tsx` and `src/components/public/Magnet.tsx`, removed unused `.ticker-*` / `.hero-penguin-size` CSS rules, and removed the Penguin SVG test from `tests/unit/home.test.tsx`.
+  - Added `process_steps` table (`title`, `phase_label`, `week_start`, `week_end`, `icon`, `sort_order`, `status`, `CHECK (week_start >= 1 AND week_end <= 12 AND week_start <= week_end)`) plus `process_title` (`DEFAULT 'How the work gets done'`) and `process_subtitle` (`DEFAULT ''`) on `site_settings` (`src/db/schema.ts`, additive migration `drizzle/0002_add_process_steps_timeline.sql`, `docs/SCHEMA.md`).
+  - Confirmed `0001` already applied in `drizzle.__drizzle_migrations`, applied `0002` cleanly to dev Neon (`ep-misty-field-bib3mfvi`), and verified idempotent seeding of 5 draft placeholder steps (`Discovery and Strategy`, `Design`, `Development`, `Testing and QA`, `Launch and Support`).
+  - Added Zod constraints (`title` 1–80, `phaseLabel` 1–24, `weekStart`/`weekEnd` 1–12 with `weekStart <= weekEnd`, `PROCESS_STEP_ICONS` allow-list) in `src/lib/validation/cms.ts`, public data loading + `CACHE_TAGS.PROCESS` in `src/lib/services/public-content.ts`, editable heading/subtitle in `Site Settings`, and full CRUD/reorder/publish/audit actions + live preview at `/admin/process` (`src/app/admin/actions/process.ts`, `src/app/admin/process/page.tsx`, `src/components/admin/ProcessAdminClient.tsx`, `AdminNav.tsx`) accessible to both admins and editors.
+  - Built `ProcessTimeline` (`src/sections/ProcessTimeline.tsx`, `src/components/ui/ScrollRevealText.tsx`, `src/components/ui/inline-icons.tsx`, `src/components/public/ProcessStepIconView.tsx`, `src/components/public/MotionProvider.tsx`, `src/styles/globals.css`) placed directly after `#services` on `src/app/page.tsx` (leaving Hero flowing straight into Marquee cleanly, with crisp `#services` light-to-dark boundary and zero gaps):
+    - Omitted cleanly when 0 published steps exist; week-driven descending staircase CSS Grid (`Start` / `Week 2..8+`), `--accent`-only blue shade cards starting as empty outlines and filling `0 -> 1`, semantic `<ol>`/`<li>` markup, and single-DOM text without duplicate `aria-label` or `sr-only` copies (`aria-hidden="true"` on inline icon slots).
+    - Replaced glossy/gradient badges with flat white `lucide-react` stroke inline icons (`Zap`, `Compass`, `Palette`, `Code2`, `ShieldCheck`, `Rocket`), Lenis layout-level smooth scroll (`lerp: 0.08`, disabled under `prefers-reduced-motion`), `useSpring` scroll progress smoothing, reversible word-by-word color reveal (`0.25 -> 1` with `overlap = 4`), `280vh` desktop sticky pin (`HOLD_END = 0.08`), and non-pinned `<768px` vertical rail scroll reveal around viewport center.
+    - Also fixed flex/grid `minWidth: 0` on `/admin` Overview audit table container for `360px` viewports and switched `src/app/page.tsx` `generateMetadata()` to `getPublicSiteSettings()`.
+  - Investigated Next.js dev overlay "1 Issue": `.next/dev/logs/next-development.log` confirmed `fdprocessedid="..."` injected on buttons/inputs by a local Chrome browser extension caused the hydration mismatch; clean Playwright Chromium shows `0` issues across load, fluid hover, tab switch, resize, and HMR.
+- **Unconfirmed Draft Content**:
+  - All 5 seeded `process_steps` (`Discovery and Strategy`, `Design`, `Development`, `Testing and QA`, `Launch and Support`) remain `draft` placeholders pending owner review and publishing in `/admin/process`.
+- **Verified**:
+  - `typecheck`, `lint`, `format:check`, Vitest (`10` files, `49/49` tests with `--fileParallelism=false`), `build`, Playwright E2E (`9/9` including DOM order directly after Services, `0%`/`50%`/`100%` desktop sticky pin/unpin/reverse, and `360px` non-pinned vertical reveal), and `1440px`/`360px` screenshots (Services boundary, 25%, 60%, 100%).
+  - **Lighthouse Home Page (`next start` on `127.0.0.1:3100`)**: Before `Perf 99 / A11y 93 / BP 96 / SEO 100 / CLS 0` -> After `Perf 99 / A11y 100 / BP 96 / SEO 100 / FCP 1.1 s / LCP 1.1 s / CLS 0 / TBT 100 ms / SI 3.1 s`.
+
+### "Products we offer" Scroll Collage (`#products`)
+
+- **Done**:
+  - Added `project_media.show_in_products_collage` (`boolean NOT NULL DEFAULT false`) and `project_media.products_sort_order` (`integer NOT NULL DEFAULT 0`, `CHECK >= 0`) with index `project_media_products_collage_idx`, plus `site_settings.products_title` (`DEFAULT 'Products we offer'`), `products_subtitle` (`DEFAULT ''`), `products_cta_label` (`DEFAULT 'Start a Project'`), and `products_cta_href` (`DEFAULT '#contact'`, `CHECK (products_cta_href ~ '^(#|/|https://)')`) in `src/db/schema.ts` and additive migration `drizzle/0003_add_products_collage.sql`.
+  - Applied `0003_add_products_collage.sql` cleanly on dev Neon (`ep-misty-field-bib3mfvi`); verified idempotent `npm run db:seed` runs leaving seeded projects `draft` and `0` flagged collage images.
+  - Added Zod bounds in `src/lib/validation/cms.ts` (`productsTitle` 1–80, `productsSubtitle` <=200, `productsCtaLabel` 1–40, `productsCtaHref` `/^(#|\/(?!\/)|https:\/\/)/`), transactional row locking (`site_settings WHERE id = 1 FOR UPDATE` + flagged `project_media` rows `FOR UPDATE`) with image-only validation and strict max-20 collage cap in `saveProjectAction` (`src/app/admin/actions/projects.ts`), settings validation (`src/app/admin/actions/settings.ts`), public query filtering (`fetchPublishedProductsCollageUncached` in `src/lib/services/public-content.ts` excluding unconfirmed `images.higgs.ai` URLs and bumping cache keys `'public-site-settings-v2'` / `'public-home-data-v4'`), and Admin UI controls at `/admin/projects` (`ProjectsAdminClient.tsx`) and `/admin/settings` (`SettingsAdminClient.tsx`).
+  - Created Cloudinary portrait smart-crop helper (`src/lib/media/transforms.ts`: `ar_3:4,c_fill,g_auto,f_auto,q_auto`, `360w`/`720w`) and scroll choreography engine (`src/lib/products/collage-motion.ts`: 8-column grid, 20 photo slots + 10 structural placeholders, `270vh` desktop pin track, Spring config, Wall -> Flank transition + horizontal spread + counter-drift columns + center copy settle).
+  - Built `<ProductsCollage />` (`src/sections/ProductsCollage.tsx`, `src/styles/globals.css`) placed directly after `#services` and before `#process` on `src/app/page.tsx`: omitted cleanly when 0 flagged images exist, `IntersectionObserver`-gated `will-change`, linked `/projects/[slug]` titles on hover/focus, `.btn-primary-light` dark CTA pill, `prefers-reduced-motion` static flank state, and under-`768px` non-pinned 2-column parallax layout capped at `<= 8` images (`<picture>`/CSS media gate).
+  - Also updated `src/sections/Marquee.tsx` `IntersectionObserver` to `{ threshold: 0.05 }` so offscreen GIF assets below Hero stay within Lighthouse budgets, and added `reference/` to `.gitignore`.
+- **Unconfirmed Placeholder Seed URLs (not flagged, excluded from collage)**:
+  - Seeded placeholder `projects` in `src/data/projects.ts` (`NovaPay Dashboard`, `Aura Brand System`, `Solaris Digital`) remain `draft` with `show_in_products_collage = false` and carry 9 unconfirmed external `images.higgs.ai` URLs (`c1a`/`c1b`/`c2` per project).
+- **Verified**:
+  - `typecheck`, `lint` (0 warnings), `format:check`, Vitest (`11` files, `54/54` tests with `--fileParallelism=false`), clean `npm run build`, Playwright E2E (`10/10` on isolated `next start` `127.0.0.1:3100` covering Services -> `#products` -> `#process` DOM order, omitted when unflagged, Wall -> Flank pin/unpin, `<= 8` mobile images), and `1440px`/`360px` screenshots (`0%`–`100%` + above/below seams).
+  - **Populated Collage Image Payload (`capture-products.mjs`)**: Desktop (`1440×900`): `22` image requests, `636,903` bytes total; Mobile (`360×800`): `8` DOM collage images (`17` image requests total), `656,887` bytes total.
+  - **Lighthouse Home Page (`next start` on `127.0.0.1:3100`)**: Before `Perf 99 / A11y 100 / BP 96 / SEO 100 / FCP 1.1 s / LCP 1.1 s / CLS 0 / TBT 100 ms / SI 3.1 s` -> After `Perf 98 / A11y 100 / BP 96 / SEO 100 / FCP 1.1 s / LCP 1.1 s / CLS 0 / TBT 160 ms / SI 2.2 s`.
+- **Next Step (Owner Actions)**:
+  - Upload real project photos in `/admin/media` (once Cloudinary `cloud_name` credentials in `.env.local` match), attach them to published projects in `/admin/projects`, flag up to 20 images with "Show in Products collage" + sort order, and customize heading/subtitle/CTA in `/admin/settings`.
+
+### `#products` Collage Smoothness & Compositor Optimization
+
+- **Done**:
+  - Updated [src/lib/products/collage-motion.ts](file:///c:/vscode/stim/stim-portfolio-2/src/lib/products/collage-motion.ts): extended track to `PRODUCTS_SCROLL_TRACK_DESKTOP_VH = 320` (`320vh`), tuned critically damped `PRODUCTS_SPRING = { stiffness: 105, damping: 30, mass: 0.8, restDelta: 0.0005 }`, replaced ease-out piecewise curves with C2-continuous quintic `smootherstep` (`6t^5 - 15t^4 + 10t^3`, zero start/end velocity and acceleration), staggered overlapping column scroll windows (`[0, 0.96]`, `[0.04, 1]`, `[0.06, 0.86]`, `[0.10, 0.90]`), narrowed travel ranges (`30 -> -44`, `58 -> -68`, `14 -> -146`, `24 -> -176`), extended center fade (`[0.10, 0.78]`), heading entry (`+32px -> 0px` over `[0.04, 0.72]`), and flank scale (`0.94 -> 1.00`).
+  - Refactored [src/sections/ProductsCollage.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/sections/ProductsCollage.tsx) & [src/styles/globals.css](file:///c:/vscode/stim/stim-portfolio-2/src/styles/globals.css): precomputed section geometry on mount and `ResizeObserver` (`zero getBoundingClientRect()` inside scroll loop), consolidated desktop animations to one compositor `translate3d`/`scale` transform per column wrapper + shared `centerOpacity` / `headingTransform` MotionValues, gated `will-change: transform, opacity` via DOM `data-active` attribute without React scroll re-renders, isolated card shadows on static `::before` pseudo-elements (`z-index: 0`), added `contain: layout paint` on cards & columns, enforced exact aspect `width`/`height` + `decoding="async"`, and added one-shot near-viewport `img.decode()` pre-decoding (`rootMargin: 1200px`).
+  - Removed scroll-time React `setState` and `getBoundingClientRect` overhead in [src/sections/Marquee.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/sections/Marquee.tsx) (precomputed `ResizeObserver` + direct `translate3d` ref updates, `threshold: 0.35`) and [src/components/public/FadeIn.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/components/public/FadeIn.tsx) (CSS `IntersectionObserver` reveal with zero hydration `motion.div` overhead).
+  - Scoped `Lenis` (`37,758` bytes bundled chunk in existing `lenis` dependency; `0 B` newly added dependency) in [src/components/public/MotionProvider.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/components/public/MotionProvider.tsx) and [src/app/admin/layout.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/app/admin/layout.tsx): skips `/admin*` (`data-lenis-prevent` + pathname guard), coarse touch pointers (`(hover: none) and (pointer: coarse)`), and `prefers-reduced-motion`, while routing hash anchors cleanly.
+  - Fixed project card number contrast (`0.16 -> 0.42` alpha) in [src/sections/Projects.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/sections/Projects.tsx) and updated [tests/unit/products-collage.test.tsx](file:///c:/vscode/stim/stim-portfolio-2/tests/unit/products-collage.test.tsx) & [tests/e2e/home.spec.ts](file:///c:/vscode/stim/stim-portfolio-2/tests/e2e/home.spec.ts).
+- **Verified (Playwright + Chrome CDP Trace on `next start` `127.0.0.1:3100`, 12 flagged collage images)**:
+  - **Desktop 1440px (1x CPU)**: median `16.7 -> 16.7 ms`, p95 `66.7 -> 16.8 ms`, frames `>33 ms` `52 -> 0`, max card jump `14.67 -> 3.41 px`, `Layout` events `10 (1.15 ms) -> 11 (5.58 ms; 7 app-only without probe)`.
+  - **Desktop 1440px (4x CPU)**: median `49.9 -> 16.7 ms`, p95 `183.3 -> 33.5 ms`, frames `>33 ms` `184 -> 62`, max card jump `236.38 -> 4.25 px`, max `Layout` duration `311.67 -> 60.44 ms` (`10` events).
+  - **Mobile 360px (1x CPU)**: median `16.7 -> 16.7 ms`, p95 `33.3 -> 16.7 ms`, frames `>33 ms` `34 -> 0`, max card jump `1.08 -> 0.79 px`, `Paint` events `790 -> 245`, max `Layout` duration `1.66 -> 0.47 ms`.
+  - **Lighthouse (`127.0.0.1:3100/`, warmed `/` with active published `tesstttt` project)**: `Perf 91 / A11y 100 / BP 96 / SEO 100 / FCP 1.1 s / LCP 1.1 s / CLS 0 / TBT 370 ms / SI 3.0 s` (`32.4 MB` including external `Marquee` GIFs).
+
+### Scroll-Driven Horizontal Projects Card Gallery (`#projects`)
+
+- **Done**:
+  - Extracted 93 frames at 10 fps from `reference/projects-scroll.mp4` (`1918×498`, `1900px` viewport inner width) and measured geometry: card size `616×365` (`~5:3`, `32.4vw`), gap `37px` (`~1.95vw`), corner radius `18.7px`, zig-zag stagger `48px` (`±24px`), 1:1 scroll travel ratio (`dy = 0` during pin, `dx = -3092px`), and traced three exact right-side photo polygon variants (`polygon_overlay_check.png` overlay verified).
+  - Created pure gallery engine and palette helpers in [src/lib/projects/gallery-motion.ts](file:///c:/vscode/stim/stim-portfolio-2/src/lib/projects/gallery-motion.ts): `PROJECTS_MIN_PINNED_COUNT = 5`, `PROJECTS_SCROLL_DISTANCE_RATIO = 1.0`, `PROJECTS_END_HOLD_VH = 0.16`, `PROJECTS_SPRING = { stiffness: 105, damping: 30, mass: 0.8, restDelta: 0.0005 }`, `PROJECTS_ZIGZAG_OFFSET_DESKTOP_PX = 24` / `MOBILE_PX = 12`, `PROJECTS_EAGER_PREDECODE_LIMIT = 8`, 3 traced `PROJECTS_CARD_POLYGON_VARIANTS`, and typed `PROJECTS_CARD_SURFACES` (`navy`, `accent`, `accent-light`, `neutral` using `--accent`, `--accent-2`, `--mid` with `>= 4.5:1` WCAG AA contrast on every surface).
+  - Created dev-only preview generator in [src/lib/projects/dev-preview.ts](file:///c:/vscode/stim/stim-portfolio-2/src/lib/projects/dev-preview.ts) wired in [src/app/page.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/app/page.tsx) behind `process.env.NODE_ENV === 'development'` and `?previewProjects=1`, statically tree-shaken out of `.next/server` and `.next/static` production bundles (`0` matches).
+  - Rebuilt [src/sections/Projects.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/sections/Projects.tsx) & [src/styles/globals.css](file:///c:/vscode/stim/stim-portfolio-2/src/styles/globals.css): preserved `"Our Work"` / `"PROJECTS"` / `"All Case Studies →"` header block, `0`-project hidden state, `1..4`-project static centered/wrapped row, `>= 5`-project native `position: sticky; top: 0; height: 100vh` (`overflow: clip` to prevent focus `scrollLeft` hijacking) single-`translate3d` horizontal track with `ResizeObserver` precomputation, `IntersectionObserver`-gated `will-change` & `img.decode()` (`<= 8` eager, Cloudinary `c_fill,g_auto,ar_3:4,f_auto,q_auto` 420w/840w), `contain: layout paint` cards, decorative diagonal shape when no image is attached, keyboard focus scroll-into-view, `< 768px` `78vw` pinned scroll with `±12px` zig-zag, `prefers-reduced-motion` native horizontal `scroll-snap` strip, and seamless closing block (`OUR / WORK / PROJECTS` italic ghost parallax + `"All Case Studies →"` & `"Start a Project →"`).
+  - Kept `.proj-card` in `src/styles/globals.css` (used by `/projects/page.tsx`) and removed unused `.proj-img-grid` rules from `src/styles/globals.css`.
+  - Added [tests/unit/projects-gallery.test.tsx](file:///c:/vscode/stim/stim-portfolio-2/tests/unit/projects-gallery.test.tsx) and [tests/e2e/projects-gallery.spec.ts](file:///c:/vscode/stim/stim-portfolio-2/tests/e2e/projects-gallery.spec.ts).
+- **Verified**:
+  - `npm run format:check`, `npm run typecheck`, `npm run lint`, `npm run build` (`0` dev-preview matches in `.next/server` + `.next/static`).
+  - Vitest (`12` files, `61/61` tests with `--fileParallelism=false`).
+  - Playwright (`next start` on `127.0.0.1:3000`): `projects-gallery.spec.ts` (`2/2`), `auth.spec.ts` (`2/2`), `admin.spec.ts` (`1/1`), `home.spec.ts` Public pages (`5/5`) — note: `home.spec.ts:264` (`#process` test) expects `#products` absent (`services.nextElementSibling === process`), which differs in dev DB while `novapay-dashboard` has 1 flagged collage image.
+  - **Chrome CDP Performance Trace (`next start` `127.0.0.1:3105`, 6 temp published projects)**:
+    - `1440px (1x CPU)`: median `16.7 -> 16.7 ms`, p95 `33.3 -> 16.7 ms`, frames `>33 ms` `10 -> 2`, `Paint` total `124.66 -> 36.09 ms` (max `40.01 -> 3.48 ms`), `Layout` `0 -> 1` (`0.89 ms`, `stack: null`).
+    - `1440px (4x CPU)`: median `16.7 -> 16.7 ms`, p95 `16.8 -> 16.8 ms`, frames `>33 ms` `5 -> 1`, `Paint` total `389.26 -> 82.30 ms` (max `10.17 -> 4.37 ms`), `Layout` `3 -> 4` (`5.04 ms`, `stack: null`).
+    - `360px (1x CPU)`: median `16.7 -> 16.7 ms`, p95 `16.8 -> 16.7 ms`, frames `>33 ms` `1 -> 0`, `Paint` total `80.84 -> 30.74 ms`, `Layout` `1 -> 1` (`0.28 ms`).
+    - **CLS & Image Payload (`1440px`)**: `CLS = 0`, `10` image requests (`1,958,900` bytes total on full page).
+- **Next Step (Owner Actions)**:
+  - Publish at least 5 real projects with Cloudinary cover images in `/admin/projects` so the live homepage activates the pinned horizontal gallery automatically.
+
+### Projects Gallery Closing Block Refinement
+
+- **Done**:
+  - Updated [src/lib/projects/gallery-motion.ts](file:///c:/vscode/stim/stim-portfolio-2/src/lib/projects/gallery-motion.ts), [src/sections/Projects.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/sections/Projects.tsx), and [src/styles/globals.css](file:///c:/vscode/stim/stim-portfolio-2/src/styles/globals.css):
+    - **Ghost visibility**: switched color token to `--projects-closing-ghost-color: rgba(255, 255, 255, 0.11)` (`PROJECTS_CLOSING_GHOST_COLOR`, `PROJECTS_CLOSING_GHOST_ALPHA = 0.11`), decorative `aria-hidden="true"`, verified across normal, 55% dim, and 135% bright screenshots.
+    - **Upward scroll parallax**: connected spring-smoothed `closingSmoothProgress` to `computeClosingGhostTranslateY` (`+18vh` → `-12vh` upward `translate3d` across the closing block, reversing on scroll-up), with dedicated `IntersectionObserver` `data-closing-active` gating `will-change: transform` and static `transform: none` under `prefers-reduced-motion`.
+    - **Compact spacing & responsive alignment**: pulled closing block up by `-22vh` desktop / `-26vh` mobile in pinned mode (`88px` / `9.8vh` card-to-closing gap at 1440px, `92px` at 360px), vertically centered ghost text inside `min-height: clamp(320px, 64vh, 720px); max-height: 90vh`, kept `"All Case Studies →"` and `"Start a Project →"` side-by-side at bottom-left/bottom-right (`z-index: 3 > 1`) across `1440px`, `768px`, and `360px` with hover/focus states (`--accent-2` underline + focus ring) and zero `#pricing`/`#contact` overlap.
+  - Added closing block unit & E2E tests in [tests/unit/projects-gallery.test.tsx](file:///c:/vscode/stim/stim-portfolio-2/tests/unit/projects-gallery.test.tsx) and [tests/e2e/projects-gallery.spec.ts](file:///c:/vscode/stim/stim-portfolio-2/tests/e2e/projects-gallery.spec.ts).
+- **Verified**:
+  - `npm run format:check`, `npm run typecheck`, `npm run lint`, `npm run build`.
+  - Vitest (`12` files, `62/62` tests with `--fileParallelism=false`).
+  - Playwright (`next start` on `127.0.0.1:3000`): `projects-gallery.spec.ts` (`2/2`), `auth.spec.ts` (`2/2`), `admin.spec.ts` (`1/1`).
+  - Before/After closing block screenshots at `0%`, `50%`, `100%` on `1440px` and `360px` (`1440px` ghost Y `128.44 → 31.54 → -69.62 px`; `360px` ghost Y `104.61 → 24.29 → -58.35 px`).
+
+### Projects Card Size Increase (+20% Proportional Scale)
+
+- **Done**:
+  - Added single typed `PROJECTS_CARD_DIMENSIONS` constant in [src/lib/projects/gallery-motion.ts](file:///c:/vscode/stim/stim-portfolio-2/src/lib/projects/gallery-motion.ts): `desktopWidthClamp: 'clamp(280px, 39vw, 820px)'` (~`750×450 px` at `1920px`), `mobileWidthClamp: 'clamp(240px, 82vw, 540px)'`, `maxHeightVh: 62` (with `min(..., calc(62vh * 5 / 3))` preserving exact `5:3` aspect ratio on short laptop screens such as `1366×650`), `imageSmallWidth: 510`, `imageSmallHeight: 680`.
+  - Scaled zig-zag offsets proportionally (`PROJECTS_ZIGZAG_OFFSET_DESKTOP_PX = 29`, `MOBILE_PX = 14`), track gap (`clamp(20px, 2.35vw, 48px)`, `19px` mobile), and all card internals via `container-type: inline-size` (`cqw`) in [src/styles/globals.css](file:///c:/vscode/stim/stim-portfolio-2/src/styles/globals.css) (`border-radius: clamp(12px, 3.1cqw, 26px)`, padding `clamp(14px, 4.6cqw, 36px)`, badge `clamp(28px, 6.2cqw, 50px)`, category `clamp(9.5px, 1.85cqw, 14px)`, title `clamp(1rem, 4.45cqw, 2.15rem)`, `max-width: clamp(118px, 40cqw, 310px)` keeping titles strictly left of the photo diagonal edge).
+  - Updated Cloudinary `buildCloudinaryPortraitSrcSet` width to `510w` (`1020w` 2x, `width=510, height=680`) in [src/sections/Projects.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/sections/Projects.tsx) and added dynamic `computeClosingMarginTopPx` so the closing block follows within `6vh` (`39–54 px`) across `1440×900`, `1366×650`, and `360×800` with zero card overlap.
+  - Updated [tests/unit/projects-gallery.test.tsx](file:///c:/vscode/stim/stim-portfolio-2/tests/unit/projects-gallery.test.tsx) and [tests/e2e/projects-gallery.spec.ts](file:///c:/vscode/stim/stim-portfolio-2/tests/e2e/projects-gallery.spec.ts) covering `1440×900`, `1366×650`, and `360×800`.
+- **Verified**:
+  - `npm run format:check`, `npm run typecheck`, `npm run lint`, `npm run build`.
+  - Vitest (`12` files, `63/63` tests with `--fileParallelism=false`).
+  - Playwright (`next start` on `127.0.0.1:3000`): `projects-gallery.spec.ts` (`2/2`), `auth.spec.ts` (`2/2`), `admin.spec.ts` (`1/1`).
+  - **Image bytes loaded (Cloudinary `1x`, `1440px`)**: `82,999 → 94,832` bytes (`w_420 → w_510`); full page `1,958,900 → 1,970,733` bytes (`10` requests).
+  - **CDP Frame Times (`next start` `127.0.0.1:3111`, 6 temp published projects)**:
+    - `1440px (1x CPU)`: median `16.7 ms`, p95 `16.7–16.8 ms`, `>33 ms: 0`, `Layout: 1 (0.31–0.53 ms)`.
+    - `1440px (4x CPU)`: median `16.7 ms`, p95 `33.2 ms` (settled), `Layout: 3 (6.93 ms)`.
+    - `360px (1x CPU)`: median `16.7 ms`, p95 `16.7 ms`, `>33 ms: 0`, `Layout: 1 (0.38–0.58 ms)`.
+
+### Projects Gallery Closing Block Animation Upgrade
+
+- **Done**:
+  - Added [src/lib/projects/closing-motion.ts](file:///c:/vscode/stim/stim-portfolio-2/src/lib/projects/closing-motion.ts): spring presets (`CLOSING_SPRING`, `CLOSING_CURSOR_SPRING`), palette-locked dim ghost fill (`rgba(255, 255, 255, 0.10)`) and stroke (`rgba(255, 255, 255, 0.22)`), opposing line motion (`+14vw -> -14vw` desktop alternating across `OUR / WORK / PROJECTS`, `±6vw` mobile `< 768px`, crossing `x = 0` at `p = 0.50`), per-line vertical parallax (`16vh..-12vh` / `13vh..-9vh` / `10vh..-6vh`), eased skew (`-6deg -> 0deg`) and scale (`0.92 -> 1.04`), staggered scroll-linked gradient sweep (`-65% -> 0%`), and links entrance evaluators (`evaluateClosingLineMotion`, `evaluateClosingLinksMotion`).
+  - Added [src/components/public/ProjectsClosingBlock.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/components/public/ProjectsClosingBlock.tsx): renders each text shape once inside a shared `<svg>` `<defs>` (`textRendering="geometricPrecision"` so base stroke outline and CSS mask align cleanly) with `<mask maskUnits="objectBoundingBox" maskContentUnits="objectBoundingBox">` applied via HTML `mask-image` containers that translate the blue-to-light-blue-to-white sweep gradient layer (`width: 260%`), desktop-only `(hover: hover) and (pointer: fine)` spring-smoothed cursor spotlight, and active-gated 6s CSS shimmer exclusively via `transform`/`opacity` updates batched in `useMotionValueEvent` refs (`prefers-reduced-motion` falls back to static full blue gradient).
+  - Updated [src/sections/Projects.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/sections/Projects.tsx) and [src/styles/globals.css](file:///c:/vscode/stim/stim-portfolio-2/src/styles/globals.css): integrated `ProjectsClosingBlock` with `CLOSING_SPRING`, precomputed closing line geometry offsets (`lineStageRefs`, `closingMetricsRef`) on mount/resize/fonts-ready, gated `.projects-card-track` (`data-track-active`) and closing layer (`data-closing-active`) `will-change` + shimmer playback via `IntersectionObserver`, and added link hover/focus animations (`::before` blue glow, `::after` left-to-right gradient underline, `translate3d(5px, 0, 0)` arrow shift, and `:focus-visible` ring).
+  - Updated [tests/unit/projects-gallery.test.tsx](file:///c:/vscode/stim/stim-portfolio-2/tests/unit/projects-gallery.test.tsx) and [tests/e2e/projects-gallery.spec.ts](file:///c:/vscode/stim/stim-portfolio-2/tests/e2e/projects-gallery.spec.ts) verifying opposing line math, staggered sweep windows, dim/outlined SVG masks, link hover/focus/keyboard accessibility, and `prefers-reduced-motion`.
+- **Verified**:
+  - `npm run format:check`, `npm run typecheck`, `npm run lint` (`0` warnings), `npm run build`.
+  - Vitest (`--fileParallelism=false`): `12` files, `63/63` tests passed.
+  - Playwright (`next start` on `127.0.0.1:3000`): `projects-gallery.spec.ts` (`2/2`), `auth.spec.ts` (`2/2`), `admin.spec.ts` (`1/1`), `home.spec.ts` `Public pages & responsiveness` (`5/5`).
+  - **CDP Frame Times (`next start` `127.0.0.1:3112`, 6 temp published projects, scroll + cursor sweep)**:
+    - `1440px (1x CPU)`: median `16.7 ms`, p95 `16.8 ms`, `>33 ms: 1`, `Layout: 0 (0 ms)`.
+    - `1440px (4x CPU)`: median `16.7 ms`, p95 `16.7 ms`, `>33 ms: 1`, `Layout: 1 (1.1 ms)`.
+    - `360px (1x CPU)`: median `16.7 ms`, p95 `16.7 ms`, `>33 ms: 0`, `Layout: 0 (0 ms)`.
+
+### Repository Audit & Vercel Production Readiness
+
+- **Done**:
+  - Audited `186` tracked files and all `43` commits across git history (`0` leaked secrets or credentials found; `0` tracked build/env/cache files needing `git rm --cached`).
+  - Cleaned dev Neon DB per confirmation: deleted test project `tesstttt` (slug `tesstttt`), switched `Solaris Digital`, `NovaPay Dashboard`, and `Aura Brand System` to `draft`, and normalized `stim-portfolio/rzb1roajt8yfi2jbdwuz` URL from `http://` to `https://`.
+  - Updated [.gitignore](file:///c:/vscode/stim/stim-portfolio-2/.gitignore) and added [.gitattributes](file:///c:/vscode/stim/stim-portfolio-2/.gitattributes), [.editorconfig](file:///c:/vscode/stim/stim-portfolio-2/.editorconfig), and [.vercelignore](file:///c:/vscode/stim/stim-portfolio-2/.vercelignore) (keeping `public/brand/favicon.png` and source brand artwork tracked in Git while excluding them from Vercel uploads since the app serves `/brand/generated/*` only).
+  - Hardened [next.config.ts](file:///c:/vscode/stim/stim-portfolio-2/next.config.ts) (`reactStrictMode: true`, `poweredByHeader: false`, `images: { unoptimized: true }` with dynamic `res.cloudinary.com/<CLOUDINARY_CLOUD_NAME>/**` failing build if `CLOUDINARY_CLOUD_NAME` is unset, tightened CSP + `frame-src 'none'`, default `X-Robots-Tag: noindex, nofollow`), [src/lib/seo/indexing.ts](file:///c:/vscode/stim/stim-portfolio-2/src/lib/seo/indexing.ts) (`ALLOW_INDEXING=false` default + Preview/`*.vercel.app` crawl block across `robots.ts`, `sitemap.ts`, `layout.tsx`), [src/app/global-error.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/app/global-error.tsx) + sanitized error boundaries, [src/db/cli-guard.ts](file:///c:/vscode/stim/stim-portfolio-2/src/db/cli-guard.ts) (`--confirm-production` + hostname printout across `db:migrate`, `db:seed`, `admin:create`), HTTPS Cloudinary normalization across media helpers, `EMAIL_TRANSPORT=mock` production guard, and removed unused exports (`listAllPricingFeaturesForPlan`, `isRemoteImageHost`).
+  - Updated [.env.example](file:///c:/vscode/stim/stim-portfolio-2/.env.example), [README.md](file:///c:/vscode/stim/stim-portfolio-2/README.md), [docs/DEPLOY.md](file:///c:/vscode/stim/stim-portfolio-2/docs/DEPLOY.md), and created [docs/CONTENT-TODO.md](file:///c:/vscode/stim/stim-portfolio-2/docs/CONTENT-TODO.md).
+  - Added unit tests in [tests/unit/production-readiness.test.ts](file:///c:/vscode/stim/stim-portfolio-2/tests/unit/production-readiness.test.ts).
+- **Verified**:
+  - `npm ci` (clean install, `0` prod vulnerabilities in `npm audit --omit=dev`; `4` moderate dev-only via `drizzle-kit`/`esbuild`), `npm run typecheck`, `npm run lint` (`0` warnings), `npm run format:check`, `npm run build` (`40` chunks, `1,465.7 KB` total uncompressed JS/CSS, largest chunk `228.8 KB`).
+  - Vitest (`--fileParallelism=false`): `13` files, `68/68` tests passed.
+  - Playwright (`next start` on `127.0.0.1:3000`): all `12/12` E2E tests passed across `auth.spec.ts`, `admin.spec.ts`, `projects-gallery.spec.ts`, and `home.spec.ts`.
+  - Production headers & Lighthouse (`127.0.0.1:3118/`): `X-Powered-By` absent, `X-Robots-Tag: noindex, nofollow`, `/robots.txt` (`Disallow: /`), empty `/sitemap.xml`, `0` console/CSP errors; Lighthouse `Perf 98 / A11y 100 / BP 96 / SEO 66 (noindex active by default)` (`FCP 1.1 s`, `LCP 1.1 s`, `CLS 0`, `TBT 160 ms`, `SI 2.6 s`).
+
+### Company-Grade README, Screenshots & `SECURITY.md`
+
+- **Done**:
+  - Replaced [README.md](file:///c:/vscode/stim/stim-portfolio-2/README.md) (`357` lines) following the full section structure with light/dark theme-aware `<picture>` brand header and footer using `public/brand/generated/wordmark-tagline-light.png` (`19,684` B) and `public/brand/generated/wordmark-tagline.png` (`22,841` B), true shields.io badges (`package.json` versions + static workflow link badge), verified architecture Mermaid diagram, collapsible project tree & `.env.example`-matched env reference, exact `package.json` script table, testing/security/roadmap/contributing guides, and proprietary notice.
+  - Added [SECURITY.md](file:///c:/vscode/stim/stim-portfolio-2/SECURITY.md) configuring GitHub Security Advisories as the private disclosure path until a dedicated security contact email is confirmed.
+  - Captured `7` sanitized `1440×900` WebP screenshots against `next start` into `docs/images/` (`hero.webp` `30,988` B, `services.webp` `37,852` B, `process-timeline.webp` `26,300` B, `products-collage.webp` `19,238` B, `projects-gallery.webp` `16,506` B, `admin-dashboard.webp` `68,390` B, `lead-inbox.webp` `33,358` B; `232,632` B total; temporary sample DB records reverted cleanly).
+- **Verified**:
+  - Link/anchor/script/env-table/secret-leak verification script (`0` broken targets, `0` leaked `.env.local` values/cloud names/personal emails), visual light & dark `<picture>` rendering in headless Chromium (`0` broken images), `npm run format:check`, `npm run typecheck`, `npm run lint`, `npx vitest run --fileParallelism=false` (`13` files, `68/68`), and `npm run build`.

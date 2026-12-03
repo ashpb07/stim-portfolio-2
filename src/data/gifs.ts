@@ -4,7 +4,7 @@ const BASE = 'https://motionsites.ai/assets/'
  * Unconfirmed external GIF assets kept for Phase 1 visual parity only.
  * Replace with licensed/owned assets before production launch.
  */
-export const GIFS: readonly string[] = [
+const GIFS: readonly string[] = [
   `${BASE}hero-space-voyage-preview-eECLH3Yc.gif`,
   `${BASE}hero-codenest-preview-Cgppc2qV.gif`,
   `${BASE}hero-vex-ventures-preview-BczMFIiw.gif`,

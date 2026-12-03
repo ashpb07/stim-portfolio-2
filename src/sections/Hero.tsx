@@ -2,28 +2,27 @@
 
 import { useState, useEffect } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import Navbar from '@/components/public/Navbar'
-import Penguin from '@/components/public/Penguin'
-import Magnet from '@/components/public/Magnet'
+import Navbar, { type VisibleSections } from '@/components/public/Navbar'
+import FluidHeadline from '@/components/public/FluidHeadline'
+import type { PublicHeroStat } from '@/lib/services/public-content'
 
-const TICKER_ITEMS = [
-  'Web Design',
-  'Development',
-  'UI / UX',
-  'Branding',
-  'Mobile Apps',
-  'AI & Automation',
-  'Motion Design',
-  'Strategy',
-] as const
+interface HeroProps {
+  companyName: string
+  eyebrow: string
+  headline: string
+  subheadline: string
+  stats: PublicHeroStat[]
+  visibleSections: VisibleSections
+}
 
-const STATS = [
-  ['50+', 'Projects Delivered'],
-  ['30+', 'Happy Clients'],
-  ['5+', 'Years Experience'],
-] as const
-
-export default function Hero() {
+export default function Hero({
+  companyName,
+  eyebrow,
+  headline,
+  subheadline,
+  stats,
+  visibleSections,
+}: HeroProps) {
   const [ready, setReady] = useState(false)
   const prefersReduced = useReducedMotion()
 
@@ -39,10 +38,11 @@ export default function Hero() {
     transition: prefersReduced ? { duration: 0 } : { duration: 0.8, delay: d, ease },
   })
 
+  const headlineLines = headline.split('\n').filter(Boolean)
+
   return (
     <section
       style={{
-        minHeight: '100vh',
         background: 'var(--black)',
         display: 'flex',
         flexDirection: 'column',
@@ -73,17 +73,16 @@ export default function Hero() {
         }}
       />
 
-      <Navbar ready={ready} />
+      <Navbar ready={ready} companyName={companyName} visibleSections={visibleSections} />
 
       {/* Body */}
       <div
         style={{
-          flex: 1,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: 'clamp(60px,8vh,100px) clamp(20px,4vw,52px) 0',
+          padding: 'clamp(56px,9vh,112px) clamp(20px,4vw,52px) clamp(52px,8vh,96px)',
           position: 'relative',
           zIndex: 2,
           textAlign: 'center',
@@ -104,30 +103,30 @@ export default function Hero() {
                 display: 'inline-block',
               }}
             />
-            Tech · Creative · Agency
+            {eyebrow}
           </span>
         </motion.div>
 
         {/* Headline */}
         <div style={{ overflow: 'hidden', marginBottom: 28 }}>
-          <motion.h1
-            className="display hero-gradient"
-            initial={prefersReduced ? false : { opacity: 0, y: 60 }}
-            animate={ready || prefersReduced ? { opacity: 1, y: 0 } : {}}
-            transition={prefersReduced ? { duration: 0 } : { duration: 1, delay: 0.2, ease }}
-            style={{ fontSize: 'clamp(3.5rem,11vw,10rem)', textTransform: 'uppercase' }}
+          <motion.div
+            initial={prefersReduced ? false : { y: 24 }}
+            animate={ready || prefersReduced ? { y: 0 } : {}}
+            transition={prefersReduced ? { duration: 0 } : { duration: 0.85, delay: 0.05, ease }}
           >
-            Where Tech
-            <br />
-            Meets Creativity
-          </motion.h1>
+            <FluidHeadline
+              lines={headlineLines}
+              className="display"
+              style={{ fontSize: 'clamp(3.5rem,11vw,10rem)', textTransform: 'uppercase' }}
+            />
+          </motion.div>
         </div>
 
         {/* Sub */}
         <motion.p
           {...up(0.45)}
           style={{
-            color: 'rgba(255,255,255,0.48)',
+            color: 'rgba(255,255,255,0.62)',
             fontWeight: 300,
             fontSize: 'clamp(0.95rem,1.6vw,1.15rem)',
             lineHeight: 1.7,
@@ -135,8 +134,7 @@ export default function Hero() {
             marginBottom: 44,
           }}
         >
-          We craft exceptional digital experiences — pixel-perfect design, scalable engineering, and
-          brand strategy that makes ambitious companies unforgettable.
+          {subheadline}
         </motion.p>
 
         {/* CTA buttons */}
@@ -147,116 +145,58 @@ export default function Hero() {
             gap: 14,
             flexWrap: 'wrap',
             justifyContent: 'center',
-            marginBottom: 72,
+            marginBottom: stats.length > 0 ? 56 : 0,
           }}
         >
           <a href="#contact" className="btn-primary" style={{ fontSize: 15, padding: '14px 32px' }}>
             Start a Project
           </a>
           <a
-            href="#projects"
+            href={visibleSections.projects ? '#projects' : '#services'}
             className="btn-secondary"
             style={{ fontSize: 15, padding: '14px 32px' }}
           >
-            View Work →
+            {visibleSections.projects ? 'View Work →' : 'Explore Services →'}
           </a>
         </motion.div>
 
-        {/* Stats (unconfirmed placeholders kept for Phase 1 parity; DB-managed in Phase 2) */}
-        <motion.div
-          {...up(0.68)}
-          style={{
-            display: 'flex',
-            gap: 'clamp(32px,6vw,80px)',
-            justifyContent: 'center',
-            marginBottom: 72,
-          }}
-        >
-          {STATS.map(([n, l]) => (
-            <div key={l} style={{ textAlign: 'center' }}>
-              <div
-                className="display"
-                style={{
-                  fontSize: 'clamp(2rem,4vw,3rem)',
-                  color: 'rgba(255,255,255,0.9)',
-                  lineHeight: 1,
-                }}
-              >
-                {n}
-              </div>
-              <div
-                style={{
-                  fontSize: 12,
-                  color: 'rgba(255,255,255,0.35)',
-                  marginTop: 6,
-                  letterSpacing: '0.04em',
-                }}
-              >
-                {l}
-              </div>
-            </div>
-          ))}
-        </motion.div>
-
-        {/* Penguin */}
-        <motion.div
-          initial={prefersReduced ? false : { opacity: 0, y: 40, scale: 0.9 }}
-          animate={ready || prefersReduced ? { opacity: 1, y: 0, scale: 1 } : {}}
-          transition={prefersReduced ? { duration: 0 } : { duration: 1.1, delay: 0.3, ease }}
-          style={{ position: 'relative' }}
-        >
-          <Magnet strength={5}>
-            <motion.div
-              animate={prefersReduced ? undefined : { y: [0, -10, 0] }}
-              transition={
-                prefersReduced ? undefined : { duration: 4, repeat: Infinity, ease: 'easeInOut' }
-              }
-              style={{
-                filter:
-                  'drop-shadow(0 0 60px rgba(0,113,227,0.35)) drop-shadow(0 0 120px rgba(52,170,220,0.15))',
-              }}
-            >
-              <Penguin size="css" className="hero-penguin-size" />
-            </motion.div>
-          </Magnet>
-          {/* Platform glow */}
-          <div
+        {/* Published Stats */}
+        {stats.length > 0 && (
+          <motion.div
+            {...up(0.68)}
             style={{
-              position: 'absolute',
-              bottom: -20,
-              left: '50%',
-              transform: 'translateX(-50%)',
-              width: '70%',
-              height: 24,
-              background: 'radial-gradient(ellipse, rgba(0,113,227,0.25) 0%, transparent 80%)',
-              filter: 'blur(8px)',
+              display: 'flex',
+              gap: 'clamp(32px,6vw,80px)',
+              justifyContent: 'center',
+              flexWrap: 'wrap',
             }}
-          />
-        </motion.div>
-      </div>
-
-      {/* Ticker */}
-      <div className="ticker-wrap">
-        <div className="ticker-track" style={{ padding: '14px 0' }}>
-          {[...TICKER_ITEMS, ...TICKER_ITEMS, ...TICKER_ITEMS, ...TICKER_ITEMS].map((s, i) => (
-            <span
-              key={i}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                color: 'rgba(255,255,255,0.25)',
-                fontSize: 11,
-                letterSpacing: '0.14em',
-                textTransform: 'uppercase',
-                fontWeight: 500,
-                whiteSpace: 'nowrap',
-              }}
-            >
-              <span style={{ padding: '0 28px' }}>{s}</span>
-              <span style={{ color: 'rgba(255,255,255,0.12)', fontSize: 8 }}>◆</span>
-            </span>
-          ))}
-        </div>
+          >
+            {stats.map((stat) => (
+              <div key={stat.id} style={{ textAlign: 'center' }}>
+                <div
+                  className="display"
+                  style={{
+                    fontSize: 'clamp(2rem,4vw,3rem)',
+                    color: 'rgba(255,255,255,0.9)',
+                    lineHeight: 1,
+                  }}
+                >
+                  {stat.value}
+                </div>
+                <div
+                  style={{
+                    fontSize: 12,
+                    color: 'rgba(255,255,255,0.52)',
+                    marginTop: 6,
+                    letterSpacing: '0.04em',
+                  }}
+                >
+                  {stat.label}
+                </div>
+              </div>
+            ))}
+          </motion.div>
+        )}
       </div>
     </section>
   )
