@@ -201,3 +201,17 @@ Dev Neon Branch: `ep-misty-field-bib3mfvi` (`ap-southeast-1`)
     - **CLS & Image Payload (`1440px`)**: `CLS = 0`, `10` image requests (`1,958,900` bytes total on full page).
 - **Next Step (Owner Actions)**:
   - Publish at least 5 real projects with Cloudinary cover images in `/admin/projects` so the live homepage activates the pinned horizontal gallery automatically.
+
+### Projects Gallery Closing Block Refinement
+
+- **Done**:
+  - Updated [src/lib/projects/gallery-motion.ts](file:///c:/vscode/stim/stim-portfolio-2/src/lib/projects/gallery-motion.ts), [src/sections/Projects.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/sections/Projects.tsx), and [src/styles/globals.css](file:///c:/vscode/stim/stim-portfolio-2/src/styles/globals.css):
+    - **Ghost visibility**: switched color token to `--projects-closing-ghost-color: rgba(255, 255, 255, 0.11)` (`PROJECTS_CLOSING_GHOST_COLOR`, `PROJECTS_CLOSING_GHOST_ALPHA = 0.11`), decorative `aria-hidden="true"`, verified across normal, 55% dim, and 135% bright screenshots.
+    - **Upward scroll parallax**: connected spring-smoothed `closingSmoothProgress` to `computeClosingGhostTranslateY` (`+18vh` → `-12vh` upward `translate3d` across the closing block, reversing on scroll-up), with dedicated `IntersectionObserver` `data-closing-active` gating `will-change: transform` and static `transform: none` under `prefers-reduced-motion`.
+    - **Compact spacing & responsive alignment**: pulled closing block up by `-22vh` desktop / `-26vh` mobile in pinned mode (`88px` / `9.8vh` card-to-closing gap at 1440px, `92px` at 360px), vertically centered ghost text inside `min-height: clamp(320px, 64vh, 720px); max-height: 90vh`, kept `"All Case Studies →"` and `"Start a Project →"` side-by-side at bottom-left/bottom-right (`z-index: 3 > 1`) across `1440px`, `768px`, and `360px` with hover/focus states (`--accent-2` underline + focus ring) and zero `#pricing`/`#contact` overlap.
+  - Added closing block unit & E2E tests in [tests/unit/projects-gallery.test.tsx](file:///c:/vscode/stim/stim-portfolio-2/tests/unit/projects-gallery.test.tsx) and [tests/e2e/projects-gallery.spec.ts](file:///c:/vscode/stim/stim-portfolio-2/tests/e2e/projects-gallery.spec.ts).
+- **Verified**:
+  - `npm run format:check`, `npm run typecheck`, `npm run lint`, `npm run build`.
+  - Vitest (`12` files, `62/62` tests with `--fileParallelism=false`).
+  - Playwright (`next start` on `127.0.0.1:3000`): `projects-gallery.spec.ts` (`2/2`), `auth.spec.ts` (`2/2`), `admin.spec.ts` (`1/1`).
+  - Before/After closing block screenshots at `0%`, `50%`, `100%` on `1440px` and `360px` (`1440px` ghost Y `128.44 → 31.54 → -69.62 px`; `360px` ghost Y `104.61 → 24.29 → -58.35 px`).

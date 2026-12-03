@@ -6,12 +6,14 @@ import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } fro
 import FadeIn from '@/components/public/FadeIn'
 import { buildCloudinaryPortraitSrcSet } from '@/lib/media/transforms'
 import {
+  PROJECTS_CLOSING_GHOST_COLOR,
   PROJECTS_EAGER_PREDECODE_LIMIT,
   PROJECTS_SPRING,
   PROJECTS_ZIGZAG_OFFSET_DESKTOP_PX,
   PROJECTS_ZIGZAG_OFFSET_MOBILE_PX,
   clamp01,
   computeCardFocusScrollY,
+  computeClosingGhostTranslateY,
   computeTrackScrollSpec,
   computeTrackTranslateX,
   getCardPolygon,
@@ -26,6 +28,7 @@ interface GalleryMetrics {
   maxTranslateX: number
   holdFraction: number
   viewportWidth: number
+  viewportHeight: number
   closingStartY: number
   closingSpanPx: number
   cardPositions: Array<{ left: number; width: number }>
@@ -136,6 +139,7 @@ function ProjectsGallery({ items }: ProjectsProps) {
     maxTranslateX: 0,
     holdFraction: 0,
     viewportWidth: 1440,
+    viewportHeight: 900,
     closingStartY: 0,
     closingSpanPx: 1,
     cardPositions: [],
@@ -155,7 +159,7 @@ function ProjectsGallery({ items }: ProjectsProps) {
 
   const rawProgress = useMotionValue(0)
   const smoothProgress = useSpring(rawProgress, PROJECTS_SPRING)
-  const closingRawProgress = useMotionValue(0.5)
+  const closingRawProgress = useMotionValue(0)
   const closingSmoothProgress = useSpring(closingRawProgress, PROJECTS_SPRING)
 
   const trackTransform = useTransform(smoothProgress, (p) => {
@@ -165,7 +169,7 @@ function ProjectsGallery({ items }: ProjectsProps) {
   })
 
   const closingGhostTransform = useTransform(closingSmoothProgress, (p) => {
-    const y = -44 + 88 * clamp01(p)
+    const y = computeClosingGhostTranslateY(p, metricsRef.current.viewportHeight)
     return `translate3d(0px, ${y.toFixed(2)}px, 0)`
   })
 
@@ -185,6 +189,7 @@ function ProjectsGallery({ items }: ProjectsProps) {
     const measureGeometry = () => {
       const sy = window.scrollY
       const vh = window.innerHeight || 900
+      metricsRef.current.viewportHeight = vh
 
       const containerEl = trackContainerRef.current
       const stageEl = stageRef.current
@@ -252,13 +257,23 @@ function ProjectsGallery({ items }: ProjectsProps) {
 
     const activeObserver = new IntersectionObserver(
       (entries) => {
-        const entry = entries[0]
-        if (!entry) return
-        sectionEl.setAttribute('data-active', entry.isIntersecting ? 'true' : 'false')
+        for (const entry of entries) {
+          if (entry.target === sectionEl) {
+            sectionEl.setAttribute('data-active', entry.isIntersecting ? 'true' : 'false')
+          } else if (entry.target === closingRef.current) {
+            closingRef.current.setAttribute(
+              'data-closing-active',
+              entry.isIntersecting ? 'true' : 'false'
+            )
+          }
+        }
       },
       { rootMargin: '240px 0px' }
     )
     activeObserver.observe(sectionEl)
+    if (closingRef.current) {
+      activeObserver.observe(closingRef.current)
+    }
 
     const predecodeObserver = new IntersectionObserver(
       (entries) => {
@@ -421,8 +436,17 @@ function ProjectsGallery({ items }: ProjectsProps) {
         </div>
       )}
 
-      {/* Closing block immediately following the stage with zero gap */}
-      <div ref={closingRef} className="projects-closing-block">
+      {/* Closing block immediately following the stage with zero dead gap */}
+      <div
+        ref={closingRef}
+        className="projects-closing-block"
+        data-closing-active="false"
+        style={
+          {
+            '--projects-closing-ghost-color': PROJECTS_CLOSING_GHOST_COLOR,
+          } as CSSProperties
+        }
+      >
         <motion.div
           className="projects-closing-ghost"
           aria-hidden="true"

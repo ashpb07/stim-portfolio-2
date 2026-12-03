@@ -17,7 +17,15 @@ export const PROJECTS_MIN_PINNED_COUNT = 5
 export const PROJECTS_SCROLL_DISTANCE_RATIO = 1.0
 
 /** Extra scroll hold at 100% travel (fraction of viewport height) so the last card rests briefly in view */
-export const PROJECTS_END_HOLD_VH = 0.16
+export const PROJECTS_END_HOLD_VH = 0.22
+
+/** Closing block ghost text color token (faint silhouette visible on dim & bright displays) */
+export const PROJECTS_CLOSING_GHOST_ALPHA = 0.11
+export const PROJECTS_CLOSING_GHOST_COLOR = 'rgba(255, 255, 255, 0.11)'
+
+/** Closing block ghost text vertical parallax range in vh (+18vh -> -12vh upward as user scrolls) */
+export const PROJECTS_CLOSING_PARALLAX_START_VH = 18
+export const PROJECTS_CLOSING_PARALLAX_END_VH = -12
 
 /** Critically damped spring parameters driving horizontal track translation */
 export const PROJECTS_SPRING = {
@@ -169,6 +177,20 @@ export function computeTrackTranslateX(
   const travelProgress = clamp01(clamp01(progress) / activeBudget)
   const x = -maxTranslateX * travelProgress
   return Object.is(x, -0) ? 0 : x
+}
+
+export function computeClosingGhostTranslateY(
+  progress: number,
+  viewportHeight: number,
+  startVh = PROJECTS_CLOSING_PARALLAX_START_VH,
+  endVh = PROJECTS_CLOSING_PARALLAX_END_VH
+): number {
+  const t = clamp01(progress)
+  const vh = Math.max(1, Number.isFinite(viewportHeight) ? viewportHeight : 900)
+  const startPx = (startVh / 100) * vh
+  const endPx = (endVh / 100) * vh
+  const y = startPx + (endPx - startPx) * t
+  return Object.is(y, -0) ? 0 : y
 }
 
 export function computeCardFocusScrollY({

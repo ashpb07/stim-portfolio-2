@@ -4,8 +4,13 @@ import Projects from '@/sections/Projects'
 import {
   PROJECTS_CARD_POLYGON_VARIANTS,
   PROJECTS_CARD_SURFACES,
+  PROJECTS_CLOSING_GHOST_ALPHA,
+  PROJECTS_CLOSING_GHOST_COLOR,
+  PROJECTS_CLOSING_PARALLAX_END_VH,
+  PROJECTS_CLOSING_PARALLAX_START_VH,
   PROJECTS_MIN_PINNED_COUNT,
   computeCardFocusScrollY,
+  computeClosingGhostTranslateY,
   computeMaxTranslateX,
   computeTrackScrollSpec,
   computeTrackTranslateX,
@@ -191,5 +196,47 @@ describe('Projects horizontal gallery helpers and component', () => {
     expect(devPreview).toHaveLength(10)
     expect(devPreview![0]!.slug).toBe('preview-project-01')
     expect(devPreview![0]!.media[0]!.asset.url).toMatch(/^data:image\/svg\+xml/)
+  })
+
+  it('renders closing block for 1+ projects with visible color token, upward parallax range, and keyboard-accessible links', () => {
+    expect(PROJECTS_CLOSING_GHOST_ALPHA).toBeGreaterThanOrEqual(0.07)
+    expect(PROJECTS_CLOSING_GHOST_ALPHA).toBeLessThanOrEqual(0.14)
+    expect(PROJECTS_CLOSING_GHOST_COLOR).toBe('rgba(255, 255, 255, 0.11)')
+    expect(PROJECTS_CLOSING_PARALLAX_START_VH).toBe(18)
+    expect(PROJECTS_CLOSING_PARALLAX_END_VH).toBe(-12)
+
+    // Upward translation as scroll progresses 0 -> 0.5 -> 1
+    const y0 = computeClosingGhostTranslateY(0, 900)
+    const y50 = computeClosingGhostTranslateY(0.5, 900)
+    const y100 = computeClosingGhostTranslateY(1, 900)
+    expect(y0).toBeCloseTo(162, 2)
+    expect(y50).toBeCloseTo(27, 2)
+    expect(y100).toBeCloseTo(-108, 2)
+    expect(y0).toBeGreaterThan(y50)
+    expect(y50).toBeGreaterThan(y100)
+
+    const { container } = render(<Projects items={[makeProject(0)]} />)
+    const closingBlock = container.querySelector('.projects-closing-block') as HTMLElement | null
+    expect(closingBlock).not.toBeNull()
+    expect(closingBlock?.style.getPropertyValue('--projects-closing-ghost-color')).toBe(
+      'rgba(255, 255, 255, 0.11)'
+    )
+
+    const ghost = closingBlock?.querySelector('.projects-closing-ghost')
+    expect(ghost).toHaveAttribute('aria-hidden', 'true')
+    expect(ghost?.textContent).toContain('OUR')
+    expect(ghost?.textContent).toContain('WORK')
+    expect(ghost?.textContent).toContain('PROJECTS')
+
+    const caseStudiesLink = closingBlock?.querySelector<HTMLAnchorElement>('a[href="/projects"]')
+    const startProjectLink = closingBlock?.querySelector<HTMLAnchorElement>('a[href="#contact"]')
+    expect(caseStudiesLink).toBeInTheDocument()
+    expect(startProjectLink).toBeInTheDocument()
+    expect(caseStudiesLink).not.toHaveAttribute('tabindex', '-1')
+    expect(startProjectLink).not.toHaveAttribute('tabindex', '-1')
+    caseStudiesLink?.focus()
+    expect(document.activeElement).toBe(caseStudiesLink)
+    startProjectLink?.focus()
+    expect(document.activeElement).toBe(startProjectLink)
   })
 })

@@ -165,15 +165,122 @@ test.describe('Projects horizontal card gallery', () => {
       const stageTopAfter = await stage.evaluate((el) => el.getBoundingClientRect().top)
       expect(stageTopAfter).toBeLessThan(-100)
 
-      const gapBetweenTrackAndClosing = await page.evaluate(() => {
-        const tc = document.querySelector('#projects .projects-track-container')
-        const cb = document.querySelector('#projects .projects-closing-block')
-        if (!tc || !cb) return 999
-        return Math.abs(cb.getBoundingClientRect().top - tc.getBoundingClientRect().bottom)
+      // Closing block checks: visible ghost color token, compact height, no dead gap, upward parallax & reverse
+      const closingMetrics = await page.evaluate(() => {
+        const block = document.querySelector('#projects .projects-closing-block')
+        const ghost = document.querySelector('#projects .projects-closing-ghost')
+        const ghostLine = document.querySelector('#projects .projects-closing-ghost-line')
+        const linksWrap = document.querySelector('#projects .projects-closing-links')
+        const links = Array.from(document.querySelectorAll('#projects .projects-closing-link'))
+        const blockCs = block ? getComputedStyle(block) : null
+        const ghostCs = ghost ? getComputedStyle(ghost) : null
+        const lineCs = ghostLine ? getComputedStyle(ghostLine) : null
+        const linksCs = linksWrap ? getComputedStyle(linksWrap) : null
+        return {
+          blockHeight: block ? block.getBoundingClientRect().height : 0,
+          ghostColor: lineCs?.color ?? '',
+          ghostOpacity: Number(ghostCs?.opacity ?? 0),
+          ghostZ: Number(ghostCs?.zIndex === 'auto' ? 0 : ghostCs?.zIndex),
+          linksZ: Number(linksCs?.zIndex === 'auto' ? 0 : linksCs?.zIndex),
+          blockZ: Number(blockCs?.zIndex === 'auto' ? 0 : blockCs?.zIndex),
+          leftLinkRect: links[0]?.getBoundingClientRect() ?? null,
+          rightLinkRect: links[1]?.getBoundingClientRect() ?? null,
+        }
       })
-      expect(gapBetweenTrackAndClosing).toBeLessThanOrEqual(2)
-      await expect(closingBlock.getByRole('link', { name: /All Case Studies/i })).toBeVisible()
-      await expect(closingBlock.getByRole('link', { name: /Start a Project/i })).toBeVisible()
+
+      expect(closingMetrics.blockHeight).toBeLessThanOrEqual(900 * 0.9)
+      expect(closingMetrics.ghostColor).toContain('0.11')
+      expect(closingMetrics.ghostOpacity).toBe(1)
+      expect(closingMetrics.linksZ).toBeGreaterThan(closingMetrics.ghostZ)
+      expect(closingMetrics.leftLinkRect).not.toBeNull()
+      expect(closingMetrics.rightLinkRect).not.toBeNull()
+      if (closingMetrics.leftLinkRect && closingMetrics.rightLinkRect) {
+        expect(closingMetrics.leftLinkRect.x).toBeLessThan(closingMetrics.rightLinkRect.x)
+      }
+
+      // Scroll through closing block (0% -> 50% -> 100% -> back to 0%) and verify upward parallax & reverse
+      const closingRange = await page.evaluate(() => {
+        const block = document.querySelector('#projects .projects-closing-block')
+        if (!block) return { startY: 0, endY: 0 }
+        const r = block.getBoundingClientRect()
+        const absTop = r.top + window.scrollY
+        return {
+          startY: Math.max(0, absTop - window.innerHeight),
+          endY: absTop + r.height - window.innerHeight * 0.1,
+        }
+      })
+      const getGhostY = () =>
+        closingBlock.locator('.projects-closing-ghost').evaluate((el) => {
+          const tf = getComputedStyle(el).transform
+          if (!tf || tf === 'none') return 0
+          return new DOMMatrixReadOnly(tf).m42
+        })
+
+      await page.evaluate(
+        (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+        closingRange.startY
+      )
+      await page.waitForTimeout(700)
+      const ghostY0 = await getGhostY()
+
+      await page.evaluate(
+        (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+        (closingRange.startY + closingRange.endY) * 0.5
+      )
+      await page.waitForTimeout(700)
+      const ghostY50 = await getGhostY()
+
+      await page.evaluate(
+        (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+        closingRange.endY
+      )
+      await page.waitForTimeout(700)
+      const ghostY100 = await getGhostY()
+
+      expect(ghostY0).toBeGreaterThan(ghostY50 + 20)
+      expect(ghostY50).toBeGreaterThan(ghostY100 + 20)
+
+      // Reverse scroll back up restores higher ghost Y
+      await page.evaluate(
+        (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+        closingRange.startY
+      )
+      await page.waitForTimeout(700)
+      const ghostYReverse = await getGhostY()
+      expect(ghostYReverse).toBeGreaterThan(ghostY50 + 10)
+
+      // Keyboard reachability for closing links
+      const closingCaseStudyLink = closingBlock.getByRole('link', { name: /All Case Studies/i })
+      const closingStartLink = closingBlock.getByRole('link', { name: /Start a Project/i })
+      await closingCaseStudyLink.focus()
+      await expect(closingCaseStudyLink).toBeFocused()
+      await closingStartLink.focus()
+      await expect(closingStartLink).toBeFocused()
+
+      // Verify closing block does not overlap next section (#pricing or below)
+      const noNextOverlap = await page.evaluate(() => {
+        const sec = document.getElementById('projects')
+        const next = sec?.nextElementSibling
+        if (!sec || !next) return true
+        return sec.getBoundingClientRect().bottom <= next.getBoundingClientRect().top + 2
+      })
+      expect(noNextOverlap).toBe(true)
+
+      // Gap between bottom of cards at 100% and closing block is <= 12vh (compact)
+      await page.evaluate(
+        (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+        containerBox.y + scrollSpan
+      )
+      await page.waitForTimeout(500)
+      const gapCardsToClosing = await page.evaluate(() => {
+        const cards = Array.from(document.querySelectorAll('#projects .projects-card-item'))
+        const maxCardBottom = Math.max(...cards.map((c) => c.getBoundingClientRect().bottom))
+        const cb = document.querySelector('#projects .projects-closing-block')
+        if (!cb) return 999
+        return cb.getBoundingClientRect().top - maxCardBottom
+      })
+      expect(gapCardsToClosing).toBeGreaterThanOrEqual(0)
+      expect(gapCardsToClosing).toBeLessThanOrEqual(900 * 0.12)
 
       // Keyboard focus on off-screen card brings it into viewport
       await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), containerBox.y)
@@ -194,6 +301,20 @@ test.describe('Projects horizontal card gallery', () => {
         () => document.documentElement.scrollWidth > document.documentElement.clientWidth
       )
       expect(desktopOverflow).toBe(false)
+
+      // Tablet 768px check: closing block visible, links aligned left/right without overflow
+      await page.setViewportSize({ width: 768, height: 900 })
+      await page.waitForTimeout(250)
+      const tabletOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+      )
+      expect(tabletOverflow).toBe(false)
+      const tabletClosingRects = await section
+        .locator('.projects-closing-link')
+        .evaluateAll((els) => els.map((e) => e.getBoundingClientRect()))
+      expect(tabletClosingRects).toHaveLength(2)
+      expect(tabletClosingRects[0]!.x).toBeLessThan(tabletClosingRects[1]!.x)
+      expect(Math.abs(tabletClosingRects[0]!.y - tabletClosingRects[1]!.y)).toBeLessThanOrEqual(4)
 
       // 2. Mobile 360px: pinned horizontal scroll, ~78vw cards, <= 8 eager images, zero overflow
       await page.setViewportSize({ width: 360, height: 800 })
@@ -217,7 +338,17 @@ test.describe('Projects horizontal card gallery', () => {
       )
       expect(mobileOverflow).toBe(false)
 
-      // 3. Reduced motion: no pin and no slide, native scroll-snap strip
+      // Mobile closing links stay side-by-side (left and right) without wrapping
+      const mobileClosingLinkRects = await mobileSection
+        .locator('.projects-closing-link')
+        .evaluateAll((els) => els.map((e) => e.getBoundingClientRect()))
+      expect(mobileClosingLinkRects).toHaveLength(2)
+      expect(mobileClosingLinkRects[0]!.x).toBeLessThan(mobileClosingLinkRects[1]!.x)
+      expect(
+        Math.abs(mobileClosingLinkRects[0]!.y - mobileClosingLinkRects[1]!.y)
+      ).toBeLessThanOrEqual(4)
+
+      // 3. Reduced motion: no pin and no slide, native scroll-snap strip, static ghost text
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.setViewportSize({ width: 1440, height: 900 })
       await page.goto('/')
@@ -228,6 +359,10 @@ test.describe('Projects horizontal card gallery', () => {
         .locator('.projects-reduced-strip')
         .evaluate((el) => getComputedStyle(el).scrollSnapType)
       expect(snapType).toContain('x')
+      const reducedGhostTf = await reducedSection
+        .locator('.projects-closing-ghost')
+        .evaluate((el) => getComputedStyle(el).transform)
+      expect(reducedGhostTf).toBe('none')
     } finally {
       await db.delete(projects).where(inArray(projects.id, createdProjectIds))
       await db.delete(media).where(eq(media.id, tempMediaId))
