@@ -248,3 +248,18 @@ Dev Neon Branch: `ep-misty-field-bib3mfvi` (`ap-southeast-1`)
     - `1440px (1x CPU)`: median `16.7 ms`, p95 `16.8 ms`, `>33 ms: 1`, `Layout: 0 (0 ms)`.
     - `1440px (4x CPU)`: median `16.7 ms`, p95 `16.7 ms`, `>33 ms: 1`, `Layout: 1 (1.1 ms)`.
     - `360px (1x CPU)`: median `16.7 ms`, p95 `16.7 ms`, `>33 ms: 0`, `Layout: 0 (0 ms)`.
+
+### Repository Audit & Vercel Production Readiness
+
+- **Done**:
+  - Audited `186` tracked files and all `43` commits across git history (`0` leaked secrets or credentials found; `0` tracked build/env/cache files needing `git rm --cached`).
+  - Cleaned dev Neon DB per confirmation: deleted test project `tesstttt` (slug `tesstttt`), switched `Solaris Digital`, `NovaPay Dashboard`, and `Aura Brand System` to `draft`, and normalized `stim-portfolio/rzb1roajt8yfi2jbdwuz` URL from `http://` to `https://`.
+  - Updated [.gitignore](file:///c:/vscode/stim/stim-portfolio-2/.gitignore) and added [.gitattributes](file:///c:/vscode/stim/stim-portfolio-2/.gitattributes), [.editorconfig](file:///c:/vscode/stim/stim-portfolio-2/.editorconfig), and [.vercelignore](file:///c:/vscode/stim/stim-portfolio-2/.vercelignore) (keeping `public/brand/favicon.png` and source brand artwork tracked in Git while excluding them from Vercel uploads since the app serves `/brand/generated/*` only).
+  - Hardened [next.config.ts](file:///c:/vscode/stim/stim-portfolio-2/next.config.ts) (`reactStrictMode: true`, `poweredByHeader: false`, `images: { unoptimized: true }` with dynamic `res.cloudinary.com/<CLOUDINARY_CLOUD_NAME>/**` failing build if `CLOUDINARY_CLOUD_NAME` is unset, tightened CSP + `frame-src 'none'`, default `X-Robots-Tag: noindex, nofollow`), [src/lib/seo/indexing.ts](file:///c:/vscode/stim/stim-portfolio-2/src/lib/seo/indexing.ts) (`ALLOW_INDEXING=false` default + Preview/`*.vercel.app` crawl block across `robots.ts`, `sitemap.ts`, `layout.tsx`), [src/app/global-error.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/app/global-error.tsx) + sanitized error boundaries, [src/db/cli-guard.ts](file:///c:/vscode/stim/stim-portfolio-2/src/db/cli-guard.ts) (`--confirm-production` + hostname printout across `db:migrate`, `db:seed`, `admin:create`), HTTPS Cloudinary normalization across media helpers, `EMAIL_TRANSPORT=mock` production guard, and removed unused exports (`listAllPricingFeaturesForPlan`, `isRemoteImageHost`).
+  - Updated [.env.example](file:///c:/vscode/stim/stim-portfolio-2/.env.example), [README.md](file:///c:/vscode/stim/stim-portfolio-2/README.md), [docs/DEPLOY.md](file:///c:/vscode/stim/stim-portfolio-2/docs/DEPLOY.md), and created [docs/CONTENT-TODO.md](file:///c:/vscode/stim/stim-portfolio-2/docs/CONTENT-TODO.md).
+  - Added unit tests in [tests/unit/production-readiness.test.ts](file:///c:/vscode/stim/stim-portfolio-2/tests/unit/production-readiness.test.ts).
+- **Verified**:
+  - `npm ci` (clean install, `0` prod vulnerabilities in `npm audit --omit=dev`; `4` moderate dev-only via `drizzle-kit`/`esbuild`), `npm run typecheck`, `npm run lint` (`0` warnings), `npm run format:check`, `npm run build` (`40` chunks, `1,465.7 KB` total uncompressed JS/CSS, largest chunk `228.8 KB`).
+  - Vitest (`--fileParallelism=false`): `13` files, `68/68` tests passed.
+  - Playwright (`next start` on `127.0.0.1:3000`): all `12/12` E2E tests passed across `auth.spec.ts`, `admin.spec.ts`, `projects-gallery.spec.ts`, and `home.spec.ts`.
+  - Production headers & Lighthouse (`127.0.0.1:3118/`): `X-Powered-By` absent, `X-Robots-Tag: noindex, nofollow`, `/robots.txt` (`Disallow: /`), empty `/sitemap.xml`, `0` console/CSP errors; Lighthouse `Perf 98 / A11y 100 / BP 96 / SEO 66 (noindex active by default)` (`FCP 1.1 s`, `LCP 1.1 s`, `CLS 0`, `TBT 160 ms`, `SI 2.6 s`).
