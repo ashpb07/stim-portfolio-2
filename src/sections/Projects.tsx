@@ -4,17 +4,19 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProper
 import Link from 'next/link'
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'framer-motion'
 import FadeIn from '@/components/public/FadeIn'
+import ProjectsClosingBlock, {
+  type ClosingGeometryMetrics,
+} from '@/components/public/ProjectsClosingBlock'
 import { buildCloudinaryPortraitSrcSet } from '@/lib/media/transforms'
+import { CLOSING_SPRING } from '@/lib/projects/closing-motion'
 import {
   PROJECTS_CARD_DIMENSIONS,
-  PROJECTS_CLOSING_GHOST_COLOR,
   PROJECTS_EAGER_PREDECODE_LIMIT,
   PROJECTS_SPRING,
   PROJECTS_ZIGZAG_OFFSET_DESKTOP_PX,
   PROJECTS_ZIGZAG_OFFSET_MOBILE_PX,
   clamp01,
   computeCardFocusScrollY,
-  computeClosingGhostTranslateY,
   computeClosingMarginTopPx,
   computeTrackScrollSpec,
   computeTrackTranslateX,
@@ -130,6 +132,7 @@ function ProjectsGallery({ items }: ProjectsProps) {
   const stageRef = useRef<HTMLDivElement>(null)
   const trackListRef = useRef<HTMLUListElement>(null)
   const closingRef = useRef<HTMLDivElement>(null)
+  const lineStageRefs = useRef<Array<HTMLDivElement | null>>([])
   const predecodedRef = useRef(false)
 
   const prefersReduced = Boolean(useReducedMotion())
@@ -147,6 +150,15 @@ function ProjectsGallery({ items }: ProjectsProps) {
     cardPositions: [],
   })
 
+  const closingMetricsRef = useRef<ClosingGeometryMetrics>({
+    closingAbsLeft: 0,
+    closingAbsTop: 0,
+    viewportWidth: 1440,
+    viewportHeight: 900,
+    isMobile: false,
+    lineOffsets: [],
+  })
+
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined
     const mq = window.matchMedia('(max-width: 767px)')
@@ -162,17 +174,12 @@ function ProjectsGallery({ items }: ProjectsProps) {
   const rawProgress = useMotionValue(0)
   const smoothProgress = useSpring(rawProgress, PROJECTS_SPRING)
   const closingRawProgress = useMotionValue(0)
-  const closingSmoothProgress = useSpring(closingRawProgress, PROJECTS_SPRING)
+  const closingSmoothProgress = useSpring(closingRawProgress, CLOSING_SPRING)
 
   const trackTransform = useTransform(smoothProgress, (p) => {
     const { maxTranslateX, holdFraction } = metricsRef.current
     const x = computeTrackTranslateX(p, maxTranslateX, holdFraction)
     return `translate3d(${x.toFixed(2)}px, 0px, 0)`
-  })
-
-  const closingGhostTransform = useTransform(closingSmoothProgress, (p) => {
-    const y = computeClosingGhostTranslateY(p, metricsRef.current.viewportHeight)
-    return `translate3d(0px, ${y.toFixed(2)}px, 0)`
   })
 
   // Precompute all layout metrics on mount & ResizeObserver; scroll loop reads cached numbers only
@@ -205,7 +212,10 @@ function ProjectsGallery({ items }: ProjectsProps) {
           viewportWidth,
           viewportHeight: vh,
         })
-        containerEl.style.height = `${spec.containerHeightPx}px`
+        const nextHeight = `${spec.containerHeightPx}px`
+        if (containerEl.style.height !== nextHeight) {
+          containerEl.style.height = nextHeight
+        }
 
         const containerRect = containerEl.getBoundingClientRect()
         const cardElements = Array.from(listEl.children) as HTMLElement[]
@@ -236,15 +246,36 @@ function ProjectsGallery({ items }: ProjectsProps) {
             cardHeight,
             zigzagOffsetPx,
           })
-          closingEl.style.marginTop = `${marginTopPx}px`
-        } else {
+          const nextMarginTop = `${marginTopPx}px`
+          if (closingEl.style.marginTop !== nextMarginTop) {
+            closingEl.style.marginTop = nextMarginTop
+          }
+        } else if (closingEl.style.marginTop !== '') {
           closingEl.style.marginTop = ''
         }
 
         const closingRect = closingEl.getBoundingClientRect()
         const absTop = closingRect.top + sy
+        const absLeft = closingRect.left + window.scrollX
         metricsRef.current.closingStartY = absTop - vh
         metricsRef.current.closingSpanPx = Math.max(1, closingRect.height + vh)
+
+        const vw = window.innerWidth || 1440
+        const lineOffsets = lineStageRefs.current.map((stageEl) => {
+          if (!stageEl) return { left: 0, top: 0 }
+          const motionEl = stageEl.parentElement
+          const left = (closingEl.clientWidth - stageEl.offsetWidth) / 2
+          const top = motionEl ? motionEl.offsetTop : 0
+          return { left, top }
+        })
+        closingMetricsRef.current = {
+          closingAbsLeft: absLeft,
+          closingAbsTop: absTop,
+          viewportWidth: vw,
+          viewportHeight: vh,
+          isMobile: vw < 768,
+          lineOffsets,
+        }
       }
 
       updateProgressFromScroll()
@@ -257,12 +288,20 @@ function ProjectsGallery({ items }: ProjectsProps) {
     if (trackListRef.current) resizeObserver?.observe(trackListRef.current)
     if (stageRef.current) resizeObserver?.observe(stageRef.current)
     if (closingRef.current) resizeObserver?.observe(closingRef.current)
-    if (document.body) resizeObserver?.observe(document.body)
+    if (sectionRef.current) resizeObserver?.observe(sectionRef.current)
+
+    let cancelled = false
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!cancelled) measureGeometry()
+      })
+    }
 
     window.addEventListener('resize', measureGeometry, { passive: true })
     window.addEventListener('scroll', updateProgressFromScroll, { passive: true })
 
     return () => {
+      cancelled = true
       resizeObserver?.disconnect()
       window.removeEventListener('resize', measureGeometry)
       window.removeEventListener('scroll', updateProgressFromScroll)
@@ -279,6 +318,11 @@ function ProjectsGallery({ items }: ProjectsProps) {
         for (const entry of entries) {
           if (entry.target === sectionEl) {
             sectionEl.setAttribute('data-active', entry.isIntersecting ? 'true' : 'false')
+          } else if (entry.target === trackContainerRef.current) {
+            trackContainerRef.current.setAttribute(
+              'data-track-active',
+              entry.isIntersecting ? 'true' : 'false'
+            )
           } else if (entry.target === closingRef.current) {
             closingRef.current.setAttribute(
               'data-closing-active',
@@ -290,6 +334,9 @@ function ProjectsGallery({ items }: ProjectsProps) {
       { rootMargin: '240px 0px' }
     )
     activeObserver.observe(sectionEl)
+    if (trackContainerRef.current) {
+      activeObserver.observe(trackContainerRef.current)
+    }
     if (closingRef.current) {
       activeObserver.observe(closingRef.current)
     }
@@ -409,6 +456,7 @@ function ProjectsGallery({ items }: ProjectsProps) {
         <div
           ref={trackContainerRef}
           className="projects-track-container"
+          data-track-active="false"
           style={
             {
               '--projects-fallback-cards': items.length,
@@ -464,35 +512,13 @@ function ProjectsGallery({ items }: ProjectsProps) {
       )}
 
       {/* Closing block immediately following the stage with zero dead gap */}
-      <div
-        ref={closingRef}
-        className="projects-closing-block"
-        data-closing-active="false"
-        style={
-          {
-            '--projects-closing-ghost-color': PROJECTS_CLOSING_GHOST_COLOR,
-          } as CSSProperties
-        }
-      >
-        <motion.div
-          className="projects-closing-ghost"
-          aria-hidden="true"
-          style={prefersReduced ? undefined : { transform: closingGhostTransform }}
-        >
-          <span className="projects-closing-ghost-line">OUR</span>
-          <span className="projects-closing-ghost-line">WORK</span>
-          <span className="projects-closing-ghost-line">PROJECTS</span>
-        </motion.div>
-
-        <div className="projects-closing-links">
-          <Link href="/projects" className="projects-closing-link">
-            All Case Studies →
-          </Link>
-          <a href="#contact" className="projects-closing-link">
-            Start a Project →
-          </a>
-        </div>
-      </div>
+      <ProjectsClosingBlock
+        closingRef={closingRef}
+        smoothProgress={closingSmoothProgress}
+        prefersReduced={prefersReduced}
+        closingMetricsRef={closingMetricsRef}
+        lineStageRefs={lineStageRefs}
+      />
     </section>
   )
 }

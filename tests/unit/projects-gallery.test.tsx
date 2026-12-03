@@ -2,6 +2,20 @@ import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import Projects from '@/sections/Projects'
 import {
+  CLOSING_GHOST_FILL_COLOR,
+  CLOSING_GHOST_STROKE_COLOR,
+  CLOSING_LINE_X_DESKTOP_VW,
+  CLOSING_LINE_X_MOBILE_VW,
+  CLOSING_SCALE_END,
+  CLOSING_SCALE_START,
+  CLOSING_SKEW_END_DEG,
+  CLOSING_SKEW_START_DEG,
+  CLOSING_SWEEP_END_PCT,
+  CLOSING_SWEEP_START_PCT,
+  evaluateClosingLineMotion,
+  evaluateClosingLinksMotion,
+} from '@/lib/projects/closing-motion'
+import {
   PROJECTS_CARD_DIMENSIONS,
   PROJECTS_CARD_POLYGON_VARIANTS,
   PROJECTS_CARD_SURFACES,
@@ -202,35 +216,80 @@ describe('Projects horizontal gallery helpers and component', () => {
     expect(devPreview![0]!.media[0]!.asset.url).toMatch(/^data:image\/svg\+xml/)
   })
 
-  it('renders closing block for 1+ projects with visible color token, upward parallax range, and keyboard-accessible links', () => {
+  it('renders closing block for 1+ projects with dim/outlined SVG masks, staggered sweeps, opposing line math, and keyboard-accessible links', () => {
     expect(PROJECTS_CLOSING_GHOST_ALPHA).toBeGreaterThanOrEqual(0.07)
     expect(PROJECTS_CLOSING_GHOST_ALPHA).toBeLessThanOrEqual(0.14)
     expect(PROJECTS_CLOSING_GHOST_COLOR).toBe('rgba(255, 255, 255, 0.11)')
     expect(PROJECTS_CLOSING_PARALLAX_START_VH).toBe(18)
     expect(PROJECTS_CLOSING_PARALLAX_END_VH).toBe(-12)
 
-    // Upward translation as scroll progresses 0 -> 0.5 -> 1
+    expect(CLOSING_GHOST_FILL_COLOR).toBe('rgba(255, 255, 255, 0.10)')
+    expect(CLOSING_GHOST_STROKE_COLOR).toBe('rgba(255, 255, 255, 0.22)')
+
+    // Upward translation helper stays intact
     const y0 = computeClosingGhostTranslateY(0, 900)
     const y50 = computeClosingGhostTranslateY(0.5, 900)
     const y100 = computeClosingGhostTranslateY(1, 900)
     expect(y0).toBeCloseTo(162, 2)
     expect(y50).toBeCloseTo(27, 2)
     expect(y100).toBeCloseTo(-108, 2)
-    expect(y0).toBeGreaterThan(y50)
-    expect(y50).toBeGreaterThan(y100)
+
+    // Opposing line offsets (+14vw -> 0 -> -14vw alternating across 3 lines, +/-6vw mobile)
+    const l0Start = evaluateClosingLineMotion(0, 0, 1440, 900, false)
+    const l1Start = evaluateClosingLineMotion(1, 0, 1440, 900, false)
+    const l2Start = evaluateClosingLineMotion(2, 0, 1440, 900, false)
+    const desktopAmp = (CLOSING_LINE_X_DESKTOP_VW / 100) * 1440
+    expect(l0Start.xPx).toBeCloseTo(desktopAmp, 2)
+    expect(l1Start.xPx).toBeCloseTo(-desktopAmp, 2)
+    expect(l2Start.xPx).toBeCloseTo(desktopAmp, 2)
+    expect(l0Start.yPx).toBeGreaterThan(l1Start.yPx)
+    expect(l1Start.yPx).toBeGreaterThan(l2Start.yPx)
+    expect(l0Start.skewDeg).toBeCloseTo(CLOSING_SKEW_START_DEG, 2)
+    expect(l0Start.scale).toBeCloseTo(CLOSING_SCALE_START, 3)
+    expect(l0Start.sweepTranslatePct).toBeCloseTo(CLOSING_SWEEP_START_PCT, 2)
+
+    const l0Mid = evaluateClosingLineMotion(0, 0.5, 1440, 900, false)
+    const l1Mid = evaluateClosingLineMotion(1, 0.5, 1440, 900, false)
+    expect(l0Mid.xPx).toBeCloseTo(0, 2)
+    expect(l1Mid.xPx).toBeCloseTo(0, 2)
+    // Line 0 sweeps ahead of Line 1 and Line 2 at midpoint
+    const l2Mid = evaluateClosingLineMotion(2, 0.5, 1440, 900, false)
+    expect(l0Mid.sweepTranslatePct).toBeGreaterThan(l1Mid.sweepTranslatePct)
+    expect(l1Mid.sweepTranslatePct).toBeGreaterThan(l2Mid.sweepTranslatePct)
+
+    const l0End = evaluateClosingLineMotion(0, 1, 1440, 900, false)
+    const l1End = evaluateClosingLineMotion(1, 1, 1440, 900, false)
+    expect(l0End.xPx).toBeCloseTo(-desktopAmp, 2)
+    expect(l1End.xPx).toBeCloseTo(desktopAmp, 2)
+    expect(l0End.skewDeg).toBeCloseTo(CLOSING_SKEW_END_DEG, 2)
+    expect(l0End.scale).toBeCloseTo(CLOSING_SCALE_END, 3)
+    expect(l0End.sweepTranslatePct).toBeCloseTo(CLOSING_SWEEP_END_PCT, 2)
+    expect(l0End.opacity).toBe(1)
+
+    const mobileStart = evaluateClosingLineMotion(0, 0, 360, 800, true)
+    expect(mobileStart.xPx).toBeCloseTo((CLOSING_LINE_X_MOBILE_VW / 100) * 360, 2)
+
+    const linksStart = evaluateClosingLinksMotion(0)
+    const linksEnd = evaluateClosingLinksMotion(1)
+    expect(linksStart.opacity).toBe(0)
+    expect(linksStart.yPx).toBe(24)
+    expect(linksEnd.opacity).toBe(1)
+    expect(linksEnd.yPx).toBe(0)
 
     const { container } = render(<Projects items={[makeProject(0)]} />)
     const closingBlock = container.querySelector('.projects-closing-block') as HTMLElement | null
     expect(closingBlock).not.toBeNull()
-    expect(closingBlock?.style.getPropertyValue('--projects-closing-ghost-color')).toBe(
-      'rgba(255, 255, 255, 0.11)'
-    )
 
     const ghost = closingBlock?.querySelector('.projects-closing-ghost')
     expect(ghost).toHaveAttribute('aria-hidden', 'true')
-    expect(ghost?.textContent).toContain('OUR')
-    expect(ghost?.textContent).toContain('WORK')
-    expect(ghost?.textContent).toContain('PROJECTS')
+    const svgTexts = closingBlock?.querySelectorAll('.projects-closing-defs-svg text')
+    expect(svgTexts).toHaveLength(3)
+    expect(closingBlock?.textContent).toContain('OUR')
+    expect(closingBlock?.textContent).toContain('WORK')
+    expect(closingBlock?.textContent).toContain('PROJECTS')
+
+    expect(closingBlock?.querySelectorAll('.projects-closing-line-base use')).toHaveLength(3)
+    expect(closingBlock?.querySelectorAll('.projects-closing-sweep-layer')).toHaveLength(3)
 
     const caseStudiesLink = closingBlock?.querySelector<HTMLAnchorElement>('a[href="/projects"]')
     const startProjectLink = closingBlock?.querySelector<HTMLAnchorElement>('a[href="#contact"]')

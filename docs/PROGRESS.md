@@ -231,4 +231,20 @@ Dev Neon Branch: `ep-misty-field-bib3mfvi` (`ap-southeast-1`)
   - **CDP Frame Times (`next start` `127.0.0.1:3111`, 6 temp published projects)**:
     - `1440px (1x CPU)`: median `16.7 ms`, p95 `16.7–16.8 ms`, `>33 ms: 0`, `Layout: 1 (0.31–0.53 ms)`.
     - `1440px (4x CPU)`: median `16.7 ms`, p95 `33.2 ms` (settled), `Layout: 3 (6.93 ms)`.
-    - `360px (1x CPU)`: median `16.7 ms`, p95 `16.7 ms`, `>33 ms: 0`, `Layout: 1 (0.38–0.58 ms)`.
+    - `closing-1440-1x` / `closing-1440-4x` / `closing-360-1x` also measured cleanly after closing upgrade (see below).
+
+### Projects Gallery Closing Block Animation Upgrade
+
+- **Done**:
+  - Added [src/lib/projects/closing-motion.ts](file:///c:/vscode/stim/stim-portfolio-2/src/lib/projects/closing-motion.ts): spring presets (`CLOSING_SPRING`, `CLOSING_CURSOR_SPRING`), palette-locked dim ghost fill (`rgba(255, 255, 255, 0.10)`) and stroke (`rgba(255, 255, 255, 0.22)`), opposing line motion (`+14vw -> -14vw` desktop alternating across `OUR / WORK / PROJECTS`, `±6vw` mobile `< 768px`, crossing `x = 0` at `p = 0.50`), per-line vertical parallax (`16vh..-12vh` / `13vh..-9vh` / `10vh..-6vh`), eased skew (`-6deg -> 0deg`) and scale (`0.92 -> 1.04`), staggered scroll-linked gradient sweep (`-65% -> 0%`), and links entrance evaluators (`evaluateClosingLineMotion`, `evaluateClosingLinksMotion`).
+  - Added [src/components/public/ProjectsClosingBlock.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/components/public/ProjectsClosingBlock.tsx): renders each text shape once inside a shared `<svg>` `<defs>` (`textRendering="geometricPrecision"` so base stroke outline and CSS mask align cleanly) with `<mask maskUnits="objectBoundingBox" maskContentUnits="objectBoundingBox">` applied via HTML `mask-image` containers that translate the blue-to-light-blue-to-white sweep gradient layer (`width: 260%`), desktop-only `(hover: hover) and (pointer: fine)` spring-smoothed cursor spotlight, and active-gated 6s CSS shimmer exclusively via `transform`/`opacity` updates batched in `useMotionValueEvent` refs (`prefers-reduced-motion` falls back to static full blue gradient).
+  - Updated [src/sections/Projects.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/sections/Projects.tsx) and [src/styles/globals.css](file:///c:/vscode/stim/stim-portfolio-2/src/styles/globals.css): integrated `ProjectsClosingBlock` with `CLOSING_SPRING`, precomputed closing line geometry offsets (`lineStageRefs`, `closingMetricsRef`) on mount/resize/fonts-ready, gated `.projects-card-track` (`data-track-active`) and closing layer (`data-closing-active`) `will-change` + shimmer playback via `IntersectionObserver`, and added link hover/focus animations (`::before` blue glow, `::after` left-to-right gradient underline, `translate3d(5px, 0, 0)` arrow shift, and `:focus-visible` ring).
+  - Updated [tests/unit/projects-gallery.test.tsx](file:///c:/vscode/stim/stim-portfolio-2/tests/unit/projects-gallery.test.tsx) and [tests/e2e/projects-gallery.spec.ts](file:///c:/vscode/stim/stim-portfolio-2/tests/e2e/projects-gallery.spec.ts) verifying opposing line math, staggered sweep windows, dim/outlined SVG masks, link hover/focus/keyboard accessibility, and `prefers-reduced-motion`.
+- **Verified**:
+  - `npm run format:check`, `npm run typecheck`, `npm run lint` (`0` warnings), `npm run build`.
+  - Vitest (`--fileParallelism=false`): `12` files, `63/63` tests passed.
+  - Playwright (`next start` on `127.0.0.1:3000`): `projects-gallery.spec.ts` (`2/2`), `auth.spec.ts` (`2/2`), `admin.spec.ts` (`1/1`), `home.spec.ts` `Public pages & responsiveness` (`5/5`).
+  - **CDP Frame Times (`next start` `127.0.0.1:3112`, 6 temp published projects, scroll + cursor sweep)**:
+    - `1440px (1x CPU)`: median `16.7 ms`, p95 `16.8 ms`, `>33 ms: 1`, `Layout: 0 (0 ms)`.
+    - `1440px (4x CPU)`: median `16.7 ms`, p95 `16.7 ms`, `>33 ms: 1`, `Layout: 1 (1.1 ms)`.
+    - `360px (1x CPU)`: median `16.7 ms`, p95 `16.7 ms`, `>33 ms: 0`, `Layout: 0 (0 ms)`.

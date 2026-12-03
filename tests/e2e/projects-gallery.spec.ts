@@ -190,21 +190,20 @@ test.describe('Projects horizontal card gallery', () => {
       const stageTopAfter = await stage.evaluate((el) => el.getBoundingClientRect().top)
       expect(stageTopAfter).toBeLessThan(-100)
 
-      // Closing block checks: visible ghost color token, compact height, no dead gap, upward parallax & reverse
+      // Closing block checks: dim/outline base, z-order above ghost, opposing lines & light sweep
       const closingMetrics = await page.evaluate(() => {
         const block = document.querySelector('#projects .projects-closing-block')
         const ghost = document.querySelector('#projects .projects-closing-ghost')
-        const ghostLine = document.querySelector('#projects .projects-closing-ghost-line')
+        const baseUse = document.querySelector('#projects .projects-closing-line-base use')
         const linksWrap = document.querySelector('#projects .projects-closing-links')
         const links = Array.from(document.querySelectorAll('#projects .projects-closing-link'))
         const blockCs = block ? getComputedStyle(block) : null
         const ghostCs = ghost ? getComputedStyle(ghost) : null
-        const lineCs = ghostLine ? getComputedStyle(ghostLine) : null
         const linksCs = linksWrap ? getComputedStyle(linksWrap) : null
         return {
           blockHeight: block ? block.getBoundingClientRect().height : 0,
-          ghostColor: lineCs?.color ?? '',
-          ghostOpacity: Number(ghostCs?.opacity ?? 0),
+          baseFill: baseUse?.getAttribute('fill') ?? '',
+          baseStroke: baseUse?.getAttribute('stroke') ?? '',
           ghostZ: Number(ghostCs?.zIndex === 'auto' ? 0 : ghostCs?.zIndex),
           linksZ: Number(linksCs?.zIndex === 'auto' ? 0 : linksCs?.zIndex),
           blockZ: Number(blockCs?.zIndex === 'auto' ? 0 : blockCs?.zIndex),
@@ -214,8 +213,8 @@ test.describe('Projects horizontal card gallery', () => {
       })
 
       expect(closingMetrics.blockHeight).toBeLessThanOrEqual(900 * 0.9)
-      expect(closingMetrics.ghostColor).toContain('0.11')
-      expect(closingMetrics.ghostOpacity).toBe(1)
+      expect(closingMetrics.baseFill).toContain('0.10')
+      expect(closingMetrics.baseStroke).toContain('0.22')
       expect(closingMetrics.linksZ).toBeGreaterThan(closingMetrics.ghostZ)
       expect(closingMetrics.leftLinkRect).not.toBeNull()
       expect(closingMetrics.rightLinkRect).not.toBeNull()
@@ -223,56 +222,75 @@ test.describe('Projects horizontal card gallery', () => {
         expect(closingMetrics.leftLinkRect.x).toBeLessThan(closingMetrics.rightLinkRect.x)
       }
 
-      // Scroll through closing block (0% -> 50% -> 100% -> back to 0%) and verify upward parallax & reverse
+      // Scroll through closing block (0% -> 50% -> 100% -> back to 0%) and verify opposing line X, sweep progress & reverse
       const closingRange = await page.evaluate(() => {
         const block = document.querySelector('#projects .projects-closing-block')
         if (!block) return { startY: 0, endY: 0 }
         const r = block.getBoundingClientRect()
         const absTop = r.top + window.scrollY
         return {
-          startY: Math.max(0, absTop - window.innerHeight),
-          endY: absTop + r.height - window.innerHeight * 0.1,
+          startY: Math.max(0, absTop - window.innerHeight + 60),
+          endY: absTop + r.height - window.innerHeight * 0.05,
         }
       })
-      const getGhostY = () =>
-        closingBlock.locator('.projects-closing-ghost').evaluate((el) => {
-          const tf = getComputedStyle(el).transform
-          if (!tf || tf === 'none') return 0
-          return new DOMMatrixReadOnly(tf).m42
+      const readLineTransforms = () =>
+        closingBlock.evaluate((blockEl) => {
+          const lines = Array.from(blockEl.querySelectorAll('.projects-closing-line-motion'))
+          const sweeps = Array.from(blockEl.querySelectorAll('.projects-closing-sweep-layer'))
+          const parseTx = (el: Element | undefined) => {
+            if (!el) return { x: 0, y: 0 }
+            const tf = getComputedStyle(el).transform
+            if (!tf || tf === 'none') return { x: 0, y: 0 }
+            const m = new DOMMatrixReadOnly(tf)
+            return { x: m.m41, y: m.m42 }
+          }
+          return {
+            lines: lines.map((l) => parseTx(l)),
+            sweeps: sweeps.map((s) => parseTx(s)),
+          }
         })
 
       await page.evaluate(
         (y) => window.scrollTo({ top: y, behavior: 'instant' }),
         closingRange.startY
       )
-      await page.waitForTimeout(700)
-      const ghostY0 = await getGhostY()
+      await page.waitForTimeout(750)
+      const state0 = await readLineTransforms()
 
       await page.evaluate(
         (y) => window.scrollTo({ top: y, behavior: 'instant' }),
         (closingRange.startY + closingRange.endY) * 0.5
       )
-      await page.waitForTimeout(700)
-      const ghostY50 = await getGhostY()
+      await page.waitForTimeout(750)
+      const state50 = await readLineTransforms()
 
       await page.evaluate(
         (y) => window.scrollTo({ top: y, behavior: 'instant' }),
         closingRange.endY
       )
-      await page.waitForTimeout(700)
-      const ghostY100 = await getGhostY()
+      await page.waitForTimeout(750)
+      const state100 = await readLineTransforms()
 
-      expect(ghostY0).toBeGreaterThan(ghostY50 + 20)
-      expect(ghostY50).toBeGreaterThan(ghostY100 + 20)
+      // Opposing horizontal motion: line 0 & 2 move right->left, line 1 moves left->right
+      expect(state0.lines[0]!.x).toBeGreaterThan(state50.lines[0]!.x + 40)
+      expect(state50.lines[0]!.x).toBeGreaterThan(state100.lines[0]!.x + 40)
+      expect(state0.lines[1]!.x).toBeLessThan(state50.lines[1]!.x - 40)
+      expect(state50.lines[1]!.x).toBeLessThan(state100.lines[1]!.x - 40)
+      expect(state0.lines[2]!.x).toBeGreaterThan(state50.lines[2]!.x + 40)
 
-      // Reverse scroll back up restores higher ghost Y
+      // Sweep moves from negative X toward 0px (fully lit)
+      expect(state0.sweeps[0]!.x).toBeLessThan(-100)
+      expect(Math.abs(state100.sweeps[0]!.x)).toBeLessThan(25)
+      expect(Math.abs(state100.sweeps[2]!.x)).toBeLessThan(35)
+
+      // Reverse scroll restores initial opposing offsets
       await page.evaluate(
         (y) => window.scrollTo({ top: y, behavior: 'instant' }),
         closingRange.startY
       )
-      await page.waitForTimeout(700)
-      const ghostYReverse = await getGhostY()
-      expect(ghostYReverse).toBeGreaterThan(ghostY50 + 10)
+      await page.waitForTimeout(750)
+      const stateReverse = await readLineTransforms()
+      expect(stateReverse.lines[0]!.x).toBeGreaterThan(state50.lines[0]!.x + 30)
 
       // Keyboard reachability for closing links
       const closingCaseStudyLink = closingBlock.getByRole('link', { name: /All Case Studies/i })
@@ -405,7 +423,7 @@ test.describe('Projects horizontal card gallery', () => {
         Math.abs(mobileClosingLinkRects[0]!.y - mobileClosingLinkRects[1]!.y)
       ).toBeLessThanOrEqual(4)
 
-      // 3. Reduced motion: no pin and no slide, native scroll-snap strip, static ghost text
+      // 3. Reduced motion: no pin and no slide, native scroll-snap strip, static lit gradient text
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.setViewportSize({ width: 1440, height: 900 })
       await page.goto('/')
@@ -416,10 +434,13 @@ test.describe('Projects horizontal card gallery', () => {
         .locator('.projects-reduced-strip')
         .evaluate((el) => getComputedStyle(el).scrollSnapType)
       expect(snapType).toContain('x')
-      const reducedGhostTf = await reducedSection
-        .locator('.projects-closing-ghost')
+      await expect(reducedSection.locator('.projects-closing-lit-static')).toHaveCount(3)
+      await expect(reducedSection.locator('.projects-closing-sweep-layer')).toHaveCount(0)
+      const reducedLineTf = await reducedSection
+        .locator('.projects-closing-line-motion')
+        .first()
         .evaluate((el) => getComputedStyle(el).transform)
-      expect(reducedGhostTf).toBe('none')
+      expect(reducedLineTf).toBe('none')
     } finally {
       await db.delete(projects).where(inArray(projects.id, createdProjectIds))
       await db.delete(media).where(eq(media.id, tempMediaId))
