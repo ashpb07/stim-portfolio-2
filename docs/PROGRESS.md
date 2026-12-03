@@ -263,3 +263,12 @@ Dev Neon Branch: `ep-misty-field-bib3mfvi` (`ap-southeast-1`)
   - Vitest (`--fileParallelism=false`): `13` files, `68/68` tests passed.
   - Playwright (`next start` on `127.0.0.1:3000`): all `12/12` E2E tests passed across `auth.spec.ts`, `admin.spec.ts`, `projects-gallery.spec.ts`, and `home.spec.ts`.
   - Production headers & Lighthouse (`127.0.0.1:3118/`): `X-Powered-By` absent, `X-Robots-Tag: noindex, nofollow`, `/robots.txt` (`Disallow: /`), empty `/sitemap.xml`, `0` console/CSP errors; Lighthouse `Perf 98 / A11y 100 / BP 96 / SEO 66 (noindex active by default)` (`FCP 1.1 s`, `LCP 1.1 s`, `CLS 0`, `TBT 160 ms`, `SI 2.6 s`).
+
+### Company-Grade README, Screenshots & `SECURITY.md`
+
+- **Done**:
+  - Replaced [README.md](file:///c:/vscode/stim/stim-portfolio-2/README.md) (`357` lines) following the full section structure with light/dark theme-aware `<picture>` brand header and footer using `public/brand/generated/wordmark-tagline-light.png` (`19,684` B) and `public/brand/generated/wordmark-tagline.png` (`22,841` B), true shields.io badges (`package.json` versions + static workflow link badge), verified architecture Mermaid diagram, collapsible project tree & `.env.example`-matched env reference, exact `package.json` script table, testing/security/roadmap/contributing guides, and proprietary notice.
+  - Added [SECURITY.md](file:///c:/vscode/stim/stim-portfolio-2/SECURITY.md) configuring GitHub Security Advisories as the private disclosure path until a dedicated security contact email is confirmed.
+  - Captured `7` sanitized `1440×900` WebP screenshots against `next start` into `docs/images/` (`hero.webp` `30,988` B, `services.webp` `37,852` B, `process-timeline.webp` `26,300` B, `products-collage.webp` `19,238` B, `projects-gallery.webp` `16,506` B, `admin-dashboard.webp` `68,390` B, `lead-inbox.webp` `33,358` B; `232,632` B total; temporary sample DB records reverted cleanly).
+- **Verified**:
+  - Link/anchor/script/env-table/secret-leak verification script (`0` broken targets, `0` leaked `.env.local` values/cloud names/personal emails), visual light & dark `<picture>` rendering in headless Chromium (`0` broken images), `npm run format:check`, `npm run typecheck`, `npm run lint`, `npx vitest run --fileParallelism=false` (`13` files, `68/68`), and `npm run build`.
