@@ -45,7 +45,7 @@ function ProjectCard({ p, index, total }: { p: PublicProject; index: number; tot
               className="display"
               style={{
                 fontSize: 'clamp(2rem,5.5vw,80px)',
-                color: 'rgba(255,255,255,0.16)',
+                color: 'rgba(255,255,255,0.42)',
                 lineHeight: 1,
               }}
             >

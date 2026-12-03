@@ -1,8 +1,7 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import type { CSSProperties, ReactNode } from 'react'
-import { motion, useReducedMotion } from 'framer-motion'
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { useReducedMotion } from 'framer-motion'
 
 interface FadeInProps {
   children: ReactNode
@@ -24,19 +23,20 @@ export default function FadeIn({
   className = '',
 }: FadeInProps) {
   const ref = useRef<HTMLDivElement>(null)
-  const [vis, setVis] = useState(false)
   const prefersReduced = useReducedMotion()
 
   useEffect(() => {
-    if (prefersReduced) {
-      return
-    }
     const el = ref.current
-    if (!el) return
+    if (!el) return undefined
+    if (prefersReduced || typeof IntersectionObserver === 'undefined') {
+      el.setAttribute('data-fade', 'shown')
+      return undefined
+    }
+
     const obs = new IntersectionObserver(
       ([entry]) => {
         if (entry?.isIntersecting) {
-          setVis(true)
+          el.setAttribute('data-fade', 'shown')
           obs.disconnect()
         }
       },
@@ -46,16 +46,22 @@ export default function FadeIn({
     return () => obs.disconnect()
   }, [prefersReduced])
 
+  const cssVars = {
+    '--fade-x': `${x}px`,
+    '--fade-y': `${y}px`,
+    '--fade-dur': `${duration}s`,
+    '--fade-delay': `${delay}s`,
+    ...style,
+  } as CSSProperties
+
   return (
-    <motion.div
+    <div
       ref={ref}
-      className={className}
-      style={style}
-      initial={prefersReduced ? false : { opacity: 0, y, x }}
-      animate={vis || prefersReduced ? { opacity: 1, y: 0, x: 0 } : {}}
-      transition={prefersReduced ? { duration: 0 } : { duration, delay, ease: [0.22, 1, 0.36, 1] }}
+      className={className ? `fade-in-reveal ${className}` : 'fade-in-reveal'}
+      data-fade={prefersReduced ? 'shown' : 'wait'}
+      style={cssVars}
     >
       {children}
-    </motion.div>
+    </div>
   )
 }

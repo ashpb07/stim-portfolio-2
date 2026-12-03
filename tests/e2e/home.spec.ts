@@ -28,8 +28,8 @@ test.describe('Public pages & responsiveness', () => {
     await expect(page.getByLabel(/stim solutions penguin mascot/i)).toHaveCount(0)
     await expect(page.locator('.ticker-wrap')).toHaveCount(0)
 
-    // Verify smooth anchor navigation (#services) still scrolls cleanly
-    await page.getByRole('link', { name: /explore services/i }).click()
+    // Verify smooth anchor navigation (#services or #projects) still scrolls cleanly via Lenis
+    await page.getByRole('link', { name: /explore services|view work/i }).click()
     await expect
       .poll(async () => page.evaluate(() => window.scrollY), { timeout: 3000 })
       .toBeGreaterThan(200)
@@ -42,7 +42,9 @@ test.describe('Public pages & responsiveness', () => {
 
     await page.goto('/projects')
     await expect(page.getByRole('heading', { name: 'Case Studies', exact: true })).toBeVisible()
-    await expect(page.getByRole('heading', { name: /case studies coming soon/i })).toBeVisible()
+    const comingSoonHeading = page.getByRole('heading', { name: /case studies coming soon/i })
+    const publishedCaseStudyLink = page.locator('a[href^="/projects/"]').first()
+    await expect(comingSoonHeading.or(publishedCaseStudyLink)).toBeVisible()
 
     await page.goto('/projects/non-existent-project-slug')
     await expect(page.getByRole('heading', { name: /project not found/i })).toBeVisible()
@@ -569,6 +571,9 @@ test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () 
       await expect(page).toHaveURL(/\/admin/)
 
       await page.goto('/admin/projects')
+      expect(await page.evaluate(() => document.documentElement.classList.contains('lenis'))).toBe(
+        false
+      )
       await page.getByRole('button', { name: /\+ New Project/i }).click()
       await page.locator('#proj-title').fill('E2E Collage Showcase')
       await page.locator('#proj-cat').fill('Product Platform')

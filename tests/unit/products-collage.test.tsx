@@ -3,8 +3,12 @@ import { render, screen } from '@testing-library/react'
 import ProductsCollage from '@/sections/ProductsCollage'
 import {
   PRODUCTS_COLUMN_SPECS,
+  PRODUCTS_FLANK_SCALE_START,
+  PRODUCTS_HEADING_OFFSET_PX,
+  PRODUCTS_SCROLL_TRACK_DESKTOP_VH,
   assignCollageSlots,
   evaluateCollageStageState,
+  smootherstep,
 } from '@/lib/products/collage-motion'
 import { buildCloudinaryPortraitSrcSet } from '@/lib/media/transforms'
 import { ctaHrefSchema, siteSettingsInputSchema } from '@/lib/validation/cms'
@@ -48,18 +52,23 @@ describe('ProductsCollage animation mapping, responsive slots & validation', () 
   })
 
   it('maps scroll progress cleanly from Wall (0%) through Flank (100%)', () => {
+    expect(PRODUCTS_SCROLL_TRACK_DESKTOP_VH).toBe(320)
+    expect(smootherstep(0)).toBe(0)
+    expect(smootherstep(0.5)).toBe(0.5)
+    expect(smootherstep(1)).toBe(1)
+
     const start = evaluateCollageStageState(0)
     const mid = evaluateCollageStageState(0.5)
     const end = evaluateCollageStageState(1)
 
     expect(start.centerOpacity).toBeCloseTo(1, 3)
-    expect(start.headingY).toBeCloseTo(38, 1)
-    expect(start.flankScale).toBeCloseTo(0.9, 3)
+    expect(start.headingY).toBeCloseTo(PRODUCTS_HEADING_OFFSET_PX, 1)
+    expect(start.flankScale).toBeCloseTo(PRODUCTS_FLANK_SCALE_START, 3)
 
     expect(mid.centerOpacity).toBeGreaterThan(0)
     expect(mid.centerOpacity).toBeLessThan(1)
     expect(mid.headingY).toBeLessThan(start.headingY)
-    expect(mid.flankScale).toBeGreaterThan(0.9)
+    expect(mid.flankScale).toBeGreaterThan(PRODUCTS_FLANK_SCALE_START)
     expect(mid.flankScale).toBeLessThan(1)
 
     expect(end.centerOpacity).toBeCloseTo(0, 3)

@@ -3,11 +3,9 @@
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import Link from 'next/link'
 import {
-  cubicBezier,
   motion,
   useMotionValue,
   useReducedMotion,
-  useScroll,
   useSpring,
   useTransform,
   type MotionValue,
@@ -16,16 +14,18 @@ import { ArrowRight } from 'lucide-react'
 import { buildCloudinaryPortraitSrcSet } from '@/lib/media/transforms'
 import {
   PRODUCTS_COLUMN_SPECS,
+  PRODUCTS_FLANK_SCALE_START,
+  PRODUCTS_HEADING_OFFSET_PX,
   PRODUCTS_MOBILE_MAX_IMAGES,
   PRODUCTS_SCROLL_TRACK_DESKTOP_VH,
   PRODUCTS_SPRING,
   assignCollageSlots,
+  clamp01,
+  smootherstep,
   type CollageColumnSpec,
   type ResolvedCollageSlot,
 } from '@/lib/products/collage-motion'
 import type { PublicProductCollageItem } from '@/lib/services/public-content'
-
-const CALM_EASE = cubicBezier(0.22, 1, 0.36, 1)
 
 function sanitizeCtaHref(rawHref: string): string {
   const trimmed = rawHref.trim()
@@ -35,14 +35,18 @@ function sanitizeCtaHref(rawHref: string): string {
 
 interface CollagePhotoCardProps {
   item: PublicProductCollageItem
-  priorityHint?: boolean
 }
 
 const CollagePhotoCardContent = memo(function CollagePhotoCardContent({
   item,
 }: CollagePhotoCardProps) {
-  const { src, srcSet } = useMemo(() => buildCloudinaryPortraitSrcSet(item.url, 360), [item.url])
+  const { src, srcSet, isCloudinary } = useMemo(
+    () => buildCloudinaryPortraitSrcSet(item.url, 360),
+    [item.url]
+  )
   const alt = item.altText.trim() || item.projectTitle
+  const imgWidth = isCloudinary ? 360 : (item.width ?? 360)
+  const imgHeight = isCloudinary ? 480 : (item.height ?? 480)
 
   const media = (
     <>
@@ -52,8 +56,8 @@ const CollagePhotoCardContent = memo(function CollagePhotoCardContent({
         srcSet={srcSet}
         sizes="(max-width: 767px) 42vw, 13vw"
         alt={alt}
-        width={item.width}
-        height={item.height}
+        width={imgWidth}
+        height={imgHeight}
         loading="lazy"
         decoding="async"
         className="products-card-img"
@@ -81,22 +85,7 @@ const CollagePhotoCardContent = memo(function CollagePhotoCardContent({
   return <div className="products-card-frame">{media}</div>
 })
 
-const DesktopSlotCard = memo(function DesktopSlotCard({
-  slot,
-  smoothProgress,
-  instantFlank,
-  shouldWillChange,
-}: {
-  slot: ResolvedCollageSlot
-  smoothProgress: MotionValue<number>
-  instantFlank: boolean
-  shouldWillChange: boolean
-}) {
-  const scale = useTransform(smoothProgress, [0, 0.88], [0.9, 1], { ease: CALM_EASE })
-  const rotate = useTransform(smoothProgress, [0, 0.72], [slot.initialTiltDeg, 0], {
-    ease: CALM_EASE,
-  })
-
+const DesktopSlotCard = memo(function DesktopSlotCard({ slot }: { slot: ResolvedCollageSlot }) {
   if (!slot.item) {
     return (
       <div className="products-card-wrap">
@@ -106,20 +95,9 @@ const DesktopSlotCard = memo(function DesktopSlotCard({
   }
 
   return (
-    <motion.div
-      className="products-card-wrap products-photo-card"
-      style={
-        instantFlank
-          ? { scale: 1, rotate: 0 }
-          : {
-              scale,
-              rotate,
-              willChange: shouldWillChange ? 'transform' : undefined,
-            }
-      }
-    >
+    <div className="products-card-wrap products-photo-card">
       <CollagePhotoCardContent item={slot.item} />
-    </motion.div>
+    </div>
   )
 })
 
@@ -127,33 +105,34 @@ const DesktopCollageColumn = memo(function DesktopCollageColumn({
   colSpec,
   slots,
   smoothProgress,
+  centerOpacity,
   instantFlank,
-  shouldWillChange,
 }: {
   colSpec: CollageColumnSpec
   slots: ResolvedCollageSlot[]
   smoothProgress: MotionValue<number>
+  centerOpacity: MotionValue<number>
   instantFlank: boolean
-  shouldWillChange: boolean
 }) {
-  const y = useTransform(
-    smoothProgress,
-    colSpec.isCenter ? [0.08, 0.73] : [0, 0.92],
-    [colSpec.yStartPx, colSpec.yEndPx],
-    { ease: CALM_EASE }
-  )
-  const centerOpacity = useTransform(smoothProgress, [0.16, 0.62], [1, 0], { ease: CALM_EASE })
+  const colSpan = Math.max(0.01, colSpec.progressEnd - colSpec.progressStart)
 
-  const columnStyle: CSSProperties = instantFlank
-    ? {
-        paddingTop: colSpec.topOffsetPx,
-        transform: `translateY(${colSpec.yEndPx}px)`,
-        opacity: colSpec.isCenter ? 0 : 1,
-        pointerEvents: colSpec.isCenter ? 'none' : undefined,
-      }
-    : {
-        paddingTop: colSpec.topOffsetPx,
-      }
+  // Single combined compositor transform (translate3d + optional flank scale) per column wrapper
+  const colTransform = useTransform(smoothProgress, (p) => {
+    const t = smootherstep((p - colSpec.progressStart) / colSpan)
+    const y = colSpec.yStartPx + (colSpec.yEndPx - colSpec.yStartPx) * t
+    if (colSpec.isCenter) {
+      return `translate3d(0px, ${y.toFixed(2)}px, 0)`
+    }
+    const s = PRODUCTS_FLANK_SCALE_START + (1 - PRODUCTS_FLANK_SCALE_START) * smootherstep(p / 0.92)
+    return `translate3d(0px, ${y.toFixed(2)}px, 0) scale(${s.toFixed(4)})`
+  })
+
+  const staticStyle: CSSProperties = {
+    paddingTop: colSpec.topOffsetPx,
+    transform: `translate3d(0px, ${colSpec.yEndPx}px, 0)`,
+    opacity: colSpec.isCenter ? 0 : 1,
+    pointerEvents: colSpec.isCenter ? 'none' : undefined,
+  }
 
   return (
     <motion.div
@@ -162,23 +141,16 @@ const DesktopCollageColumn = memo(function DesktopCollageColumn({
       aria-hidden={colSpec.isCenter && instantFlank ? true : undefined}
       style={
         instantFlank
-          ? columnStyle
+          ? staticStyle
           : {
               paddingTop: colSpec.topOffsetPx,
-              y,
+              transform: colTransform,
               opacity: colSpec.isCenter ? centerOpacity : 1,
-              willChange: shouldWillChange ? 'transform, opacity' : undefined,
             }
       }
     >
       {slots.map((slot) => (
-        <DesktopSlotCard
-          key={slot.id}
-          slot={slot}
-          smoothProgress={smoothProgress}
-          instantFlank={instantFlank}
-          shouldWillChange={shouldWillChange}
-        />
+        <DesktopSlotCard key={slot.id} slot={slot} />
       ))}
     </motion.div>
   )
@@ -201,52 +173,147 @@ function ProductsCollageTrack({
 }: ProductsCollageProps) {
   const trackRef = useRef<HTMLElement>(null)
   const mobileGridRef = useRef<HTMLDivElement>(null)
+  const predecodedRef = useRef(false)
+  const isMobileRef = useRef(false)
+  const metricsRef = useRef({
+    desktopStartY: 0,
+    desktopSpan: 1,
+    mobileStartY: 0,
+    mobileSpan: 1,
+  })
   const prefersReduced = useReducedMotion()
-  const [isNearViewport, setIsNearViewport] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined
     const mq = window.matchMedia('(max-width: 767px)')
-    const sync = () => setIsMobile(mq.matches)
+    const sync = () => {
+      isMobileRef.current = mq.matches
+      setIsMobile(mq.matches)
+    }
     sync()
     mq.addEventListener('change', sync)
     return () => mq.removeEventListener('change', sync)
   }, [])
 
-  useEffect(() => {
-    const el = trackRef.current
-    if (!el || typeof IntersectionObserver === 'undefined') return undefined
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0]
-        if (entry) setIsNearViewport(entry.isIntersecting)
-      },
-      { rootMargin: '250px 0px' }
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
-
   const instantFlank = Boolean(prefersReduced)
 
-  const { scrollYProgress: desktopRawProgress } = useScroll({
-    target: trackRef,
-    offset: ['start start', 'end end'],
-  })
+  const desktopRawProgress = useMotionValue(0)
   const desktopSmooth = useSpring(desktopRawProgress, PRODUCTS_SPRING)
   const staticFlank = useMotionValue(1)
   const desktopProgress = instantFlank ? staticFlank : desktopSmooth
 
-  const { scrollYProgress: mobileRawProgress } = useScroll({
-    target: mobileGridRef,
-    offset: ['start end', 'end start'],
-  })
+  const mobileRawProgress = useMotionValue(0)
   const mobileSmooth = useSpring(mobileRawProgress, PRODUCTS_SPRING)
-  const mobileLeftY = useTransform(mobileSmooth, [0, 1], [6, -14], { ease: CALM_EASE })
-  const mobileRightY = useTransform(mobileSmooth, [0, 1], [18, -22], { ease: CALM_EASE })
 
-  const headingY = useTransform(desktopProgress, [0.1, 0.6], [38, 0], { ease: CALM_EASE })
+  // Precompute section geometry on mount & resize; scroll loop reads only cached numbers (no getBoundingClientRect)
+  useEffect(() => {
+    if (typeof window === 'undefined' || instantFlank) return undefined
+    const trackEl = trackRef.current
+    if (!trackEl) return undefined
+
+    const updateProgressFromCachedGeometry = () => {
+      const sy = window.scrollY
+      const m = metricsRef.current
+      if (!isMobileRef.current) {
+        desktopRawProgress.set(clamp01((sy - m.desktopStartY) / m.desktopSpan))
+      } else {
+        mobileRawProgress.set(clamp01((sy - m.mobileStartY) / m.mobileSpan))
+      }
+    }
+
+    const measureGeometry = () => {
+      const sy = window.scrollY
+      const vh = window.innerHeight || 900
+      const trackRect = trackEl.getBoundingClientRect()
+      metricsRef.current.desktopStartY = trackRect.top + sy
+      metricsRef.current.desktopSpan = Math.max(1, trackRect.height - vh)
+
+      const mobEl = mobileGridRef.current
+      if (mobEl) {
+        const mobRect = mobEl.getBoundingClientRect()
+        const mobAbsTop = mobRect.top + sy
+        metricsRef.current.mobileStartY = mobAbsTop - vh
+        metricsRef.current.mobileSpan = Math.max(1, mobRect.height + vh)
+      }
+      updateProgressFromCachedGeometry()
+    }
+
+    measureGeometry()
+
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measureGeometry) : null
+    resizeObserver?.observe(trackEl)
+    if (document.body) resizeObserver?.observe(document.body)
+
+    window.addEventListener('resize', measureGeometry, { passive: true })
+    window.addEventListener('scroll', updateProgressFromCachedGeometry, { passive: true })
+
+    return () => {
+      resizeObserver?.disconnect()
+      window.removeEventListener('resize', measureGeometry)
+      window.removeEventListener('scroll', updateProgressFromCachedGeometry)
+    }
+  }, [desktopRawProgress, mobileRawProgress, instantFlank])
+
+  // Gate will-change and pre-decode visible images before entering stage (zero React scroll re-renders)
+  useEffect(() => {
+    const el = trackRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined
+
+    const activeObserver = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0]
+        if (!entry) return
+        el.setAttribute('data-active', entry.isIntersecting ? 'true' : 'false')
+      },
+      { rootMargin: '240px 0px' }
+    )
+    activeObserver.observe(el)
+
+    const predecodeObserver = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting) || predecodedRef.current) return
+        predecodedRef.current = true
+        predecodeObserver.disconnect()
+
+        const selector = isMobile ? '.products-mobile-grid img' : '.products-desktop-grid img'
+        const imgs = el.querySelectorAll<HTMLImageElement>(selector)
+        imgs.forEach((img) => {
+          if (img.loading === 'lazy') img.loading = 'eager'
+          if (typeof img.decode === 'function') {
+            void img.decode().catch(() => {})
+          }
+        })
+      },
+      { rootMargin: '1200px 0px' }
+    )
+    predecodeObserver.observe(el)
+
+    return () => {
+      activeObserver.disconnect()
+      predecodeObserver.disconnect()
+    }
+  }, [isMobile])
+
+  const mobileLeftTransform = useTransform(mobileSmooth, (p) => {
+    const y = 6 + (-14 - 6) * smootherstep(p)
+    return `translate3d(0px, ${y.toFixed(2)}px, 0)`
+  })
+  const mobileRightTransform = useTransform(mobileSmooth, (p) => {
+    const y = 18 + (-22 - 18) * smootherstep(p)
+    return `translate3d(0px, ${y.toFixed(2)}px, 0)`
+  })
+
+  // Shared MotionValues across the stage (cuts subscriber count sharply)
+  const centerOpacity = useTransform(
+    desktopProgress,
+    (p) => 1 - smootherstep((p - 0.1) / (0.78 - 0.1))
+  )
+  const headingTransform = useTransform(desktopProgress, (p) => {
+    const y = PRODUCTS_HEADING_OFFSET_PX * (1 - smootherstep((p - 0.04) / (0.72 - 0.04)))
+    return `translate3d(0px, ${y.toFixed(2)}px, 0)`
+  })
 
   const slotsByColumn = useMemo(() => {
     const resolved = assignCollageSlots(items)
@@ -276,6 +343,7 @@ function ProductsCollageTrack({
           : 'products-section products-track'
       }
       data-products-state={stateMode}
+      data-active="false"
       aria-labelledby="products-heading"
       style={
         instantFlank
@@ -294,8 +362,8 @@ function ProductsCollageTrack({
               colSpec={colSpec}
               slots={slots}
               smoothProgress={desktopProgress}
+              centerOpacity={centerOpacity}
               instantFlank={instantFlank}
-              shouldWillChange={isNearViewport && !isMobile && !instantFlank}
             />
           ))}
         </div>
@@ -304,14 +372,7 @@ function ProductsCollageTrack({
         <div ref={mobileGridRef} className="products-mobile-grid products-mobile-grid-top">
           <motion.div
             className="products-mobile-col"
-            style={
-              instantFlank
-                ? undefined
-                : {
-                    y: mobileLeftY,
-                    willChange: isNearViewport && isMobile ? 'transform' : undefined,
-                  }
-            }
+            style={instantFlank ? undefined : { transform: mobileLeftTransform }}
           >
             {[0, 2].map((idx) =>
               mobileTopItems[idx] ? (
@@ -330,14 +391,7 @@ function ProductsCollageTrack({
           </motion.div>
           <motion.div
             className="products-mobile-col products-mobile-col-stagger"
-            style={
-              instantFlank
-                ? undefined
-                : {
-                    y: mobileRightY,
-                    willChange: isNearViewport && isMobile ? 'transform' : undefined,
-                  }
-            }
+            style={instantFlank ? undefined : { transform: mobileRightTransform }}
           >
             {[1, 3].map((idx) =>
               mobileTopItems[idx] ? (
@@ -359,11 +413,7 @@ function ProductsCollageTrack({
         {/* Centered editorial block */}
         <motion.div
           className="products-center-block"
-          style={
-            instantFlank || isMobile
-              ? undefined
-              : { y: headingY, willChange: isNearViewport ? 'transform' : undefined }
-          }
+          style={instantFlank || isMobile ? undefined : { transform: headingTransform }}
         >
           <h2 id="products-heading" className="products-heading">
             {title}
@@ -394,14 +444,7 @@ function ProductsCollageTrack({
         <div className="products-mobile-grid products-mobile-grid-bottom">
           <motion.div
             className="products-mobile-col"
-            style={
-              instantFlank
-                ? undefined
-                : {
-                    y: mobileLeftY,
-                    willChange: isNearViewport && isMobile ? 'transform' : undefined,
-                  }
-            }
+            style={instantFlank ? undefined : { transform: mobileLeftTransform }}
           >
             {[0, 2].map((idx) =>
               mobileBottomItems[idx] ? (
@@ -420,14 +463,7 @@ function ProductsCollageTrack({
           </motion.div>
           <motion.div
             className="products-mobile-col products-mobile-col-stagger"
-            style={
-              instantFlank
-                ? undefined
-                : {
-                    y: mobileRightY,
-                    willChange: isNearViewport && isMobile ? 'transform' : undefined,
-                  }
-            }
+            style={instantFlank ? undefined : { transform: mobileRightTransform }}
           >
             {[1, 3].map((idx) =>
               mobileBottomItems[idx] ? (

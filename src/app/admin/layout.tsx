@@ -19,6 +19,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
 
   return (
     <div
+      data-lenis-prevent
       className="flex flex-col lg:flex-row"
       style={{ minHeight: '100vh', background: '#050507', color: 'var(--white)' }}
     >

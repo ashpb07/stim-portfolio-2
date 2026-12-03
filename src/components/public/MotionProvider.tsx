@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, type ReactNode } from 'react'
+import { usePathname } from 'next/navigation'
 import { MotionConfig } from 'framer-motion'
 import Lenis from 'lenis'
 import 'lenis/dist/lenis.css'
@@ -9,11 +10,16 @@ import 'lenis/dist/lenis.css'
 export const LENIS_LERP = 0.08
 
 export default function MotionProvider({ children }: { children: ReactNode }) {
-  useEffect(() => {
-    if (typeof window === 'undefined') return undefined
+  const pathname = usePathname()
+  const isAdminRoute = pathname?.startsWith('/admin') ?? false
 
-    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-    if (mediaQuery.matches) return undefined
+  useEffect(() => {
+    if (typeof window === 'undefined' || isAdminRoute) return undefined
+
+    const reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const coarsePointerQuery = window.matchMedia('(hover: none) and (pointer: coarse)')
+    // Keep pure native scrolling for reduced-motion or primary touch devices
+    if (reduceQuery.matches || coarsePointerQuery.matches) return undefined
 
     let lenis: Lenis | null = new Lenis({
       lerp: LENIS_LERP,
@@ -33,22 +39,22 @@ export default function MotionProvider({ children }: { children: ReactNode }) {
     }
     rafId = window.requestAnimationFrame(onFrame)
 
-    const handleMotionChange = (event: MediaQueryListEvent) => {
-      if (event.matches && lenis) {
-        window.cancelAnimationFrame(rafId)
-        lenis.destroy()
-        lenis = null
-      }
-    }
-    mediaQuery.addEventListener('change', handleMotionChange)
-
-    return () => {
-      mediaQuery.removeEventListener('change', handleMotionChange)
+    const destroyLenis = () => {
       window.cancelAnimationFrame(rafId)
       lenis?.destroy()
       lenis = null
     }
-  }, [])
+
+    const handleMotionChange = (event: MediaQueryListEvent) => {
+      if (event.matches) destroyLenis()
+    }
+    reduceQuery.addEventListener('change', handleMotionChange)
+
+    return () => {
+      reduceQuery.removeEventListener('change', handleMotionChange)
+      destroyLenis()
+    }
+  }, [isAdminRoute])
 
   return <MotionConfig reducedMotion="user">{children}</MotionConfig>
 }

@@ -40,7 +40,9 @@ function Tile({ item, shouldLoad }: { item: PublicMarqueeItem; shouldLoad: boole
 
 export default function Marquee({ items }: MarqueeProps) {
   const ref = useRef<HTMLElement>(null)
-  const [offset, setOffset] = useState(200)
+  const row1Ref = useRef<HTMLDivElement>(null)
+  const row2Ref = useRef<HTMLDivElement>(null)
+  const metricsRef = useRef({ top: 0, innerHeight: 900 })
   const [inView, setInView] = useState(false)
   const prefersReduced = useReducedMotion()
 
@@ -56,22 +58,44 @@ export default function Marquee({ items }: MarqueeProps) {
           observer.disconnect()
         }
       },
-      { threshold: 0.05 }
+      { threshold: 0.35 }
     )
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
 
+  // Precompute section position on resize and update row transforms directly on compositor without scroll setState
   useEffect(() => {
-    if (prefersReduced) return
-    const fn = () => {
-      if (!ref.current) return
-      const top = ref.current.getBoundingClientRect().top + window.scrollY
-      setOffset((window.scrollY - top + window.innerHeight) * 0.28)
+    const el = ref.current
+    if (!el || prefersReduced || typeof window === 'undefined') return undefined
+
+    const updateRows = () => {
+      const { top, innerHeight } = metricsRef.current
+      const delta = (window.scrollY - top + innerHeight) * 0.28 - 200
+      if (row1Ref.current) {
+        row1Ref.current.style.transform = `translate3d(${delta.toFixed(1)}px, 0, 0)`
+      }
+      if (row2Ref.current) {
+        row2Ref.current.style.transform = `translate3d(${(-delta).toFixed(1)}px, 0, 0)`
+      }
     }
-    window.addEventListener('scroll', fn, { passive: true })
-    fn()
-    return () => window.removeEventListener('scroll', fn)
+
+    const measure = () => {
+      metricsRef.current.top = el.getBoundingClientRect().top + window.scrollY
+      metricsRef.current.innerHeight = window.innerHeight || 900
+      updateRows()
+    }
+
+    measure()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+    ro?.observe(el)
+    window.addEventListener('resize', measure, { passive: true })
+    window.addEventListener('scroll', updateRows, { passive: true })
+    return () => {
+      ro?.disconnect()
+      window.removeEventListener('resize', measure)
+      window.removeEventListener('scroll', updateRows)
+    }
   }, [prefersReduced])
 
   if (items.length === 0) {
@@ -80,7 +104,6 @@ export default function Marquee({ items }: MarqueeProps) {
 
   const row1 = items.filter((item) => item.row === 1)
   const row2 = items.filter((item) => item.row === 2)
-  const activeOffset = prefersReduced ? 200 : offset
 
   // Only duplicate marquee tiles once visible to reduce initial network payload and main-thread GIF decode
   const row1Loop = inView ? [...row1, ...row1] : row1
@@ -104,11 +127,12 @@ export default function Marquee({ items }: MarqueeProps) {
       {row1.length > 0 && (
         <div style={{ marginBottom: 12, overflow: 'hidden' }}>
           <div
+            ref={row1Ref}
             style={{
               display: 'flex',
               gap: 12,
               width: 'max-content',
-              transform: `translateX(${activeOffset - 200}px)`,
+              transform: 'translate3d(0px, 0, 0)',
               willChange: prefersReduced ? undefined : 'transform',
             }}
           >
@@ -122,11 +146,12 @@ export default function Marquee({ items }: MarqueeProps) {
       {row2.length > 0 && (
         <div style={{ overflow: 'hidden' }}>
           <div
+            ref={row2Ref}
             style={{
               display: 'flex',
               gap: 12,
               width: 'max-content',
-              transform: `translateX(${-(activeOffset - 200)}px)`,
+              transform: 'translate3d(0px, 0, 0)',
               willChange: prefersReduced ? undefined : 'transform',
             }}
           >

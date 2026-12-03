@@ -1124,7 +1124,7 @@
   }
 
   .products-track {
-    height: var(--products-track-desktop, 270vh);
+    height: var(--products-track-desktop, 320vh);
   }
 
   .products-sticky-stage {
@@ -1136,6 +1136,7 @@
     justify-content: center;
     overflow: clip;
     transform: translateZ(0);
+    contain: layout style;
   }
 
   .products-static-stage {
@@ -1166,19 +1167,40 @@
     flex-direction: column;
     gap: clamp(12px, 1.3vw, 20px);
     min-width: 0;
+    contain: layout paint;
+    transform-origin: center top;
   }
 
   .products-card-wrap {
+    position: relative;
     width: 100%;
     aspect-ratio: 3 / 4;
     border-radius: 12px;
     overflow: hidden;
+    contain: layout paint;
   }
 
   .products-photo-card {
     pointer-events: auto;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.085);
     background: #e5e5ea;
+  }
+
+  .products-photo-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow:
+      inset 0 0 0 1px rgba(15, 23, 42, 0.08),
+      0 10px 28px rgba(0, 0, 0, 0.085);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .products-section[data-active='true'] .products-col,
+  .products-section[data-active='true'] .products-center-block,
+  .products-section[data-active='true'] .products-mobile-col {
+    will-change: transform, opacity;
   }
 
   .products-placeholder-card {
@@ -1196,6 +1218,7 @@
   .products-card-link,
   .products-card-frame {
     position: relative;
+    z-index: 1;
     display: block;
     width: 100%;
     height: 100%;
@@ -1293,6 +1316,23 @@
     display: none;
   }
 
+  /* ── Smooth CSS IntersectionObserver reveal (zero scroll-time React re-renders) ── */
+  .fade-in-reveal {
+    transition:
+      opacity var(--fade-dur, 0.7s) cubic-bezier(0.22, 1, 0.36, 1) var(--fade-delay, 0s),
+      transform var(--fade-dur, 0.7s) cubic-bezier(0.22, 1, 0.36, 1) var(--fade-delay, 0s);
+  }
+
+  .fade-in-reveal[data-fade='wait'] {
+    opacity: 0;
+    transform: translate3d(var(--fade-x, 0px), var(--fade-y, 24px), 0);
+  }
+
+  .fade-in-reveal[data-fade='shown'] {
+    opacity: 1;
+    transform: translate3d(0px, 0px, 0);
+  }
+
   /* ── Ambient orb ── */
   .orb {
     position: absolute;
@@ -1366,6 +1406,7 @@
       flex-direction: column;
       gap: 12px;
       min-width: 0;
+      contain: layout paint;
     }
 
     .products-mobile-col-stagger {
@@ -1527,6 +1568,12 @@
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
+    }
+    .fade-in-reveal,
+    .fade-in-reveal[data-fade='wait'] {
+      opacity: 1;
+      transform: none;
+      transition: none;
     }
     .service-band-orb {
       animation: none;
