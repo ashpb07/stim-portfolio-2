@@ -70,13 +70,32 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-export default async function HomePage() {
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ previewProjects?: string }>
+} = {}) {
   const data = await getPublicHomeData()
+
+  let projectItems = data.projects
+  if (process.env.NODE_ENV === 'development' && searchParams) {
+    const resolvedSearch = await searchParams
+    if (resolvedSearch?.previewProjects === '1') {
+      const { resolveDevPreviewProjects } = await import('@/lib/projects/dev-preview')
+      const preview = resolveDevPreviewProjects(
+        resolvedSearch.previewProjects,
+        process.env.NODE_ENV
+      )
+      if (preview) {
+        projectItems = preview
+      }
+    }
+  }
 
   const visibleSections = {
     about: true,
     services: data.services.length > 0,
-    projects: data.projects.length > 0,
+    projects: projectItems.length > 0,
     pricing: data.pricingPlans.length > 0,
     team: data.teamMembers.length > 0,
     testimonials: data.testimonials.length > 0,
@@ -139,7 +158,7 @@ export default async function HomePage() {
           subtitle={data.settings.processSubtitle}
           steps={data.processSteps}
         />
-        <Projects items={data.projects} />
+        <Projects items={projectItems} />
         <Pricing plans={data.pricingPlans} />
         <Team members={data.teamMembers} />
         <Testimonials items={data.testimonials} />

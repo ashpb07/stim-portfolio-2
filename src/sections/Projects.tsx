@@ -1,183 +1,347 @@
 'use client'
 
-import { useRef } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import Link from 'next/link'
-import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion'
+import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'framer-motion'
 import FadeIn from '@/components/public/FadeIn'
-import MediaRenderer from '@/components/public/MediaRenderer'
+import { buildCloudinaryPortraitSrcSet } from '@/lib/media/transforms'
+import {
+  PROJECTS_EAGER_PREDECODE_LIMIT,
+  PROJECTS_SPRING,
+  PROJECTS_ZIGZAG_OFFSET_DESKTOP_PX,
+  PROJECTS_ZIGZAG_OFFSET_MOBILE_PX,
+  clamp01,
+  computeCardFocusScrollY,
+  computeTrackScrollSpec,
+  computeTrackTranslateX,
+  getCardPolygon,
+  getCardSurface,
+  shouldPinProjectsGallery,
+} from '@/lib/projects/gallery-motion'
 import type { PublicProject } from '@/lib/services/public-content'
 
-function ProjectCard({ p, index, total }: { p: PublicProject; index: number; total: number }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const prefersReduced = useReducedMotion()
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] })
-  const scale = useTransform(scrollYProgress, [0, 1], [1, 1 - (total - 1 - index) * 0.03])
+interface GalleryMetrics {
+  pinStartY: number
+  scrollDistancePx: number
+  maxTranslateX: number
+  holdFraction: number
+  viewportWidth: number
+  closingStartY: number
+  closingSpanPx: number
+  cardPositions: Array<{ left: number; width: number }>
+}
 
-  const c1a = p.media.find((m) => m.slot === 'c1a') ?? p.media[0]
-  const c1b = p.media.find((m) => m.slot === 'c1b') ?? p.media[1]
-  const c2 = p.media.find((m) => m.slot === 'c2') ?? p.media[2] ?? p.media[0]
+interface ProjectGalleryCardProps {
+  project: PublicProject
+  index: number
+  isMobile: boolean
+  onCardFocus: (index: number) => void
+}
+
+const ProjectGalleryCard = memo(function ProjectGalleryCard({
+  project,
+  index,
+  isMobile,
+  onCardFocus,
+}: ProjectGalleryCardProps) {
+  const surface = getCardSurface(index)
+  const polygon = getCardPolygon(index)
+  const cover = project.media.find((m) => m.asset.resourceType === 'image') ?? null
+  const zigzagMagnitude = isMobile
+    ? PROJECTS_ZIGZAG_OFFSET_MOBILE_PX
+    : PROJECTS_ZIGZAG_OFFSET_DESKTOP_PX
+  const zigzagOffset = index % 2 === 0 ? -zigzagMagnitude : zigzagMagnitude
+
+  const srcSetInfo = useMemo(() => {
+    if (!cover) return null
+    return buildCloudinaryPortraitSrcSet(cover.asset.url, 420)
+  }, [cover])
+
+  const cardStyle = {
+    '--projects-card-bg': surface.backgroundCss,
+    '--projects-card-fg': surface.textHex,
+    '--projects-card-cat': surface.categoryTextHex,
+    '--projects-card-badge-border': surface.badgeBorderCss,
+    '--projects-card-zigzag': `${zigzagOffset}px`,
+  } as CSSProperties
 
   return (
-    <div ref={ref} style={{ height: '85vh' }}>
-      <motion.div
-        className="proj-card"
-        style={{
-          scale: prefersReduced ? 1 : scale,
-          position: 'sticky',
-          top: `calc(80px + ${index * 28}px)`,
-          transformOrigin: 'top center',
-          willChange: prefersReduced ? undefined : 'transform',
-        }}
+    <li className="projects-card-item" style={cardStyle}>
+      <Link
+        href={`/projects/${project.slug}`}
+        className="projects-card-link"
+        aria-label={project.title}
+        onFocus={() => onCardFocus(index)}
+        data-surface={surface.id}
       >
-        {/* Header */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: 'clamp(16px,2vw,28px)',
-            flexWrap: 'wrap',
-            gap: 12,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'clamp(12px,2vw,28px)' }}>
-            <span
-              className="display"
-              style={{
-                fontSize: 'clamp(2rem,5.5vw,80px)',
-                color: 'rgba(255,255,255,0.42)',
-                lineHeight: 1,
-              }}
-            >
-              {p.numberLabel}
-            </span>
-            <div>
-              <div
-                style={{
-                  fontSize: 11,
-                  fontWeight: 500,
-                  letterSpacing: '0.12em',
-                  textTransform: 'uppercase',
-                  color: 'rgba(255,255,255,0.5)',
-                  marginBottom: 4,
-                }}
-              >
-                {p.category}
-              </div>
-              <div
-                className="display"
-                style={{ fontSize: 'clamp(1rem,2vw,1.75rem)', color: 'rgba(255,255,255,0.92)' }}
-              >
-                {p.title}
-              </div>
-            </div>
-          </div>
-          <Link
-            href={`/projects/${p.slug}`}
-            className="btn-secondary"
-            style={{ fontSize: 13, padding: '10px 24px' }}
+        {/* Right-side polygon photo cutout or decorative diagonal shape */}
+        {cover && srcSetInfo ? (
+          <div
+            className="projects-card-photo-clip"
+            style={{ clipPath: polygon }}
+            aria-hidden="true"
           >
-            View Case Study
-          </Link>
-        </div>
-
-        <div className="divider-d" style={{ margin: '0 clamp(16px,2vw,28px)' }} />
-
-        {/* Image grid */}
-        {p.media.length > 0 && (
-          <div className="proj-img-grid">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'clamp(8px,1vw,14px)' }}>
-              {c1a && (
-                <MediaRenderer
-                  asset={c1a.asset}
-                  alt={c1a.asset.altText || `${p.title} preview 1`}
-                  width={640}
-                  height={400}
-                  style={{
-                    width: '100%',
-                    height: 'clamp(110px,13vw,200px)',
-                    objectFit: 'cover',
-                    borderRadius: 'clamp(14px,2vw,24px)',
-                    display: 'block',
-                  }}
-                />
-              )}
-              {c1b && (
-                <MediaRenderer
-                  asset={c1b.asset}
-                  alt={c1b.asset.altText || `${p.title} preview 2`}
-                  width={640}
-                  height={480}
-                  style={{
-                    width: '100%',
-                    height: 'clamp(140px,17vw,280px)',
-                    objectFit: 'cover',
-                    borderRadius: 'clamp(14px,2vw,24px)',
-                    display: 'block',
-                  }}
-                />
-              )}
-            </div>
-            {c2 && (
-              <MediaRenderer
-                asset={c2.asset}
-                alt={c2.asset.altText || `${p.title} main showcase`}
-                width={1280}
-                height={900}
-                style={{
-                  width: '100%',
-                  height: 'clamp(260px,32vw,500px)',
-                  objectFit: 'cover',
-                  borderRadius: 'clamp(14px,2vw,24px)',
-                  display: 'block',
-                }}
-              />
-            )}
+            {/* eslint-disable-next-line @next/next/no-img-element -- Direct Cloudinary smart-crop (c_fill,g_auto,ar_3:4,f_auto) 1x/2x srcset */}
+            <img
+              src={srcSetInfo.src}
+              srcSet={srcSetInfo.isCloudinary ? srcSetInfo.srcSet : undefined}
+              sizes="(max-width: 767px) 54vw, 22vw"
+              alt=""
+              width={420}
+              height={560}
+              loading="lazy"
+              decoding="async"
+              className="projects-card-img"
+            />
           </div>
+        ) : (
+          <div
+            className="projects-card-decorative-shape"
+            style={{ clipPath: polygon, background: surface.decorativeFillCss }}
+            aria-hidden="true"
+          />
         )}
-      </motion.div>
-    </div>
+
+        {/* Left-aligned content: top-left numbered circle + bottom-left category & title */}
+        <div className="projects-card-content" aria-hidden="true">
+          <span className="projects-card-badge">{project.numberLabel}</span>
+          <div className="projects-card-text">
+            {project.category && <div className="projects-card-category">{project.category}</div>}
+            <h3 className="projects-card-title">{project.title}</h3>
+          </div>
+        </div>
+      </Link>
+    </li>
   )
-}
+})
 
 interface ProjectsProps {
   items: PublicProject[]
 }
 
-export default function Projects({ items }: ProjectsProps) {
-  if (items.length === 0) {
-    return null
-  }
+function ProjectsGallery({ items }: ProjectsProps) {
+  const sectionRef = useRef<HTMLElement>(null)
+  const trackContainerRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const trackListRef = useRef<HTMLUListElement>(null)
+  const closingRef = useRef<HTMLDivElement>(null)
+  const predecodedRef = useRef(false)
+
+  const prefersReduced = Boolean(useReducedMotion())
+  const [isMobile, setIsMobile] = useState(false)
+
+  const metricsRef = useRef<GalleryMetrics>({
+    pinStartY: 0,
+    scrollDistancePx: 1,
+    maxTranslateX: 0,
+    holdFraction: 0,
+    viewportWidth: 1440,
+    closingStartY: 0,
+    closingSpanPx: 1,
+    cardPositions: [],
+  })
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined
+    const mq = window.matchMedia('(max-width: 767px)')
+    const sync = () => setIsMobile(mq.matches)
+    sync()
+    mq.addEventListener('change', sync)
+    return () => mq.removeEventListener('change', sync)
+  }, [])
+
+  const isPinned = shouldPinProjectsGallery(items.length, prefersReduced)
+  const mode = prefersReduced ? 'reduced' : isPinned ? 'pinned' : 'static'
+
+  const rawProgress = useMotionValue(0)
+  const smoothProgress = useSpring(rawProgress, PROJECTS_SPRING)
+  const closingRawProgress = useMotionValue(0.5)
+  const closingSmoothProgress = useSpring(closingRawProgress, PROJECTS_SPRING)
+
+  const trackTransform = useTransform(smoothProgress, (p) => {
+    const { maxTranslateX, holdFraction } = metricsRef.current
+    const x = computeTrackTranslateX(p, maxTranslateX, holdFraction)
+    return `translate3d(${x.toFixed(2)}px, 0px, 0)`
+  })
+
+  const closingGhostTransform = useTransform(closingSmoothProgress, (p) => {
+    const y = -44 + 88 * clamp01(p)
+    return `translate3d(0px, ${y.toFixed(2)}px, 0)`
+  })
+
+  // Precompute all layout metrics on mount & ResizeObserver; scroll loop reads cached numbers only
+  useEffect(() => {
+    if (typeof window === 'undefined' || prefersReduced) return undefined
+
+    const updateProgressFromScroll = () => {
+      const sy = window.scrollY
+      const m = metricsRef.current
+      if (isPinned) {
+        rawProgress.set(clamp01((sy - m.pinStartY) / m.scrollDistancePx))
+      }
+      closingRawProgress.set(clamp01((sy - m.closingStartY) / m.closingSpanPx))
+    }
+
+    const measureGeometry = () => {
+      const sy = window.scrollY
+      const vh = window.innerHeight || 900
+
+      const containerEl = trackContainerRef.current
+      const stageEl = stageRef.current
+      const listEl = trackListRef.current
+
+      if (isPinned && containerEl && stageEl && listEl) {
+        const viewportWidth = stageEl.clientWidth || window.innerWidth || 1440
+        const trackWidth = listEl.scrollWidth
+        const spec = computeTrackScrollSpec({
+          trackWidth,
+          viewportWidth,
+          viewportHeight: vh,
+        })
+        containerEl.style.height = `${spec.containerHeightPx}px`
+
+        const containerRect = containerEl.getBoundingClientRect()
+        const cardElements = Array.from(listEl.children) as HTMLElement[]
+        const cardPositions = cardElements.map((el) => ({
+          left: el.offsetLeft,
+          width: el.offsetWidth,
+        }))
+
+        metricsRef.current.pinStartY = containerRect.top + sy
+        metricsRef.current.scrollDistancePx = spec.scrollDistancePx
+        metricsRef.current.maxTranslateX = spec.maxTranslateX
+        metricsRef.current.holdFraction = spec.holdFraction
+        metricsRef.current.viewportWidth = viewportWidth
+        metricsRef.current.cardPositions = cardPositions
+      }
+
+      const closingEl = closingRef.current
+      if (closingEl) {
+        const closingRect = closingEl.getBoundingClientRect()
+        const absTop = closingRect.top + sy
+        metricsRef.current.closingStartY = absTop - vh
+        metricsRef.current.closingSpanPx = Math.max(1, closingRect.height + vh)
+      }
+
+      updateProgressFromScroll()
+    }
+
+    measureGeometry()
+
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measureGeometry) : null
+    if (trackListRef.current) resizeObserver?.observe(trackListRef.current)
+    if (stageRef.current) resizeObserver?.observe(stageRef.current)
+    if (closingRef.current) resizeObserver?.observe(closingRef.current)
+    if (document.body) resizeObserver?.observe(document.body)
+
+    window.addEventListener('resize', measureGeometry, { passive: true })
+    window.addEventListener('scroll', updateProgressFromScroll, { passive: true })
+
+    return () => {
+      resizeObserver?.disconnect()
+      window.removeEventListener('resize', measureGeometry)
+      window.removeEventListener('scroll', updateProgressFromScroll)
+    }
+  }, [isPinned, prefersReduced, rawProgress, closingRawProgress, items.length])
+
+  // Gate will-change and pre-decode up to 8 card cover images when approaching viewport
+  useEffect(() => {
+    const sectionEl = sectionRef.current
+    if (!sectionEl || typeof IntersectionObserver === 'undefined') return undefined
+
+    const activeObserver = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0]
+        if (!entry) return
+        sectionEl.setAttribute('data-active', entry.isIntersecting ? 'true' : 'false')
+      },
+      { rootMargin: '240px 0px' }
+    )
+    activeObserver.observe(sectionEl)
+
+    const predecodeObserver = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting) || predecodedRef.current) return
+        predecodedRef.current = true
+        predecodeObserver.disconnect()
+
+        const imgs = Array.from(
+          sectionEl.querySelectorAll<HTMLImageElement>('img.projects-card-img')
+        ).slice(0, PROJECTS_EAGER_PREDECODE_LIMIT)
+
+        imgs.forEach((img) => {
+          if (img.loading === 'lazy') img.loading = 'eager'
+          if (typeof img.decode === 'function') {
+            void img.decode().catch(() => {})
+          }
+        })
+      },
+      { rootMargin: '1200px 0px' }
+    )
+    predecodeObserver.observe(sectionEl)
+
+    return () => {
+      activeObserver.disconnect()
+      predecodeObserver.disconnect()
+    }
+  }, [items.length])
+
+  // Keyboard accessibility: scroll pinned track to bring focused off-screen card into view
+  const handleCardFocus = useCallback(
+    (index: number) => {
+      if (typeof window === 'undefined') return
+      if (stageRef.current && stageRef.current.scrollLeft !== 0) {
+        stageRef.current.scrollLeft = 0
+      }
+      if (!isPinned) {
+        const listEl = trackListRef.current
+        const cardEl = listEl?.children[index] as HTMLElement | undefined
+        cardEl?.scrollIntoView({ inline: 'center', block: 'nearest' })
+        return
+      }
+
+      const m = metricsRef.current
+      const pos = m.cardPositions[index]
+      if (!pos) return
+
+      const targetScrollY = computeCardFocusScrollY({
+        cardLeft: pos.left,
+        cardWidth: pos.width,
+        viewportWidth: m.viewportWidth,
+        maxTranslateX: m.maxTranslateX,
+        pinStartY: m.pinStartY,
+        scrollDistancePx: m.scrollDistancePx,
+        holdFraction: m.holdFraction,
+      })
+
+      rawProgress.set(clamp01((targetScrollY - m.pinStartY) / m.scrollDistancePx))
+      if (Math.abs(window.scrollY - targetScrollY) > 4) {
+        window.scrollTo({ top: targetScrollY, behavior: 'instant' })
+      }
+    },
+    [isPinned, rawProgress]
+  )
 
   return (
     <section
+      ref={sectionRef}
       id="projects"
-      style={{
-        background: 'var(--black)',
-        borderRadius: 'var(--r-section) var(--r-section) 0 0',
-        marginTop: 'clamp(-28px,-3.5vw,-48px)',
-        position: 'relative',
-        zIndex: 10,
-        padding: 'clamp(60px,8vw,120px) clamp(20px,4vw,48px) clamp(80px,10vw,160px)',
-      }}
+      className="projects-section"
+      data-projects-mode={mode}
+      data-active="false"
+      aria-labelledby="projects-heading"
     >
-      <div style={{ maxWidth: 1060, margin: '0 auto' }}>
+      {/* Preserved section heading block */}
+      <div className="projects-header-wrap">
         <FadeIn>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'flex-end',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 16,
-              marginBottom: 'clamp(40px,6vw,88px)',
-            }}
-          >
+          <div className="projects-header-row">
             <div>
               <span className="label" style={{ display: 'inline-block', marginBottom: 16 }}>
                 Our Work
               </span>
               <h2
+                id="projects-heading"
                 className="display hero-gradient"
                 style={{
                   fontSize: 'clamp(3.5rem,10vw,120px)',
@@ -196,10 +360,95 @@ export default function Projects({ items }: ProjectsProps) {
             </Link>
           </div>
         </FadeIn>
-        {items.map((p, i) => (
-          <ProjectCard key={p.id} p={p} index={i} total={items.length} />
-        ))}
+      </div>
+
+      {/* Horizontal card gallery */}
+      {mode === 'pinned' ? (
+        <div
+          ref={trackContainerRef}
+          className="projects-track-container"
+          style={
+            {
+              '--projects-fallback-cards': items.length,
+            } as CSSProperties
+          }
+        >
+          <div ref={stageRef} className="projects-sticky-stage">
+            <motion.ul
+              ref={trackListRef}
+              className="projects-card-track"
+              style={{ transform: trackTransform }}
+            >
+              {items.map((project, index) => (
+                <ProjectGalleryCard
+                  key={project.id}
+                  project={project}
+                  index={index}
+                  isMobile={isMobile}
+                  onCardFocus={handleCardFocus}
+                />
+              ))}
+            </motion.ul>
+          </div>
+        </div>
+      ) : mode === 'reduced' ? (
+        <div className="projects-reduced-strip">
+          <ul ref={trackListRef} className="projects-card-track projects-card-track-reduced">
+            {items.map((project, index) => (
+              <ProjectGalleryCard
+                key={project.id}
+                project={project}
+                index={index}
+                isMobile={isMobile}
+                onCardFocus={handleCardFocus}
+              />
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <div className="projects-static-wrap">
+          <ul ref={trackListRef} className="projects-card-track projects-card-track-static">
+            {items.map((project, index) => (
+              <ProjectGalleryCard
+                key={project.id}
+                project={project}
+                index={index}
+                isMobile={isMobile}
+                onCardFocus={handleCardFocus}
+              />
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Closing block immediately following the stage with zero gap */}
+      <div ref={closingRef} className="projects-closing-block">
+        <motion.div
+          className="projects-closing-ghost"
+          aria-hidden="true"
+          style={prefersReduced ? undefined : { transform: closingGhostTransform }}
+        >
+          <span className="projects-closing-ghost-line">OUR</span>
+          <span className="projects-closing-ghost-line">WORK</span>
+          <span className="projects-closing-ghost-line">PROJECTS</span>
+        </motion.div>
+
+        <div className="projects-closing-links">
+          <Link href="/projects" className="projects-closing-link">
+            All Case Studies →
+          </Link>
+          <a href="#contact" className="projects-closing-link">
+            Start a Project →
+          </a>
+        </div>
       </div>
     </section>
   )
+}
+
+export default function Projects({ items }: ProjectsProps) {
+  if (items.length === 0) {
+    return null
+  }
+  return <ProjectsGallery items={items} />
 }
