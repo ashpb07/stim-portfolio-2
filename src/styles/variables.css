@@ -29,4 +29,7 @@
   --r-lg: 28px;
   --r-xl: 40px;
   --r-section: clamp(28px, 4vw, 52px);
+
+  /* ── Layout ── */
+  --nav-height: clamp(72px, 6.7vw, 128px);
 }
