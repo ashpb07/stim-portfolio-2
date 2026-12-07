@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import Image from 'next/image'
 import FadeIn from '@/components/public/FadeIn'
+import SectionHeading from '@/components/public/SectionHeading'
 import { optimizeCloudinaryUrl } from '@/lib/media/urls'
 import type { PublicService } from '@/lib/services/public-content'
 
@@ -98,6 +99,7 @@ export default function Services({ items }: ServicesProps) {
   return (
     <section
       id="services"
+      aria-labelledby="services-heading"
       style={{
         background: 'var(--off-white)',
         borderRadius: 'var(--r-section) var(--r-section) 0 0',
@@ -106,20 +108,13 @@ export default function Services({ items }: ServicesProps) {
     >
       <div style={{ maxWidth: 1000, margin: '0 auto' }}>
         <FadeIn>
-          <span className="label label-light" style={{ display: 'inline-block', marginBottom: 16 }}>
-            What We Do
-          </span>
-          <h2
-            className="display"
-            style={{
-              color: 'var(--black)',
-              fontSize: 'clamp(3.5rem,10vw,120px)',
-              textTransform: 'uppercase',
-              marginBottom: 'clamp(40px,6vw,88px)',
-            }}
-          >
-            Services
-          </h2>
+          <SectionHeading
+            id="services-heading"
+            eyebrow="What We Do"
+            title="Services"
+            tone="light"
+            style={{ marginBottom: 'clamp(40px,6vw,88px)' }}
+          />
         </FadeIn>
 
         <div

@@ -4,6 +4,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProper
 import Link from 'next/link'
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'framer-motion'
 import FadeIn from '@/components/public/FadeIn'
+import SectionHeading from '@/components/public/SectionHeading'
 import ProjectsClosingBlock, {
   type ClosingGeometryMetrics,
 } from '@/components/public/ProjectsClosingBlock'
@@ -426,21 +427,13 @@ function ProjectsGallery({ items }: ProjectsProps) {
       <div className="projects-header-wrap">
         <FadeIn>
           <div className="projects-header-row">
-            <div>
-              <span className="label" style={{ display: 'inline-block', marginBottom: 16 }}>
-                Our Work
-              </span>
-              <h2
-                id="projects-heading"
-                className="display hero-gradient"
-                style={{
-                  fontSize: 'clamp(3.5rem,10vw,120px)',
-                  textTransform: 'uppercase',
-                }}
-              >
-                Projects
-              </h2>
-            </div>
+            <SectionHeading
+              id="projects-heading"
+              eyebrow="Our Work"
+              title="Projects"
+              tone="dark"
+              gradientTitle
+            />
             <Link
               href="/projects"
               className="btn-secondary"

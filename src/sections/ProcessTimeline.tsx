@@ -13,6 +13,7 @@ import {
 } from 'framer-motion'
 import ProcessStepIconView from '@/components/public/ProcessStepIconView'
 import { LENIS_LERP } from '@/components/public/MotionProvider'
+import SectionHeading from '@/components/public/SectionHeading'
 import ScrollRevealText, {
   DIM_OPACITY,
   ICON_POP_WINDOW,
@@ -82,11 +83,10 @@ export function formatWeekRange(weekStart: number, weekEnd: number): string {
 }
 
 export function formatProcessHeading(rawTitle: string): string {
-  if (/\{[a-z0-9_-]+\}/i.test(rawTitle)) return rawTitle
-  if (/\bwork\b/i.test(rawTitle)) {
-    return rawTitle.replace(/\b(work)\b/i, '$1 {zap}')
-  }
   return rawTitle
+    .replace(/\{[a-z0-9_-]+\}/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
 }
 
 export function formatStepTitleWithIcon(rawTitle: string, iconToken: string): string {
@@ -249,6 +249,7 @@ const ProcessStepCard = memo(function ProcessStepCard({
 })
 
 interface ProcessTimelineProps {
+  eyebrow?: string
   title?: string
   subtitle?: string
   steps: PublicProcessStep[]
@@ -256,6 +257,7 @@ interface ProcessTimelineProps {
 }
 
 function ProcessTimelineTrack({
+  eyebrow = 'Our Process',
   title = 'How the work gets done',
   subtitle = '',
   steps,
@@ -351,35 +353,37 @@ function ProcessTimelineTrack({
       <div className={previewMode || instantReveal ? 'process-static-frame' : 'process-sticky'}>
         <div className="process-inner">
           <div ref={headerRef} className="process-header">
-            <h2
+            <SectionHeading
               id={previewMode ? 'process-preview-heading' : 'process-heading'}
-              className="display process-title"
-            >
-              <ScrollRevealText
-                text={decoratedHeading}
-                progress={headerProgress}
-                start={headerStart}
-                end={trimmedSubtitle ? headerStart + headerSpan * 0.72 : headerEnd}
-                icons={INLINE_REVEAL_ICONS}
-                dimOpacity={DIM_OPACITY}
-                wordOverlap={WORD_OVERLAP}
-                reducedMotion={instantReveal}
-              />
-            </h2>
-            {trimmedSubtitle && (
-              <p className="process-subtitle">
+              eyebrow={eyebrow}
+              title={
                 <ScrollRevealText
-                  text={trimmedSubtitle}
+                  text={decoratedHeading}
                   progress={headerProgress}
-                  start={headerStart + headerSpan * 0.42}
-                  end={headerEnd}
-                  icons={INLINE_REVEAL_ICONS}
-                  dimOpacity={DIM_OPACITY}
+                  start={headerStart}
+                  end={trimmedSubtitle ? headerStart + headerSpan * 0.72 : headerEnd}
+                  dimOpacity={0.36}
                   wordOverlap={WORD_OVERLAP}
                   reducedMotion={instantReveal}
                 />
-              </p>
-            )}
+              }
+              subtitle={
+                trimmedSubtitle ? (
+                  <ScrollRevealText
+                    text={trimmedSubtitle}
+                    progress={headerProgress}
+                    start={headerStart + headerSpan * 0.42}
+                    end={headerEnd}
+                    dimOpacity={0.48}
+                    wordOverlap={WORD_OVERLAP}
+                    reducedMotion={instantReveal}
+                  />
+                ) : undefined
+              }
+              tone="dark"
+              titleClassName="process-title"
+              subtitleClassName="process-subtitle"
+            />
           </div>
 
           {/* Desktop column header row aligned with vertical week grid */}
