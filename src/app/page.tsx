@@ -95,7 +95,9 @@ export default async function HomePage({
 
   const visibleSections = {
     about: true,
+    process: data.processSteps.length > 0,
     services: data.services.length > 0,
+    products: data.productsCollage.length > 0,
     projects: projectItems.length > 0,
     pricing: data.pricingPlans.length > 0,
     team: data.teamMembers.length > 0,
@@ -143,6 +145,11 @@ export default async function HomePage({
           text={data.settings.aboutText}
           decorativeImages={data.settings.decorativeImages}
         />
+        <ProcessTimeline
+          title={data.settings.processTitle}
+          subtitle={data.settings.processSubtitle}
+          steps={data.processSteps}
+        />
         <Services items={data.services} />
         <ProductsCollage
           title={data.settings.productsTitle}
@@ -150,11 +157,6 @@ export default async function HomePage({
           ctaLabel={data.settings.productsCtaLabel}
           ctaHref={data.settings.productsCtaHref}
           items={data.productsCollage}
-        />
-        <ProcessTimeline
-          title={data.settings.processTitle}
-          subtitle={data.settings.processSubtitle}
-          steps={data.processSteps}
         />
         <Projects items={projectItems} />
         <Pricing plans={data.pricingPlans} />

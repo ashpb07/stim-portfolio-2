@@ -19,7 +19,9 @@ export default async function ProjectsIndexPage() {
 
   const visibleSections = {
     about: true,
+    process: homeData.processSteps.length > 0,
     services: homeData.services.length > 0,
+    products: homeData.productsCollage.length > 0,
     projects: projects.length > 0,
     pricing: homeData.pricingPlans.length > 0,
     team: homeData.teamMembers.length > 0,

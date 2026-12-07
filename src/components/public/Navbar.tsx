@@ -7,7 +7,9 @@ import { motion, useReducedMotion } from 'framer-motion'
 
 export interface VisibleSections {
   about?: boolean
+  process?: boolean
   services?: boolean
+  products?: boolean
   projects?: boolean
   pricing?: boolean
   team?: boolean
@@ -27,7 +29,9 @@ export default function Navbar({
   companyName = 'Stim Solutions',
   visibleSections = {
     about: true,
+    process: false,
     services: true,
+    products: false,
     projects: false,
     pricing: false,
     team: false,
@@ -41,7 +45,9 @@ export default function Navbar({
 
   const navLinks = [
     visibleSections.about !== false ? { label: 'About', href: `${basePath}#about` } : null,
+    visibleSections.process ? { label: 'Process', href: `${basePath}#process` } : null,
     visibleSections.services !== false ? { label: 'Services', href: `${basePath}#services` } : null,
+    visibleSections.products ? { label: 'Products', href: `${basePath}#products` } : null,
     visibleSections.projects ? { label: 'Projects', href: `${basePath}#projects` } : null,
     visibleSections.pricing ? { label: 'Pricing', href: `${basePath}#pricing` } : null,
     visibleSections.team ? { label: 'Team', href: `${basePath}#team` } : null,

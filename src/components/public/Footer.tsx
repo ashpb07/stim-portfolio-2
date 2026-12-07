@@ -39,7 +39,9 @@ export default function Footer({
   services = [],
   visibleSections = {
     about: true,
+    process: false,
     services: true,
+    products: false,
     projects: false,
     pricing: false,
     team: false,
@@ -55,6 +57,9 @@ export default function Footer({
 
   const companyLinks = [
     visibleSections.about !== false ? { label: 'About', href: `${basePath}#about` } : null,
+    visibleSections.process ? { label: 'Process', href: `${basePath}#process` } : null,
+    visibleSections.services !== false ? { label: 'Services', href: `${basePath}#services` } : null,
+    visibleSections.products ? { label: 'Products', href: `${basePath}#products` } : null,
     visibleSections.projects ? { label: 'Projects', href: `${basePath}#projects` } : null,
     visibleSections.pricing ? { label: 'Pricing', href: `${basePath}#pricing` } : null,
     visibleSections.team ? { label: 'Team', href: `${basePath}#team` } : null,
