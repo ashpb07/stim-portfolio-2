@@ -79,7 +79,8 @@ describe('ScrollRevealText, ProcessTimeline & Zod schema validation', () => {
     expect(groups).toHaveLength(7)
     expect(groups[1]!.start).toBeLessThan(groups[0]!.end)
 
-    expect(formatProcessHeading('How the work gets done')).toBe('How the work {zap} gets done')
+    expect(formatProcessHeading('How the work gets done')).toBe('How the work gets done')
+    expect(formatProcessHeading('How the work {zap} gets done')).toBe('How the work gets done')
     expect(formatStepTitleWithIcon('Design', 'palette')).toBe('Design {palette}')
   })
 
@@ -203,6 +204,8 @@ describe('ScrollRevealText, ProcessTimeline & Zod schema validation', () => {
     const section = container.querySelector('#process')
     expect(section).toBeInTheDocument()
     expect(section).toHaveAttribute('data-process-scroll', 'sticky')
+    expect(section?.querySelector('.section-heading-eyebrow')).toHaveTextContent('Our Process')
+    expect(section?.querySelector('.process-title .scroll-reveal-icon-slot')).toBeNull()
     expect(screen.getByRole('heading', { level: 2, name: 'How the work gets done' })).toBeVisible()
 
     // Ordered list semantics with screen-reader plain text via aria-label

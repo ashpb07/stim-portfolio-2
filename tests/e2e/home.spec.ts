@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
-import { eq } from 'drizzle-orm'
-import { db, media } from '../../src/db'
+import { eq, inArray } from 'drizzle-orm'
+import { db, media, processSteps, projectMedia, projects } from '../../src/db'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -467,7 +467,7 @@ test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () 
     const totalPublished = initialPublished + publishedCountHere
 
     try {
-      // 3. Verify 1440px DOM placement right after Services + pinned sticky reveal at 0%, 50%, 100%, unpin, and reverse
+      // 3. Verify 1440px DOM placement right before Services + pinned sticky reveal at 0%, 50%, 100%, unpin, and reverse
       await page.setViewportSize({ width: 1440, height: 900 })
       await page.goto('/')
 
@@ -478,12 +478,19 @@ test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () 
       ).toBeVisible()
       await expect(processSection.locator('ol.process-steps-list li')).toHaveCount(totalPublished)
 
-      const isDirectlyAfterServices = await page.evaluate(() => {
-        const services = document.getElementById('services')
+      const isDirectlyBeforeServices = await page.evaluate(() => {
+        const about = document.getElementById('about')
         const process = document.getElementById('process')
-        return Boolean(services && process && services.nextElementSibling === process)
+        const services = document.getElementById('services')
+        return Boolean(
+          about &&
+          process &&
+          services &&
+          about.nextElementSibling === process &&
+          process.nextElementSibling === services
+        )
       })
-      expect(isDirectlyAfterServices).toBe(true)
+      expect(isDirectlyBeforeServices).toBe(true)
 
       const trackBox = await processSection.boundingBox()
       expect(trackBox).not.toBeNull()
@@ -510,9 +517,6 @@ test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () 
         .last()
         .locator('.process-card-surface')
       const headingDoneWord = processSection.locator('.process-title .scroll-reveal-word').last()
-      const headingBoltIcon = processSection.locator(
-        '.process-title .scroll-reveal-icon-slot > span'
-      )
 
       const readColorAlpha = (el: Element) => {
         const c = getComputedStyle(el).color
@@ -521,22 +525,18 @@ test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () 
         return m[1] !== undefined ? Number(m[1]) : 1
       }
 
-      // 0% of track: pinned at top = 0, words start dim, cards are empty outlines, inline icon hidden
+      // 0% of track: pinned at top = 0, words start dim, cards are empty outlines, no heading icon gap
       await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), trackBox.y)
       await page.waitForTimeout(450)
       const stickyTopAtZero = await stickyFrame.evaluate((el) => el.getBoundingClientRect().top)
       expect(Math.abs(stickyTopAtZero)).toBeLessThanOrEqual(2)
+      await expect(processSection.locator('.process-title .scroll-reveal-icon-slot')).toHaveCount(0)
       await expect.poll(async () => await lastTitleWord.evaluate(readColorAlpha)).toBeLessThan(0.4)
       await expect
         .poll(async () =>
           Number(await lastCardSurface.evaluate((el) => getComputedStyle(el).opacity))
         )
         .toBeLessThan(0.15)
-      await expect
-        .poll(async () =>
-          Number(await headingBoltIcon.evaluate((el) => getComputedStyle(el).opacity))
-        )
-        .toBeLessThan(0.2)
 
       // Verify zero emoji glyphs or gradients inside #process inline icon slots
       const badIconsCount = await processSection
@@ -564,17 +564,12 @@ test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () 
         .toBeGreaterThan(0.28)
       await expect.poll(async () => await lastTitleWord.evaluate(readColorAlpha)).toBeLessThan(0.32)
 
-      // 100% of track: all words pure white, icons visible, cards filled
+      // 100% of track: all words pure white and cards filled
       await page.evaluate(
         (y) => window.scrollTo({ top: y, behavior: 'instant' }),
         trackBox.y + scrollableSpan
       )
       await page.waitForTimeout(800)
-      await expect
-        .poll(async () =>
-          Number(await headingBoltIcon.evaluate((el) => getComputedStyle(el).opacity))
-        )
-        .toBeGreaterThan(0.95)
       await expect
         .poll(async () => await lastTitleWord.evaluate(readColorAlpha))
         .toBeGreaterThan(0.95)
@@ -603,7 +598,7 @@ test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () 
       )
       expect(desktopOverflow).toBe(false)
 
-      // 4. Verify 360px mobile (non-pinned vertical rail layout directly after Services, step reveal around screen middle)
+      // 4. Verify 360px mobile (non-pinned vertical rail layout directly before Services, step reveal around screen middle)
       await page.setViewportSize({ width: 360, height: 800 })
       await page.goto('/')
       const mobileProcess = page.locator('#process')
@@ -613,12 +608,19 @@ test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () 
         .evaluate((el) => getComputedStyle(el).position)
       expect(mobileStickyPos).not.toBe('sticky')
 
-      const isMobileAfterServices = await page.evaluate(() => {
-        const services = document.getElementById('services')
+      const isMobileBeforeServices = await page.evaluate(() => {
+        const about = document.getElementById('about')
         const process = document.getElementById('process')
-        return Boolean(services && process && services.nextElementSibling === process)
+        const services = document.getElementById('services')
+        return Boolean(
+          about &&
+          process &&
+          services &&
+          about.nextElementSibling === process &&
+          process.nextElementSibling === services
+        )
       })
-      expect(isMobileAfterServices).toBe(true)
+      expect(isMobileBeforeServices).toBe(true)
 
       const mobileBox = await mobileProcess.boundingBox()
       expect(mobileBox).not.toBeNull()
@@ -683,7 +685,7 @@ test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () 
     expect(errors).toEqual([])
   })
 
-  test('hides #products when unflagged and renders Services -> #products -> #process order with Wall-to-Flank pin/unpin', async ({
+  test('hides #products when unflagged and renders #process -> Services -> #products order with Wall-to-Flank pin/unpin', async ({
     page,
     request,
   }) => {
@@ -775,15 +777,15 @@ test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () 
       ).toBeVisible()
 
       const orderOkDesktop = await page.evaluate(() => {
+        const process = document.getElementById('process')
         const services = document.getElementById('services')
         const products = document.getElementById('products')
-        const process = document.getElementById('process')
         return Boolean(
+          process &&
           services &&
           products &&
-          process &&
-          services.nextElementSibling === products &&
-          products.nextElementSibling === process
+          process.nextElementSibling === services &&
+          services.nextElementSibling === products
         )
       })
       expect(orderOkDesktop).toBe(true)
@@ -859,15 +861,15 @@ test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () 
       expect(mStagePos).not.toBe('sticky')
 
       const orderOkMobile = await page.evaluate(() => {
+        const process = document.getElementById('process')
         const services = document.getElementById('services')
         const products = document.getElementById('products')
-        const process = document.getElementById('process')
         return Boolean(
+          process &&
           services &&
           products &&
-          process &&
-          services.nextElementSibling === products &&
-          products.nextElementSibling === process
+          process.nextElementSibling === services &&
+          services.nextElementSibling === products
         )
       })
       expect(orderOkMobile).toBe(true)
@@ -905,6 +907,362 @@ test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () 
       }
 
       await db.delete(media).where(eq(media.id, tempMediaId))
+    }
+
+    expect(errors).toEqual([])
+  })
+})
+
+test.describe('Section order (Process -> Services -> Products) & shared SectionHeading parity', () => {
+  test('renders Process -> Services -> Products with identical heading tokens, aligned left edges, nav link scroll, sticky pinning, end-state contrast, and zero 360px overflow', async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(90_000)
+    const health = await request.get('/api/health')
+    test.skip(!health.ok(), 'Skipped when database is not configured (e.g. secretless CI)')
+
+    const errors: string[] = []
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text())
+    })
+
+    // Ensure at least 1 published step and 1 collage item exist if running against a clean DB
+    const publishedSteps = await db
+      .select({ id: processSteps.id })
+      .from(processSteps)
+      .where(eq(processSteps.status, 'published'))
+    const createdStepIds: string[] = []
+    let createdMediaId: string | null = null
+    let createdProjId: string | null = null
+
+    if (publishedSteps.length === 0) {
+      const [sRow] = await db
+        .insert(processSteps)
+        .values({
+          title: 'Temp Discovery',
+          phaseLabel: 'Phase 01',
+          weekStart: 1,
+          weekEnd: 3,
+          icon: 'compass',
+          status: 'published',
+          sortOrder: 99,
+        })
+        .returning({ id: processSteps.id })
+      createdStepIds.push(sRow!.id)
+    }
+
+    const flaggedCollage = await db
+      .select({ id: projectMedia.id })
+      .from(projectMedia)
+      .innerJoin(projects, eq(projectMedia.projectId, projects.id))
+      .where(eq(projects.status, 'published'))
+    const hasCollage = flaggedCollage.length > 0
+
+    if (!hasCollage) {
+      const ts = Date.now()
+      const [mRow] = await db
+        .insert(media)
+        .values({
+          publicId: `stim-test/order-check-${ts}`,
+          url: '/brand/generated/icon-512.png',
+          secureUrl: '/brand/generated/icon-512.png',
+          resourceType: 'image',
+          format: 'png',
+          bytes: 12000,
+          width: 512,
+          height: 512,
+          altText: 'Temp showcase card',
+          folder: 'stim-test',
+        })
+        .returning({ id: media.id })
+      createdMediaId = mRow!.id
+      const [pRow] = await db
+        .insert(projects)
+        .values({
+          slug: `temp-order-proj-${ts}`,
+          numberLabel: '99',
+          category: 'Web Platform',
+          title: 'Temp Order Showcase',
+          summary: 'Temp summary',
+          status: 'published',
+          sortOrder: 99,
+        })
+        .returning({ id: projects.id })
+      createdProjId = pRow!.id
+      await db.insert(projectMedia).values({
+        projectId: createdProjId,
+        mediaId: createdMediaId,
+        slot: 'c2',
+        altText: 'Temp card',
+        sortOrder: 0,
+        showInProductsCollage: true,
+        productsSortOrder: 0,
+      })
+    }
+
+    try {
+      for (const vp of [
+        { width: 1440, height: 900 },
+        { width: 768, height: 1024 },
+        { width: 360, height: 800 },
+      ]) {
+        await page.setViewportSize(vp)
+        await page.goto('/')
+        await page.evaluate(() => document.fonts.ready)
+        await page.waitForTimeout(300)
+
+        const audit = await page.evaluate(() => {
+          const ids = Array.from(document.querySelectorAll('main > section[id]')).map((s) => s.id)
+          const p = document.getElementById('process')
+          const s = document.getElementById('services')
+          const pr = document.getElementById('products')
+          const pj = document.getElementById('projects')
+
+          const readHeading = (sec: Element | null) => {
+            const h2 = sec?.querySelector('h2')
+            const eb = sec?.querySelector('.section-heading-eyebrow')
+            if (!h2 || !eb) return null
+            const hCs = getComputedStyle(h2)
+            const ebCs = getComputedStyle(eb)
+            const hR = h2.getBoundingClientRect()
+            const ebR = eb.getBoundingClientRect()
+            return {
+              fontFamily: hCs.fontFamily,
+              fontWeight: hCs.fontWeight,
+              fontSize: hCs.fontSize,
+              lineHeight: hCs.lineHeight,
+              letterSpacing: hCs.letterSpacing,
+              textTransform: hCs.textTransform,
+              left: Math.round(hR.left * 10) / 10,
+              eyebrowLeft: Math.round(ebR.left * 10) / 10,
+              eyebrowGap: Math.round((hR.top - ebR.bottom) * 10) / 10,
+              eyebrowFontSize: ebCs.fontSize,
+              eyebrowWeight: ebCs.fontWeight,
+              eyebrowTracking: ebCs.letterSpacing,
+            }
+          }
+
+          const board = p?.querySelector('.process-board')
+          const boardLeft = board ? Math.round(board.getBoundingClientRect().left * 10) / 10 : null
+
+          return {
+            ids,
+            consecutiveOrder: Boolean(
+              p && s && pr && p.nextElementSibling === s && s.nextElementSibling === pr
+            ),
+            process: readHeading(p),
+            services: readHeading(s),
+            products: pr ? readHeading(pr) : null,
+            projects: pj ? readHeading(pj) : null,
+            boardLeft,
+            overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+          }
+        })
+
+        expect(audit.overflow).toBe(false)
+        expect(audit.consecutiveOrder).toBe(true)
+        expect(audit.process).not.toBeNull()
+        expect(audit.services).not.toBeNull()
+
+        // Process, Services, and Products (and Projects) headings share identical computed typography
+        for (const key of [
+          'fontFamily',
+          'fontWeight',
+          'fontSize',
+          'lineHeight',
+          'letterSpacing',
+          'textTransform',
+          'eyebrowFontSize',
+          'eyebrowWeight',
+          'eyebrowTracking',
+        ] as const) {
+          expect(audit.process![key]).toBe(audit.services![key])
+          if (audit.products) {
+            expect(audit.products[key]).toBe(audit.services![key])
+          }
+          if (audit.projects) {
+            expect(audit.projects[key]).toBe(audit.services![key])
+          }
+        }
+
+        // Process eyebrow, heading, and timeline board align identically to Services left edge
+        expect(Math.abs(audit.process!.left - audit.services!.left)).toBeLessThanOrEqual(2)
+        expect(
+          Math.abs(audit.process!.eyebrowLeft - audit.services!.eyebrowLeft)
+        ).toBeLessThanOrEqual(2)
+        expect(Math.abs(audit.boardLeft! - audit.services!.left)).toBeLessThanOrEqual(2)
+        expect(
+          Math.abs(audit.process!.eyebrowGap - audit.services!.eyebrowGap)
+        ).toBeLessThanOrEqual(2)
+      }
+
+      // Desktop 1440px: Process word spacing, navbar link order + scroll, contrast, and sticky pins
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.goto('/')
+      await page.evaluate(() => document.fonts.ready)
+      await page.waitForTimeout(300)
+
+      // No large word gap in #process heading
+      const headingGaps = await page.evaluate(() => {
+        const h2 = document.querySelector('#process h2')
+        if (!h2) return { badGaps: [] as number[], iconSlots: 99, maxClientRects: 99 }
+        const fontSize = parseFloat(getComputedStyle(h2).fontSize)
+        const words = Array.from(h2.querySelectorAll('.scroll-reveal-word')).map((el) => {
+          const r = el.getBoundingClientRect()
+          return {
+            text: el.textContent?.trim() ?? '',
+            left: r.left,
+            right: r.right,
+            top: r.top,
+            clientRectCount: el.getClientRects().length,
+          }
+        })
+        const badGaps: number[] = []
+        for (let i = 1; i < words.length; i++) {
+          const prev = words[i - 1]!
+          const curr = words[i]!
+          if (Math.abs(curr.top - prev.top) < 10) {
+            const gap = curr.left - prev.right
+            if (gap > fontSize * 0.45 || gap < 0) {
+              badGaps.push(Math.round(gap * 10) / 10)
+            }
+          }
+        }
+        return {
+          badGaps,
+          iconSlots: h2.querySelectorAll('.scroll-reveal-icon-slot').length,
+          maxClientRects: Math.max(...words.map((w) => w.clientRectCount)),
+        }
+      })
+      expect(headingGaps.iconSlots).toBe(0)
+      expect(headingGaps.badGaps).toEqual([])
+      expect(headingGaps.maxClientRects).toBe(1)
+
+      // Navbar link order matches DOM order and links scroll cleanly
+      const navHrefs = await page
+        .locator('nav[aria-label="Primary"] a')
+        .evaluateAll((els) => els.map((a) => a.getAttribute('href')))
+      const pIdx = navHrefs.indexOf('#process')
+      const sIdx = navHrefs.indexOf('#services')
+      expect(pIdx).toBeGreaterThan(-1)
+      expect(sIdx).toBeGreaterThan(-1)
+      expect(pIdx).toBeLessThan(sIdx)
+      const prIdx = navHrefs.indexOf('#products')
+      if (prIdx !== -1) {
+        expect(sIdx).toBeLessThan(prIdx)
+      }
+
+      for (const href of ['#process', '#services', ...(prIdx !== -1 ? ['#products'] : [])]) {
+        const yBefore = await page.evaluate(() => window.scrollY)
+        await page.locator(`nav[aria-label="Primary"] a[href="${href}"]`).click()
+        await expect
+          .poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - yBefore))
+          .toBeGreaterThan(100)
+      }
+
+      // Reload cleanly before instant-scroll sticky checks so nav Lenis tween does not interfere
+      await page.goto('/')
+      await page.evaluate(() => document.fonts.ready)
+      await page.waitForTimeout(300)
+
+      // Process end-state contrast check & sticky travel release across Process, Products, Projects
+      const pMetrics = await page.evaluate(() => {
+        const el = document.getElementById('process')
+        if (!el) return null
+        const r = el.getBoundingClientRect()
+        return { top: r.top + window.scrollY, height: r.height }
+      })
+      expect(pMetrics).not.toBeNull()
+      if (pMetrics) {
+        const pSpan = Math.max(200, pMetrics.height - 900)
+        await page.evaluate(
+          (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+          pMetrics.top + pSpan * 0.5
+        )
+        await page.waitForTimeout(700)
+        const pPinnedTop = await page
+          .locator('#process .process-sticky')
+          .evaluate((el) => el.getBoundingClientRect().top)
+        expect(Math.abs(pPinnedTop)).toBeLessThanOrEqual(2)
+
+        const contrast = await page.evaluate(() => {
+          const parseRgb = (str: string) => {
+            const m = str.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/)
+            return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [0, 0, 0]
+          }
+          const relLum = ([r, g, b]: number[]) => {
+            const c = [r, g, b].map((v) => {
+              const s = (v ?? 0) / 255
+              return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+            })
+            return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!
+          }
+          const sec = document.getElementById('process')!
+          const lastWord = sec.querySelector('.process-title .scroll-reveal-word:last-of-type')!
+          const lBg = relLum(parseRgb(getComputedStyle(sec).backgroundColor))
+          const lFg = relLum(parseRgb(getComputedStyle(lastWord).color))
+          return (Math.max(lBg, lFg) + 0.05) / (Math.min(lBg, lFg) + 0.05)
+        })
+        expect(contrast).toBeGreaterThanOrEqual(4.5)
+
+        await page.evaluate(
+          (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+          pMetrics.top + pSpan + 350
+        )
+        await page.waitForTimeout(250)
+        const pReleasedTop = await page
+          .locator('#process .process-sticky')
+          .evaluate((el) => el.getBoundingClientRect().top)
+        expect(pReleasedTop).toBeLessThan(-100)
+      }
+
+      // Sticky pin & release for Products collage and Projects gallery
+      for (const stickyTarget of [
+        { outer: '#products', inner: '#products .products-sticky-stage' },
+        {
+          outer: '#projects .projects-track-container',
+          inner: '#projects .projects-sticky-stage',
+        },
+      ]) {
+        const sMetrics = await page.evaluate((sel) => {
+          const el = document.querySelector(sel)
+          if (!el) return null
+          const r = el.getBoundingClientRect()
+          return { top: r.top + window.scrollY, height: r.height }
+        }, stickyTarget.outer)
+        if (!sMetrics) continue
+        const sSpan = Math.max(200, sMetrics.height - 900)
+        await page.evaluate(
+          (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+          sMetrics.top + sSpan * 0.5
+        )
+        await page.waitForTimeout(450)
+        const midTop = await page
+          .locator(stickyTarget.inner)
+          .evaluate((el) => el.getBoundingClientRect().top)
+        expect(Math.abs(midTop)).toBeLessThanOrEqual(2)
+
+        await page.evaluate(
+          (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+          sMetrics.top + sSpan + 350
+        )
+        await page.waitForTimeout(250)
+        const afterTop = await page
+          .locator(stickyTarget.inner)
+          .evaluate((el) => el.getBoundingClientRect().top)
+        expect(afterTop).toBeLessThan(-100)
+      }
+    } finally {
+      if (createdStepIds.length > 0) {
+        await db.delete(processSteps).where(inArray(processSteps.id, createdStepIds))
+      }
+      if (createdProjId) {
+        await db.delete(projects).where(eq(projects.id, createdProjId))
+      }
+      if (createdMediaId) {
+        await db.delete(media).where(eq(media.id, createdMediaId))
+      }
     }
 
     expect(errors).toEqual([])
