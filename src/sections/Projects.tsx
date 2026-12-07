@@ -20,6 +20,7 @@ import {
   computeClosingMarginTopPx,
   computeTrackScrollSpec,
   computeTrackTranslateX,
+  formatProjectCardNumber,
   getCardPolygon,
   getCardSurface,
   shouldPinProjectsGallery,
@@ -111,7 +112,7 @@ const ProjectGalleryCard = memo(function ProjectGalleryCard({
 
         {/* Left-aligned content: top-left numbered circle + bottom-left category & title */}
         <div className="projects-card-content" aria-hidden="true">
-          <span className="projects-card-badge">{project.numberLabel}</span>
+          <span className="projects-card-badge">{formatProjectCardNumber(index)}</span>
           <div className="projects-card-text">
             {project.category && <div className="projects-card-category">{project.category}</div>}
             <h3 className="projects-card-title">{project.title}</h3>
@@ -169,7 +170,7 @@ function ProjectsGallery({ items }: ProjectsProps) {
   }, [])
 
   const isPinned = shouldPinProjectsGallery(items.length, prefersReduced)
-  const mode = prefersReduced ? 'reduced' : isPinned ? 'pinned' : 'static'
+  const mode = prefersReduced ? 'reduced' : 'pinned'
 
   const rawProgress = useMotionValue(0)
   const smoothProgress = useSpring(rawProgress, PROJECTS_SPRING)
@@ -459,7 +460,7 @@ function ProjectsGallery({ items }: ProjectsProps) {
           data-track-active="false"
           style={
             {
-              '--projects-fallback-cards': items.length,
+              '--projects-card-count': items.length,
             } as CSSProperties
           }
         >
@@ -481,23 +482,9 @@ function ProjectsGallery({ items }: ProjectsProps) {
             </motion.ul>
           </div>
         </div>
-      ) : mode === 'reduced' ? (
+      ) : (
         <div className="projects-reduced-strip">
           <ul ref={trackListRef} className="projects-card-track projects-card-track-reduced">
-            {items.map((project, index) => (
-              <ProjectGalleryCard
-                key={project.id}
-                project={project}
-                index={index}
-                isMobile={isMobile}
-                onCardFocus={handleCardFocus}
-              />
-            ))}
-          </ul>
-        </div>
-      ) : (
-        <div className="projects-static-wrap">
-          <ul ref={trackListRef} className="projects-card-track projects-card-track-static">
             {items.map((project, index) => (
               <ProjectGalleryCard
                 key={project.id}

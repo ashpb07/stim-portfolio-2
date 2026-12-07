@@ -29,8 +29,8 @@ export const PROJECTS_CARD_DIMENSIONS: ProjectCardDimensions = {
   imageSmallHeight: 680,
 } as const
 
-/** Minimum published project count required to activate the pinned horizontal scroll track */
-export const PROJECTS_MIN_PINNED_COUNT = 5
+/** Minimum scroll travel fraction of viewport height so tracks with 1–3 cards still pin & slide cleanly */
+export const PROJECTS_MIN_SCROLL_VH = 0.6
 
 /** Ratio of vertical scroll travel to horizontal track overflow (measured from reference video) */
 export const PROJECTS_SCROLL_DISTANCE_RATIO = 1.0
@@ -128,7 +128,12 @@ export function clamp01(value: number): number {
 }
 
 export function shouldPinProjectsGallery(count: number, reducedMotion: boolean): boolean {
-  return !reducedMotion && count >= PROJECTS_MIN_PINNED_COUNT
+  return !reducedMotion && count >= 1
+}
+
+export function formatProjectCardNumber(index: number): string {
+  const safePos = Math.max(1, Math.trunc(index) + 1)
+  return String(safePos).padStart(2, '0')
 }
 
 export function getCardPolygon(index: number): string {
@@ -161,17 +166,20 @@ export function computeTrackScrollSpec({
   viewportHeight,
   ratio = PROJECTS_SCROLL_DISTANCE_RATIO,
   endHoldVh = PROJECTS_END_HOLD_VH,
+  minScrollVh = PROJECTS_MIN_SCROLL_VH,
 }: {
   trackWidth: number
   viewportWidth: number
   viewportHeight: number
   ratio?: number
   endHoldVh?: number
+  minScrollVh?: number
 }): TrackScrollSpec {
   const safeVh = Math.max(1, Number.isFinite(viewportHeight) ? viewportHeight : 900)
   const maxTranslateX = computeMaxTranslateX(trackWidth, viewportWidth)
-  const scrollTravelPx = maxTranslateX * Math.max(0.1, ratio)
-  const holdPx = maxTranslateX > 0 ? Math.round(safeVh * Math.max(0, endHoldVh)) : 0
+  const effectiveOverflow = Math.max(maxTranslateX, safeVh * Math.max(0, minScrollVh))
+  const scrollTravelPx = effectiveOverflow * Math.max(0.1, ratio)
+  const holdPx = trackWidth > 0 ? Math.round(safeVh * Math.max(0, endHoldVh)) : 0
   const scrollDistancePx = Math.max(1, scrollTravelPx + holdPx)
   const containerHeightPx = safeVh + scrollDistancePx
   const holdFraction = maxTranslateX > 0 ? holdPx / scrollDistancePx : 0

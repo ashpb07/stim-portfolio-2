@@ -23,7 +23,7 @@ import {
   PROJECTS_CLOSING_GHOST_COLOR,
   PROJECTS_CLOSING_PARALLAX_END_VH,
   PROJECTS_CLOSING_PARALLAX_START_VH,
-  PROJECTS_MIN_PINNED_COUNT,
+  PROJECTS_MIN_SCROLL_VH,
   PROJECTS_ZIGZAG_OFFSET_DESKTOP_PX,
   PROJECTS_ZIGZAG_OFFSET_MOBILE_PX,
   computeCardFocusScrollY,
@@ -33,6 +33,7 @@ import {
   computeTrackScrollSpec,
   computeTrackTranslateX,
   contrastRatio,
+  formatProjectCardNumber,
   getCardPolygon,
   getCardSurface,
   shouldPinProjectsGallery,
@@ -83,22 +84,83 @@ describe('Projects horizontal gallery helpers and component', () => {
     expect(container.querySelector('#projects')).toBeNull()
   })
 
-  it('enforces the 5-project threshold between static row and pinned horizontal scroll', () => {
-    expect(PROJECTS_MIN_PINNED_COUNT).toBe(5)
+  it('always activates pinned horizontal scroll for 1+ projects (unless reduced motion) and never renders static wrap', () => {
+    expect(PROJECTS_MIN_SCROLL_VH).toBe(0.6)
     expect(shouldPinProjectsGallery(0, false)).toBe(false)
-    expect(shouldPinProjectsGallery(4, false)).toBe(false)
+    expect(shouldPinProjectsGallery(1, false)).toBe(true)
+    expect(shouldPinProjectsGallery(3, false)).toBe(true)
     expect(shouldPinProjectsGallery(5, false)).toBe(true)
-    expect(shouldPinProjectsGallery(8, true)).toBe(false)
+    expect(shouldPinProjectsGallery(3, true)).toBe(false)
 
-    const fourProjects = Array.from({ length: 4 }, (_, i) => makeProject(i))
-    const { container, rerender } = render(<Projects items={fourProjects} />)
-    expect(container.querySelector('#projects')).toHaveAttribute('data-projects-mode', 'static')
-    expect(container.querySelector('.projects-sticky-stage')).toBeNull()
-
-    const fiveProjects = Array.from({ length: 5 }, (_, i) => makeProject(i))
-    rerender(<Projects items={fiveProjects} />)
+    const oneProject = [makeProject(0)]
+    const { container, rerender } = render(<Projects items={oneProject} />)
     expect(container.querySelector('#projects')).toHaveAttribute('data-projects-mode', 'pinned')
     expect(container.querySelector('.projects-sticky-stage')).not.toBeNull()
+    expect(container.querySelector('.projects-static-wrap')).toBeNull()
+
+    const threeProjects = Array.from({ length: 3 }, (_, i) => makeProject(i))
+    rerender(<Projects items={threeProjects} />)
+    expect(container.querySelector('#projects')).toHaveAttribute('data-projects-mode', 'pinned')
+    expect(container.querySelector('.projects-sticky-stage')).not.toBeNull()
+    expect(container.querySelector('.projects-static-wrap')).toBeNull()
+  })
+
+  it('derives card numbers 01, 02, 03 left-to-right from sorted DOM order regardless of stored numberLabel', () => {
+    expect(formatProjectCardNumber(0)).toBe('01')
+    expect(formatProjectCardNumber(1)).toBe('02')
+    expect(formatProjectCardNumber(9)).toBe('10')
+
+    const reorderedItems: PublicProject[] = [
+      { ...makeProject(1), slug: 'aura', title: 'Aura Brand System', numberLabel: '02' },
+      { ...makeProject(0), slug: 'novapay', title: 'NovaPay Dashboard', numberLabel: '01' },
+      { ...makeProject(2), slug: 'solaris', title: 'Solaris Digital', numberLabel: '03' },
+    ]
+    const { container } = render(<Projects items={reorderedItems} />)
+    const badges = Array.from(container.querySelectorAll('.projects-card-badge')).map(
+      (el) => el.textContent
+    )
+    const links = Array.from(container.querySelectorAll('a.projects-card-link')).map((el) =>
+      el.getAttribute('aria-label')
+    )
+    expect(links).toEqual(['Aura Brand System', 'NovaPay Dashboard', 'Solaris Digital'])
+    expect(badges).toEqual(['01', '02', '03'])
+  })
+
+  it('enforces minimum 0.6*vh scroll travel for few cards so 1-3 card rows still pin and slide', () => {
+    // 3 cards at 1440x900: trackWidth - viewportWidth = 425px < 0.6 * 900 (540px)
+    const threeCardSpec = computeTrackScrollSpec({
+      trackWidth: 1865,
+      viewportWidth: 1440,
+      viewportHeight: 900,
+      ratio: 1.0,
+      endHoldVh: 0.22,
+    })
+    expect(threeCardSpec.maxTranslateX).toBe(425)
+    expect(threeCardSpec.scrollTravelPx).toBe(540)
+    expect(threeCardSpec.holdPx).toBe(198)
+    expect(threeCardSpec.scrollDistancePx).toBe(738)
+
+    // Ratio scales the 0.6*vh floor cleanly
+    const scaledSpec = computeTrackScrollSpec({
+      trackWidth: 1865,
+      viewportWidth: 1440,
+      viewportHeight: 900,
+      ratio: 1.5,
+      endHoldVh: 0,
+    })
+    expect(scaledSpec.scrollTravelPx).toBe(810)
+
+    // 1-2 cards where trackWidth <= viewportWidth still get 0.6*vh pin travel
+    const oneCardSpec = computeTrackScrollSpec({
+      trackWidth: 700,
+      viewportWidth: 1440,
+      viewportHeight: 900,
+      ratio: 1.0,
+      endHoldVh: 0.22,
+    })
+    expect(oneCardSpec.maxTranslateX).toBe(0)
+    expect(oneCardSpec.scrollTravelPx).toBe(540)
+    expect(oneCardSpec.scrollDistancePx).toBeGreaterThanOrEqual(540)
   })
 
   it('maps scroll progress linearly to translateX from start through middle to end with end-hold', () => {

@@ -3,6 +3,7 @@ import Link from 'next/link'
 import Navbar from '@/components/public/Navbar'
 import Footer from '@/components/public/Footer'
 import MediaRenderer from '@/components/public/MediaRenderer'
+import { formatProjectCardNumber } from '@/lib/projects/gallery-motion'
 import { getPublicHomeData, getPublishedProjects } from '@/lib/services/public-content'
 
 export const dynamic = 'force-dynamic'
@@ -94,7 +95,7 @@ export default async function ProjectsIndexPage() {
               gap: 24,
             }}
           >
-            {projects.map((project) => {
+            {projects.map((project, index) => {
               const cover =
                 project.media.find((m) => m.slot === 'c2') ??
                 project.media.find((m) => m.slot === 'c1a') ??
@@ -136,7 +137,7 @@ export default async function ProjectsIndexPage() {
                           marginBottom: 8,
                         }}
                       >
-                        {project.numberLabel} · {project.category}
+                        {formatProjectCardNumber(index)} · {project.category}
                       </div>
                       <h2 className="display" style={{ fontSize: '1.6rem', marginBottom: 10 }}>
                         {project.title}

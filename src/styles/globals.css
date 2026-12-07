@@ -758,7 +758,7 @@
 
   .projects-track-container {
     position: relative;
-    height: calc(100vh + var(--projects-fallback-cards, 5) * 41vw);
+    height: calc(100vh + max(var(--projects-card-count, 3) * 18vw, 60vh));
   }
 
   .projects-sticky-stage {
@@ -776,27 +776,15 @@
     list-style: none;
     display: flex;
     align-items: center;
+    flex-wrap: nowrap;
     gap: clamp(20px, 2.35vw, 48px);
     padding: 44px clamp(20px, 4vw, 56px);
-    margin: 0;
+    margin: 0 auto;
     width: max-content;
   }
 
   .projects-track-container[data-track-active='true'] .projects-card-track {
     will-change: transform;
-  }
-
-  .projects-static-wrap {
-    padding: clamp(24px, 3vw, 48px) clamp(20px, 4vw, 56px);
-  }
-
-  .projects-card-track-static {
-    width: 100%;
-    max-width: 1520px;
-    margin: 0 auto;
-    padding: 40px 0;
-    justify-content: center;
-    flex-wrap: wrap;
   }
 
   .projects-reduced-strip {

@@ -451,4 +451,237 @@ test.describe('Projects horizontal card gallery', () => {
 
     expect(errors).toEqual([])
   })
+
+  test('renders 3 published projects at 1440px as pinned horizontal scroll with non-intersecting cards ordered 01, 02, 03 left to right', async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(90_000)
+    const health = await request.get('/api/health')
+    test.skip(!health.ok(), 'Skipped when database is not configured')
+
+    const adminEmail = process.env.ADMIN_EMAIL
+    const adminPassword = process.env.ADMIN_PASSWORD
+    test.skip(!adminEmail || !adminPassword, 'Skipped without ADMIN_EMAIL/ADMIN_PASSWORD')
+
+    const errors: string[] = []
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text())
+    })
+
+    const ts = Date.now()
+    const previouslyPublishedRows = await db
+      .select({ id: projects.id })
+      .from(projects)
+      .where(eq(projects.status, 'published'))
+    const previouslyPublishedIds = previouslyPublishedRows.map((r) => r.id)
+
+    if (previouslyPublishedIds.length > 0) {
+      await db
+        .update(projects)
+        .set({ status: 'draft' })
+        .where(inArray(projects.id, previouslyPublishedIds))
+    }
+
+    const [insertedMedia] = await db
+      .insert(media)
+      .values({
+        publicId: `stim-test/e2e-three-${ts}`,
+        url: '/brand/generated/og-image.png',
+        secureUrl: '/brand/generated/og-image.png',
+        resourceType: 'image',
+        format: 'png',
+        bytes: 15000,
+        width: 1200,
+        height: 630,
+        altText: 'E2E 3-card cover',
+        folder: 'stim-test',
+      })
+      .returning({ id: media.id })
+    const tempMediaId = insertedMedia!.id
+
+    // Intentionally insert mismatched DB numberLabels (02, 01, 03) ordered by sortOrder (0, 1, 2)
+    // to prove the gallery follows admin sortOrder and renders 01, 02, 03 left to right.
+    const specs = [
+      { slug: `e2e-three-${ts}-first`, title: 'First Sorted Alpha', storedNum: '02', sortOrder: 0 },
+      {
+        slug: `e2e-three-${ts}-second`,
+        title: 'Second Sorted Beta',
+        storedNum: '01',
+        sortOrder: 1,
+      },
+      { slug: `e2e-three-${ts}-third`, title: 'Third Sorted Gamma', storedNum: '03', sortOrder: 2 },
+    ]
+    const createdIds: string[] = []
+    for (const spec of specs) {
+      const [row] = await db
+        .insert(projects)
+        .values({
+          slug: spec.slug,
+          numberLabel: spec.storedNum,
+          category: 'Web Platform',
+          title: spec.title,
+          summary: `Temporary 3-project test row: ${spec.title}.`,
+          status: 'published',
+          sortOrder: spec.sortOrder,
+        })
+        .returning({ id: projects.id })
+      createdIds.push(row!.id)
+      await db.insert(projectMedia).values({
+        projectId: row!.id,
+        mediaId: tempMediaId,
+        slot: 'c2',
+        altText: `${spec.title} cover`,
+        sortOrder: 0,
+      })
+    }
+
+    try {
+      await page.goto('/login')
+      await page.getByLabel('Email').fill(adminEmail!)
+      await page.getByLabel('Password').fill(adminPassword!)
+      await page.getByRole('button', { name: /sign in/i }).click()
+      await expect(page).toHaveURL(/\/admin/)
+      await triggerProjectsCacheRevalidation(page, 'First Sorted Alpha')
+
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.goto('/', { waitUntil: 'networkidle' })
+      await page.evaluate(() => document.fonts.ready)
+      await page.waitForTimeout(350)
+
+      const section = page.locator('#projects')
+      await expect(section).toBeAttached()
+      await expect(section).toHaveAttribute('data-projects-mode', 'pinned')
+      await expect(section.locator('.projects-static-wrap')).toHaveCount(0)
+
+      const stage = section.locator('.projects-sticky-stage')
+      const trackContainer = section.locator('.projects-track-container')
+      const track = section.locator('.projects-card-track')
+      await expect(stage).toHaveCount(1)
+
+      const getPinRange = () =>
+        trackContainer.evaluate((el) => {
+          const r = el.getBoundingClientRect()
+          return {
+            pinStartY: r.top + window.scrollY,
+            scrollSpan: Math.max(200, r.height - window.innerHeight),
+          }
+        })
+
+      const initialRange = await getPinRange()
+      // Rule for few cards: 0.6 * 900 (540px) + hold >= 540px even with 3 cards
+      expect(initialRange.scrollSpan).toBeGreaterThanOrEqual(540)
+
+      const inspectCardsState = async () =>
+        page.evaluate(() => {
+          const cards = Array.from(document.querySelectorAll('#projects .projects-card-item'))
+          const stageEl = document.querySelector('#projects .projects-sticky-stage')
+          const trackEl = document.querySelector('#projects .projects-card-track')
+          const tf = trackEl ? getComputedStyle(trackEl).transform : 'none'
+          const tx = tf && tf !== 'none' ? new DOMMatrixReadOnly(tf).m41 : 0
+          return {
+            stageTop: stageEl ? stageEl.getBoundingClientRect().top : 999,
+            translateX: tx,
+            cards: cards.map((card) => {
+              const r = card.getBoundingClientRect()
+              return {
+                left: r.left,
+                right: r.right,
+                top: r.top,
+                bottom: r.bottom,
+                width: r.width,
+                height: r.height,
+                badge: card.querySelector('.projects-card-badge')?.textContent?.trim() ?? '',
+                title: card.querySelector('.projects-card-title')?.textContent?.trim() ?? '',
+              }
+            }),
+          }
+        })
+
+      let xAtStart = 0
+      let xAtEnd = 0
+
+      for (const fraction of [0, 0.5, 1]) {
+        const range = await getPinRange()
+        await page.evaluate(
+          (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+          range.pinStartY + range.scrollSpan * fraction
+        )
+        await page.waitForTimeout(750)
+
+        const state = await inspectCardsState()
+        // Pinned in viewport during track scroll
+        expect(Math.abs(state.stageTop)).toBeLessThanOrEqual(2)
+        expect(state.cards).toHaveLength(3)
+
+        // Numbers & titles follow admin sortOrder (01, 02, 03 left to right)
+        expect(state.cards.map((c) => c.badge)).toEqual(['01', '02', '03'])
+        expect(state.cards.map((c) => c.title)).toEqual([
+          'First Sorted Alpha',
+          'Second Sorted Beta',
+          'Third Sorted Gamma',
+        ])
+
+        // Strictly left-to-right with zero bounding box overlap (pairwise intersection check)
+        for (let i = 0; i < state.cards.length; i++) {
+          for (let j = i + 1; j < state.cards.length; j++) {
+            const a = state.cards[i]!
+            const b = state.cards[j]!
+            const intersects =
+              a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+            expect(intersects).toBe(false)
+            expect(a.right).toBeLessThan(b.left)
+          }
+        }
+
+        // Row vertically centered (with vertical-only zig-zag: cards 0 & 2 shifted up, card 1 down)
+        expect(state.cards[0]!.top).toBeLessThan(state.cards[1]!.top)
+        expect(state.cards[2]!.top).toBeLessThan(state.cards[1]!.top)
+        const midY = (state.cards[0]!.top + state.cards[1]!.bottom) / 2
+        expect(Math.abs(midY - 450)).toBeLessThanOrEqual(4)
+
+        if (fraction === 0) {
+          xAtStart = state.translateX
+          expect(Math.abs(state.translateX)).toBeLessThan(15)
+        } else if (fraction === 0.5) {
+          expect(state.translateX).toBeLessThan(-100)
+        } else if (fraction === 1) {
+          xAtEnd = state.translateX
+          expect(state.translateX).toBeLessThan(-350)
+          expect(state.cards[2]!.right).toBeLessThanOrEqual(1440)
+        }
+      }
+
+      // Real slide confirmed between 0% and 100%, and spring settles back at 0% on scroll-up
+      expect(xAtStart - xAtEnd).toBeGreaterThan(350)
+      const startRange = await getPinRange()
+      await page.evaluate(
+        (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+        startRange.pinStartY
+      )
+      await expect
+        .poll(
+          () =>
+            track.evaluate((el) => {
+              const tf = getComputedStyle(el).transform
+              return Math.abs(tf && tf !== 'none' ? new DOMMatrixReadOnly(tf).m41 : 0)
+            }),
+          { timeout: 3000 }
+        )
+        .toBeLessThan(15)
+    } finally {
+      await db.delete(projects).where(inArray(projects.id, createdIds))
+      await db.delete(media).where(eq(media.id, tempMediaId))
+      if (previouslyPublishedIds.length > 0) {
+        await db
+          .update(projects)
+          .set({ status: 'published' })
+          .where(inArray(projects.id, previouslyPublishedIds))
+      }
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await triggerProjectsCacheRevalidation(page)
+    }
+
+    expect(errors).toEqual([])
+  })
 })
