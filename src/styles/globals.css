@@ -1176,6 +1176,46 @@
     }
   }
 
+  /* ── Hero Tagline & About Reveal Typography ── */
+  .hero-tagline-text,
+  .about-body-text {
+    width: 100%;
+    max-width: 62ch;
+    margin-inline: auto;
+    text-align: center;
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: manual;
+  }
+
+  .hero-tagline-text {
+    font-size: clamp(1.25rem, 1.0417rem + 0.9259vw, 1.875rem);
+    line-height: 1.58;
+    text-wrap: balance;
+  }
+
+  .about-body-text {
+    font-size: clamp(1.125rem, 0.9167rem + 0.9259vw, 1.75rem);
+    line-height: 1.62;
+    text-wrap: pretty;
+  }
+
+  .reveal-word {
+    display: inline-block;
+    white-space: nowrap;
+  }
+
+  .reveal-word-emphasis {
+    font-weight: 500;
+  }
+
+  @media (max-width: 767px) {
+    .hero-tagline-text,
+    .about-body-text {
+      max-width: 42ch;
+    }
+  }
+
   /* ── Contact inputs ── */
   .c-input {
     width: 100%;

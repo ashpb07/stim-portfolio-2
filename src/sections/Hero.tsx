@@ -82,7 +82,7 @@ export default function Hero({
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: 'clamp(56px,9vh,112px) clamp(20px,4vw,52px) clamp(52px,8vh,96px)',
+          padding: 'clamp(56px,9vh,112px) clamp(18px,4vw,52px) clamp(52px,8vh,96px)',
           position: 'relative',
           zIndex: 2,
           textAlign: 'center',
@@ -125,12 +125,10 @@ export default function Hero({
         {/* Sub */}
         <motion.p
           {...up(0.45)}
+          className="hero-tagline-text"
           style={{
             color: 'rgba(255,255,255,0.62)',
             fontWeight: 300,
-            fontSize: 'clamp(0.95rem,1.6vw,1.15rem)',
-            lineHeight: 1.7,
-            maxWidth: 520,
             marginBottom: 44,
           }}
         >

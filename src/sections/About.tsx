@@ -50,6 +50,8 @@ interface AboutProps {
   }
 }
 
+const ABOUT_EMPHASIS_PHRASES = ['web design', 'development', 'branding', 'AI'] as const
+
 export default function About({ eyebrow, title, text, decorativeImages }: AboutProps) {
   return (
     <section
@@ -62,7 +64,7 @@ export default function About({ eyebrow, title, text, decorativeImages }: AboutP
         justifyContent: 'center',
         position: 'relative',
         overflow: 'hidden',
-        padding: 'clamp(80px,10vw,140px) clamp(20px,5vw,52px)',
+        padding: 'clamp(80px,10vw,140px) clamp(18px,5vw,52px)',
       }}
     >
       {/* Ambient */}
@@ -143,7 +145,15 @@ export default function About({ eyebrow, title, text, decorativeImages }: AboutP
       )}
 
       {/* Content */}
-      <div style={{ textAlign: 'center', maxWidth: 680, position: 'relative', zIndex: 2 }}>
+      <div
+        style={{
+          textAlign: 'center',
+          width: '100%',
+          maxWidth: 960,
+          position: 'relative',
+          zIndex: 2,
+        }}
+      >
         <FadeIn delay={0} y={40}>
           <span className="label" style={{ display: 'inline-block', marginBottom: 24 }}>
             {eyebrow}
@@ -162,11 +172,11 @@ export default function About({ eyebrow, title, text, decorativeImages }: AboutP
 
         <RevealText
           text={text}
+          className="about-body-text"
+          highlightPhrases={ABOUT_EMPHASIS_PHRASES}
           style={{
             color: 'rgba(255,255,255,0.68)',
             fontWeight: 300,
-            lineHeight: 1.8,
-            fontSize: 'clamp(1rem,1.7vw,1.22rem)',
             marginBottom: 'clamp(44px,6vw,76px)',
           }}
         />

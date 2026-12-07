@@ -258,6 +258,166 @@ test.describe('Public pages & responsiveness', () => {
     expect(mobileOverflow).toBe(false)
     expect(errors).toEqual([])
   })
+
+  test('never splits words mid-word across 360px, 768px, and 1440px in tagline and About paragraphs', async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(60_000)
+    const health = await request.get('/api/health')
+    test.skip(!health.ok(), 'Skipped when database is not configured (e.g. secretless CI)')
+
+    const errors: string[] = []
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text())
+    })
+
+    for (const vp of [
+      { width: 360, height: 800 },
+      { width: 768, height: 1024 },
+      { width: 1440, height: 900 },
+    ]) {
+      await page.setViewportSize(vp)
+      await page.goto('/')
+      await page.evaluate(() => document.fonts.ready)
+      await page.waitForTimeout(300)
+
+      const taglineMetrics = await page.evaluate(() => {
+        const el = document.querySelector('.hero-tagline-text')
+        if (!el) return null
+        const cs = getComputedStyle(el)
+        const lineHeightPx = parseFloat(cs.lineHeight)
+        const fontSizePx = parseFloat(cs.fontSize)
+
+        const wordSplitFailures: Array<{ word: string; lineCount: number; height: number }> = []
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+        let node: Text | null
+        while ((node = walker.nextNode() as Text | null)) {
+          const val = node.nodeValue ?? ''
+          for (const m of val.matchAll(/[^\s-]+/g)) {
+            const idx = m.index ?? 0
+            const range = document.createRange()
+            range.setStart(node, idx)
+            range.setEnd(node, idx + m[0].length)
+            const rects = Array.from(range.getClientRects())
+            const uniqueLines = new Set(rects.map((r) => Math.round(r.top)))
+            const rectHeight = rects.length > 0 ? Math.max(...rects.map((r) => r.height)) : 0
+            if (uniqueLines.size !== 1 || rectHeight > lineHeightPx * 1.15) {
+              wordSplitFailures.push({
+                word: m[0],
+                lineCount: uniqueLines.size,
+                height: rectHeight,
+              })
+            }
+          }
+        }
+
+        return {
+          fontSizePx,
+          lineHeightRatio: lineHeightPx / fontSizePx,
+          overflowWrap: cs.overflowWrap,
+          wordBreak: cs.wordBreak,
+          hyphens: cs.hyphens,
+          textWrap: cs.textWrap,
+          textAlign: cs.textAlign,
+          wordSplitFailures,
+        }
+      })
+
+      expect(taglineMetrics).not.toBeNull()
+      expect(taglineMetrics!.wordSplitFailures).toEqual([])
+      expect(taglineMetrics!.overflowWrap).toBe('normal')
+      expect(taglineMetrics!.wordBreak).toBe('normal')
+      expect(taglineMetrics!.textWrap).toBe('balance')
+      expect(taglineMetrics!.textAlign).toBe('center')
+      expect(taglineMetrics!.lineHeightRatio).toBeGreaterThanOrEqual(1.55)
+      expect(taglineMetrics!.lineHeightRatio).toBeLessThanOrEqual(1.65)
+
+      await page.locator('#about').scrollIntoViewIfNeeded()
+      await page.waitForTimeout(350)
+
+      const aboutMetrics = await page.evaluate(() => {
+        const el = document.querySelector('#about .about-body-text')
+        if (!el) return null
+        const cs = getComputedStyle(el)
+        const lineHeightPx = parseFloat(cs.lineHeight)
+        const fontSizePx = parseFloat(cs.fontSize)
+
+        const words = Array.from(el.querySelectorAll('[data-reveal-word="true"]'))
+        const wordSplitFailures: Array<{ word: string; lineCount: number; height: number }> = []
+        for (const w of words) {
+          const rects = Array.from(w.getClientRects())
+          const r = w.getBoundingClientRect()
+          if (rects.length !== 1 || r.height > lineHeightPx * 1.15) {
+            wordSplitFailures.push({
+              word: w.textContent ?? '',
+              lineCount: rects.length,
+              height: r.height,
+            })
+          }
+        }
+
+        const emphWeights = Array.from(el.querySelectorAll('.reveal-word-emphasis')).map((e) =>
+          Number(getComputedStyle(e).fontWeight)
+        )
+        const baseWeight = Number(cs.fontWeight)
+        const srText = el.querySelector('.sr-only')?.textContent?.trim() ?? ''
+
+        return {
+          fontSizePx,
+          lineHeightRatio: lineHeightPx / fontSizePx,
+          overflowWrap: cs.overflowWrap,
+          wordBreak: cs.wordBreak,
+          hyphens: cs.hyphens,
+          textWrap: cs.textWrap,
+          textAlign: cs.textAlign,
+          wordCount: words.length,
+          wordSplitFailures,
+          emphWeights,
+          baseWeight,
+          srTextLength: srText.length,
+          hasOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        }
+      })
+
+      expect(aboutMetrics).not.toBeNull()
+      expect(aboutMetrics!.wordCount).toBeGreaterThan(10)
+      expect(aboutMetrics!.wordSplitFailures).toEqual([])
+      expect(aboutMetrics!.overflowWrap).toBe('normal')
+      expect(aboutMetrics!.wordBreak).toBe('normal')
+      expect(aboutMetrics!.textWrap).toBe('pretty')
+      expect(aboutMetrics!.textAlign).toBe('center')
+      expect(aboutMetrics!.lineHeightRatio).toBeGreaterThanOrEqual(1.55)
+      expect(aboutMetrics!.lineHeightRatio).toBeLessThanOrEqual(1.65)
+      expect(taglineMetrics!.fontSizePx).toBeGreaterThan(aboutMetrics!.fontSizePx)
+      expect(aboutMetrics!.srTextLength).toBeGreaterThan(0)
+      expect(aboutMetrics!.hasOverflow).toBe(false)
+      if (aboutMetrics!.emphWeights.length > 0) {
+        expect(Math.min(...aboutMetrics!.emphWeights)).toBeGreaterThan(aboutMetrics!.baseWeight)
+      }
+      if (vp.width === 360) {
+        expect(aboutMetrics!.fontSizePx).toBeCloseTo(18, 0)
+        expect(taglineMetrics!.fontSizePx).toBeCloseTo(20, 0)
+      } else if (vp.width === 1440) {
+        expect(aboutMetrics!.fontSizePx).toBeCloseTo(28, 0)
+        expect(taglineMetrics!.fontSizePx).toBeCloseTo(30, 0)
+      }
+    }
+
+    // Reduced-motion: About text renders at full opacity immediately
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+    await expect(page.locator('#about .about-body-text')).toBeAttached()
+    await page.locator('#about .about-body-text').scrollIntoViewIfNeeded()
+    const reducedOpacity = await page
+      .locator('#about .about-body-text')
+      .evaluate((el) => Number(getComputedStyle(el).opacity))
+    expect(reducedOpacity).toBe(1)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+
+    expect(errors).toEqual([])
+  })
 })
 
 test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () => {
