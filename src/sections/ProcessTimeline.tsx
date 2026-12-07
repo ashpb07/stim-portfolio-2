@@ -1,9 +1,10 @@
 'use client'
 
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { memo, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   cubicBezier,
   motion,
+  useMotionTemplate,
   useMotionValue,
   useReducedMotion,
   useScroll,
@@ -19,7 +20,7 @@ import ScrollRevealText, {
   ICON_POP_WINDOW,
   WORD_OVERLAP,
 } from '@/components/ui/ScrollRevealText'
-import { INLINE_REVEAL_ICONS } from '@/components/ui/inline-icons'
+import { buildConnectorPath, type ConnectorSegment } from '@/lib/process/timeline-geometry'
 import type { PublicProcessStep } from '@/lib/services/public-content'
 
 /** Pinned scroll track height on desktop (vh, within 200–300vh band) — tunable */
@@ -37,6 +38,7 @@ export const PROCESS_END_HOLD_FRACTION = HOLD_END
 export { DIM_OPACITY, WORD_OVERLAP, LENIS_LERP }
 
 const CALM_EASE = cubicBezier(0.25, 0.1, 0.25, 1)
+const TITLE_DIM_OPACITY = 0.4
 
 export interface ProcessColumnHeader {
   week: number
@@ -53,7 +55,7 @@ export function computeProcessGridMeta(steps: PublicProcessStep[]): {
     const week = idx + 1
     return {
       week,
-      label: week === 1 ? 'Start' : `Week ${week}`,
+      label: `Week ${week}`,
     }
   })
   return { totalWeeks, columns }
@@ -94,8 +96,165 @@ export function formatStepTitleWithIcon(rawTitle: string, iconToken: string): st
   return `${rawTitle} {${iconToken}}`
 }
 
+interface ProcessWeekColumnProps {
+  col: ProcessColumnHeader
+  index: number
+  totalWeeks: number
+  trackProgress: MotionValue<number>
+  winStart: number
+  winEnd: number
+  playheadStart: number
+  playheadEnd: number
+  instantReveal: boolean
+}
+
+const ProcessWeekColumn = memo(function ProcessWeekColumn({
+  col,
+  index,
+  totalWeeks,
+  trackProgress,
+  winStart,
+  winEnd,
+  playheadStart,
+  playheadEnd,
+  instantReveal,
+}: ProcessWeekColumnProps) {
+  const safeHoldBoundary = 1 - HOLD_END
+  const playheadSpan = Math.max(0.01, playheadEnd - playheadStart)
+  const wStart = playheadStart + (playheadSpan * index) / totalWeeks
+  const wMid = playheadStart + (playheadSpan * (index + 0.5)) / totalWeeks
+  const wEnd = playheadStart + (playheadSpan * (index + 1)) / totalWeeks
+  const isLastCol = index === totalWeeks - 1
+
+  // Build strictly increasing progress stops so every label is guaranteed at opacity 1 by HOLD_END
+  const t1 = Math.max(0.001, Math.min(winStart, playheadStart - 0.04))
+  const t2 = Math.max(t1 + 0.002, Math.min(winEnd, playheadStart - 0.01))
+  const t3 = Math.max(t2 + 0.002, wStart)
+  const t4 = Math.max(t3 + 0.002, wMid)
+  const t5 = Math.max(t4 + 0.002, Math.min(wEnd, safeHoldBoundary - 0.002))
+  const t6 = safeHoldBoundary
+
+  const highlightOpacity = useTransform(
+    trackProgress,
+    [0, t1, t2, t3, t4, t5, t6, 1],
+    [0.42, 0.42, 0.65, 0.65, 1, isLastCol ? 1 : 0.78, 1, 1]
+  )
+
+  return (
+    <motion.span
+      className="process-week-col-label"
+      data-week-col={col.week}
+      style={{
+        opacity: instantReveal ? 1 : highlightOpacity,
+      }}
+    >
+      {col.label}
+    </motion.span>
+  )
+})
+
+interface ProcessConnectorLineProps {
+  segment: ConnectorSegment
+  trackProgress: MotionValue<number>
+  drawStart: number
+  drawEnd: number
+  instantReveal: boolean
+}
+
+const ProcessConnectorLine = memo(function ProcessConnectorLine({
+  segment,
+  trackProgress,
+  drawStart,
+  drawEnd,
+  instantReveal,
+}: ProcessConnectorLineProps) {
+  const safeEnd = Math.max(drawStart + 0.01, drawEnd)
+  const dashOffset = useTransform(trackProgress, [drawStart, safeEnd], [segment.length, 0], {
+    ease: CALM_EASE,
+  })
+  const lineOpacity = useTransform(
+    trackProgress,
+    [drawStart, Math.min(safeEnd, drawStart + 0.03)],
+    [0, 1],
+    { ease: CALM_EASE }
+  )
+  const endMarkerOpacity = useTransform(
+    trackProgress,
+    [Math.max(drawStart, safeEnd - 0.04), safeEnd],
+    [0, 1],
+    { ease: CALM_EASE }
+  )
+
+  return (
+    <g className="process-connector-group">
+      <motion.path
+        d={segment.path}
+        fill="none"
+        className="process-connector-path"
+        strokeDasharray={segment.length}
+        style={
+          instantReveal
+            ? { strokeDashoffset: 0, opacity: 1 }
+            : { strokeDashoffset: dashOffset, opacity: lineOpacity }
+        }
+      />
+      <motion.circle
+        cx={segment.endX}
+        cy={segment.endY}
+        r={2.5}
+        className="process-connector-dot"
+        style={instantReveal ? { opacity: 1 } : { opacity: endMarkerOpacity }}
+      />
+    </g>
+  )
+})
+
+interface ProcessPlayheadChipLabelProps {
+  col: ProcessColumnHeader
+  index: number
+  totalWeeks: number
+  trackProgress: MotionValue<number>
+  playheadStart: number
+  playheadEnd: number
+  instantReveal: boolean
+}
+
+const ProcessPlayheadChipLabel = memo(function ProcessPlayheadChipLabel({
+  col,
+  index,
+  totalWeeks,
+  trackProgress,
+  playheadStart,
+  playheadEnd,
+  instantReveal,
+}: ProcessPlayheadChipLabelProps) {
+  const span = Math.max(0.01, playheadEnd - playheadStart)
+  const segStart = playheadStart + (span * index) / totalWeeks
+  const segEnd = playheadStart + (span * (index + 1)) / totalWeeks
+  const isFirst = index === 0
+  const isLast = index === totalWeeks - 1
+
+  const opacity = useTransform(trackProgress, (val) => {
+    if (instantReveal) return isLast ? 1 : 0
+    if (isFirst && val <= segEnd) return 1
+    if (isLast && val >= segStart) return 1
+    return val >= segStart && val < segEnd ? 1 : 0
+  })
+
+  return (
+    <motion.span
+      className="process-playhead-chip-text"
+      style={{
+        opacity: instantReveal ? (isLast ? 1 : 0) : opacity,
+      }}
+    >
+      {col.label}
+    </motion.span>
+  )
+})
+
 interface ProcessStepCardProps {
-  step: PublicProcessStep
+  step: PublicProcessStep & { description?: string | null }
   index: number
   totalWeeks: number
   trackProgress: MotionValue<number>
@@ -103,6 +262,7 @@ interface ProcessStepCardProps {
   segEnd: number
   isMobile: boolean
   instantReveal: boolean
+  cardElRef: (el: HTMLDivElement | null) => void
 }
 
 const ProcessStepCard = memo(function ProcessStepCard({
@@ -114,8 +274,13 @@ const ProcessStepCard = memo(function ProcessStepCard({
   segEnd,
   isMobile,
   instantReveal,
+  cardElRef,
 }: ProcessStepCardProps) {
   const itemRef = useRef<HTMLLIElement>(null)
+  const baseId = useId()
+  const titleId = `${baseId}-title`
+  const weekId = `${baseId}-week`
+
   const { scrollYProgress: mobileRawProgress } = useScroll({
     target: itemRef,
     offset: ['start 88%', 'start 45%'],
@@ -128,10 +293,12 @@ const ProcessStepCard = memo(function ProcessStepCard({
 
   const phaseIndex = index % 5
   const weekLabel = formatWeekRange(step.weekStart, step.weekEnd)
+  const stepNumber = String(index + 1).padStart(2, '0')
+  const trimmedDescription = typeof step.description === 'string' ? step.description.trim() : ''
+
   const startCol = Math.max(1, Math.min(totalWeeks, step.weekStart))
   const endCol = Math.max(startCol + 1, Math.min(totalWeeks + 1, step.weekEnd + 1))
 
-  // Long overlapping sub-windows within each step card (~40% overlap)
   const segSpan = Math.max(0.001, localEnd - localStart)
   const pillEnd = localStart + segSpan * 0.52
   const weekStartThreshold = localStart + segSpan * 0.16
@@ -143,8 +310,11 @@ const ProcessStepCard = memo(function ProcessStepCard({
   const tilePopStart = cardStart
   const tilePopEnd = Math.min(cardEnd, cardStart + iconWindow)
 
-  // Card starts as empty outline (0) and smoothly fills with glowing gradient (1) when reached
+  // Card surface & static glow layer smoothly light up from dimmed outline -> full brightness
   const cardSurfaceOpacity = useTransform(activeStepProgress, [cardStart, cardEnd], [0, 1], {
+    ease: CALM_EASE,
+  })
+  const barLitOpacity = useTransform(activeStepProgress, [localStart, cardEnd], [0.52, 1], {
     ease: CALM_EASE,
   })
   const tileOpacity = useTransform(activeStepProgress, [tilePopStart, tilePopEnd], [0, 1], {
@@ -153,11 +323,6 @@ const ProcessStepCard = memo(function ProcessStepCard({
   const tileScale = useTransform(activeStepProgress, [tilePopStart, tilePopEnd], [0.7, 1], {
     ease: CALM_EASE,
   })
-
-  const decoratedTitle = useMemo(
-    () => formatStepTitleWithIcon(step.title, step.icon),
-    [step.title, step.icon]
-  )
 
   const itemStyle = useMemo(
     () =>
@@ -176,43 +341,58 @@ const ProcessStepCard = memo(function ProcessStepCard({
       data-phase={phaseIndex}
       data-week-start={step.weekStart}
       data-week-end={step.weekEnd}
+      aria-labelledby={titleId}
+      aria-describedby={weekId}
       style={itemStyle}
     >
       <div className="process-step-meta">
+        <span className="process-step-index" aria-hidden="true">
+          {stepNumber}
+        </span>
         <span className="process-phase-pill">
           <ScrollRevealText
             text={step.phaseLabel}
             progress={activeStepProgress}
             start={localStart}
             end={pillEnd}
-            dimOpacity={DIM_OPACITY}
+            dimOpacity={0.45}
             wordOverlap={WORD_OVERLAP}
             reducedMotion={instantReveal}
           />
         </span>
-        <span className="process-week-label">
+        <span id={weekId} className="process-week-label">
           <ScrollRevealText
             text={weekLabel}
             progress={activeStepProgress}
             start={weekStartThreshold}
             end={weekEndThreshold}
-            dimOpacity={DIM_OPACITY}
+            dimOpacity={0.48}
             wordOverlap={WORD_OVERLAP}
             reducedMotion={instantReveal}
           />
         </span>
       </div>
 
-      <div className="process-card-slot">
-        <div className="process-card-fill">
+      <motion.div
+        className="process-card-slot"
+        style={instantReveal ? { opacity: 1 } : { opacity: barLitOpacity }}
+      >
+        <motion.div
+          className="process-card-glow"
+          aria-hidden="true"
+          style={{ opacity: instantReveal ? 1 : cardSurfaceOpacity }}
+        />
+
+        <span className="process-top-track" aria-hidden="true" />
+        <span className="process-dot process-dot-start" aria-hidden="true" />
+        <span className="process-dot process-dot-end" aria-hidden="true" />
+
+        <div ref={cardElRef} className="process-card-fill">
           <motion.div
             className="process-card-surface"
             aria-hidden="true"
-            style={{ opacity: instantReveal ? 1 : cardSurfaceOpacity, willChange: 'opacity' }}
+            style={{ opacity: instantReveal ? 1 : cardSurfaceOpacity }}
           />
-
-          <span className="process-dot process-dot-tl" aria-hidden="true" />
-          <span className="process-dot process-dot-tr" aria-hidden="true" />
 
           <motion.span
             className="process-icon-tile"
@@ -223,36 +403,43 @@ const ProcessStepCard = memo(function ProcessStepCard({
                 : {
                     opacity: tileOpacity,
                     scale: tileScale,
-                    willChange: 'transform, opacity',
                   }
             }
           >
             <ProcessStepIconView icon={step.icon} size={18} />
           </motion.span>
 
-          <span className="process-step-title">
-            <ScrollRevealText
-              text={decoratedTitle}
-              progress={activeStepProgress}
-              start={cardStart}
-              end={cardEnd}
-              icons={INLINE_REVEAL_ICONS}
-              dimOpacity={DIM_OPACITY}
-              wordOverlap={WORD_OVERLAP}
-              reducedMotion={instantReveal}
-            />
-          </span>
+          <div className="process-step-copy">
+            <span id={titleId} className="process-step-title">
+              <ScrollRevealText
+                text={step.title}
+                progress={activeStepProgress}
+                start={cardStart}
+                end={cardEnd}
+                dimOpacity={TITLE_DIM_OPACITY}
+                wordOverlap={WORD_OVERLAP}
+                reducedMotion={instantReveal}
+              />
+            </span>
+            {trimmedDescription ? (
+              <span className="process-step-desc">{trimmedDescription}</span>
+            ) : null}
+          </div>
         </div>
-      </div>
+      </motion.div>
     </li>
   )
 })
+
+export interface ProcessStepWithOptionalDescription extends PublicProcessStep {
+  description?: string | null
+}
 
 interface ProcessTimelineProps {
   eyebrow?: string
   title?: string
   subtitle?: string
-  steps: PublicProcessStep[]
+  steps: ProcessStepWithOptionalDescription[]
   previewMode?: boolean
 }
 
@@ -265,8 +452,12 @@ function ProcessTimelineTrack({
 }: ProcessTimelineProps) {
   const trackRef = useRef<HTMLElement>(null)
   const headerRef = useRef<HTMLDivElement>(null)
+  const stepsListRef = useRef<HTMLOListElement>(null)
+  const cardElsRef = useRef<Array<HTMLDivElement | null>>([])
   const prefersReduced = useReducedMotion()
   const [isMobile, setIsMobile] = useState(false)
+  const [connectors, setConnectors] = useState<ConnectorSegment[]>([])
+  const [boardSize, setBoardSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 })
 
   useEffect(() => {
     if (previewMode || typeof window === 'undefined') return undefined
@@ -276,6 +467,74 @@ function ProcessTimelineTrack({
     mq.addEventListener('change', sync)
     return () => mq.removeEventListener('change', sync)
   }, [previewMode])
+
+  // Gate will-change cleanly only while #process is near the viewport
+  useEffect(() => {
+    const el = trackRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        el.setAttribute('data-near-viewport', entry?.isIntersecting ? 'true' : 'false')
+      },
+      { rootMargin: '240px 0px' }
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  // Precompute orthogonal connectors on mount/resize/fonts.ready ONLY (never on scroll)
+  useEffect(() => {
+    if (isMobile) {
+      return undefined
+    }
+
+    const measureConnectors = () => {
+      const listEl = stepsListRef.current
+      if (!listEl) return
+      const listRect = listEl.getBoundingClientRect()
+      if (listRect.width <= 0 || listRect.height <= 0) return
+
+      const boxes = steps.map((_, idx) => {
+        const el = cardElsRef.current[idx]
+        if (!el) return null
+        const r = el.getBoundingClientRect()
+        return {
+          left: r.left - listRect.left,
+          top: r.top - listRect.top,
+          right: r.right - listRect.left,
+          bottom: r.bottom - listRect.top,
+          width: r.width,
+          height: r.height,
+        }
+      })
+
+      const next: ConnectorSegment[] = []
+      for (let i = 0; i < boxes.length - 1; i++) {
+        const from = boxes[i]
+        const to = boxes[i + 1]
+        if (!from || !to) continue
+        const geom = buildConnectorPath(from, to, listRect.width)
+        next.push({ id: `${steps[i]!.id}->${steps[i + 1]!.id}`, ...geom })
+      }
+      setBoardSize({ w: Math.round(listRect.width), h: Math.round(listRect.height) })
+      setConnectors(next)
+    }
+
+    measureConnectors()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measureConnectors) : null
+    if (stepsListRef.current) ro?.observe(stepsListRef.current)
+    let cancelled = false
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!cancelled) measureConnectors()
+      })
+    }
+
+    return () => {
+      cancelled = true
+      ro?.disconnect()
+    }
+  }, [steps, isMobile])
 
   const instantReveal = Boolean(previewMode || prefersReduced)
 
@@ -309,6 +568,30 @@ function ProcessTimelineTrack({
   )
   const titleWindow = useMemo(() => groupWindows[0] ?? { start: 0, end: 0.2 }, [groupWindows])
   const colsWindow = useMemo(() => groupWindows[1] ?? { start: 0.12, end: 0.32 }, [groupWindows])
+
+  const stepFirstWindow = groupWindows[2] ?? { start: 0.24, end: 0.48 }
+  const stepLastWindow = groupWindows[groupWindows.length - 1] ?? {
+    start: 0.65,
+    end: 1 - HOLD_END,
+  }
+  const playheadStart = stepFirstWindow.start
+  const playheadEnd = Math.max(playheadStart + 0.05, stepLastWindow.end)
+
+  const playheadXPercent = useTransform(
+    activeTrackProgress,
+    [playheadStart, playheadEnd],
+    [0, 100],
+    { ease: CALM_EASE }
+  )
+  const playheadTransform = useMotionTemplate`translate3d(${playheadXPercent}%, 0, 0)`
+  const chipAnchorPercent = useTransform(playheadXPercent, [0, 14, 86, 100], [0, -50, -50, -100])
+  const chipTransform = useMotionTemplate`translate3d(${chipAnchorPercent}%, 0, 0)`
+  const playheadOpacity = useTransform(
+    activeTrackProgress,
+    [Math.max(0, playheadStart - 0.04), playheadStart + 0.02],
+    [0.35, 1],
+    { ease: CALM_EASE }
+  )
 
   const colWindows = useMemo(
     () =>
@@ -346,6 +629,7 @@ function ProcessTimelineTrack({
       ref={trackRef}
       id={previewMode ? undefined : 'process'}
       data-nav-theme={previewMode ? undefined : 'dark'}
+      data-near-viewport="false"
       className={previewMode || instantReveal ? 'process-section' : 'process-section process-track'}
       data-process-scroll={scrollMode}
       aria-labelledby={previewMode ? 'process-preview-heading' : 'process-heading'}
@@ -396,17 +680,18 @@ function ProcessTimelineTrack({
             {columns.map((col, idx) => {
               const win = colWindows[idx] ?? colsWindow
               return (
-                <span key={col.week} className="process-week-col-label">
-                  <ScrollRevealText
-                    text={col.label}
-                    progress={activeTrackProgress}
-                    start={win.start}
-                    end={win.end}
-                    dimOpacity={DIM_OPACITY}
-                    wordOverlap={WORD_OVERLAP}
-                    reducedMotion={instantReveal}
-                  />
-                </span>
+                <ProcessWeekColumn
+                  key={col.week}
+                  col={col}
+                  index={idx}
+                  totalWeeks={totalWeeks}
+                  trackProgress={activeTrackProgress}
+                  winStart={win.start}
+                  winEnd={win.end}
+                  playheadStart={playheadStart}
+                  playheadEnd={playheadEnd}
+                  instantReveal={instantReveal}
+                />
               )
             })}
           </div>
@@ -417,32 +702,104 @@ function ProcessTimelineTrack({
               aria-hidden="true"
               style={{ '--process-cols': totalWeeks } as CSSProperties}
             >
-              {columns.map((col) => (
-                <div key={col.week} className="process-grid-col-line" />
+              {columns.map((col, idx) => (
+                <div
+                  key={col.week}
+                  className={
+                    idx % 2 === 1
+                      ? 'process-grid-col-line process-grid-col-line--alt'
+                      : 'process-grid-col-line'
+                  }
+                />
               ))}
             </div>
 
-            <ol
-              className="process-steps-list"
-              style={{ '--process-cols': totalWeeks } as CSSProperties}
-            >
-              {steps.map((step, idx) => {
-                const win = groupWindows[2 + idx] ?? { start: 0.4, end: 0.92 }
-                return (
-                  <ProcessStepCard
-                    key={step.id}
-                    step={step}
-                    index={idx}
-                    totalWeeks={totalWeeks}
-                    trackProgress={activeTrackProgress}
-                    segStart={win.start}
-                    segEnd={win.end}
-                    isMobile={isMobile}
-                    instantReveal={instantReveal}
-                  />
-                )
-              })}
-            </ol>
+            {!isMobile && (
+              <div className="process-playhead-track" aria-hidden="true">
+                <motion.div
+                  className="process-playhead-mover"
+                  data-testid="process-playhead"
+                  style={
+                    instantReveal
+                      ? { transform: 'translate3d(100%, 0, 0)', opacity: 1 }
+                      : { transform: playheadTransform, opacity: playheadOpacity }
+                  }
+                >
+                  <motion.span
+                    className="process-playhead-chip"
+                    style={{
+                      transform: instantReveal ? 'translate3d(-100%, 0, 0)' : chipTransform,
+                    }}
+                  >
+                    {columns.map((col, idx) => (
+                      <ProcessPlayheadChipLabel
+                        key={col.week}
+                        col={col}
+                        index={idx}
+                        totalWeeks={totalWeeks}
+                        trackProgress={activeTrackProgress}
+                        playheadStart={playheadStart}
+                        playheadEnd={playheadEnd}
+                        instantReveal={instantReveal}
+                      />
+                    ))}
+                  </motion.span>
+                  <span className="process-playhead-line" />
+                </motion.div>
+              </div>
+            )}
+
+            <div className="process-steps-stage">
+              {!isMobile && boardSize.w > 0 && boardSize.h > 0 && connectors.length > 0 && (
+                <svg
+                  className="process-connectors"
+                  aria-hidden="true"
+                  viewBox={`0 0 ${boardSize.w} ${boardSize.h}`}
+                  width={boardSize.w}
+                  height={boardSize.h}
+                >
+                  {connectors.map((segment, idx) => {
+                    const nextWin = groupWindows[2 + idx + 1] ?? stepLastWindow
+                    return (
+                      <ProcessConnectorLine
+                        key={segment.id}
+                        segment={segment}
+                        trackProgress={activeTrackProgress}
+                        drawStart={nextWin.start}
+                        drawEnd={nextWin.start + (nextWin.end - nextWin.start) * 0.6}
+                        instantReveal={instantReveal}
+                      />
+                    )
+                  })}
+                </svg>
+              )}
+
+              <ol
+                ref={stepsListRef}
+                className="process-steps-list"
+                style={{ '--process-cols': totalWeeks } as CSSProperties}
+              >
+                {steps.map((step, idx) => {
+                  const win = groupWindows[2 + idx] ?? { start: 0.4, end: 0.92 }
+                  return (
+                    <ProcessStepCard
+                      key={step.id}
+                      step={step}
+                      index={idx}
+                      totalWeeks={totalWeeks}
+                      trackProgress={activeTrackProgress}
+                      segStart={win.start}
+                      segEnd={win.end}
+                      isMobile={isMobile}
+                      instantReveal={instantReveal}
+                      cardElRef={(el) => {
+                        cardElsRef.current[idx] = el
+                      }}
+                    />
+                  )
+                })}
+              </ol>
+            </div>
           </div>
         </div>
       </div>
