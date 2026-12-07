@@ -410,6 +410,7 @@ function ProjectsGallery({ items }: ProjectsProps) {
     <section
       ref={sectionRef}
       id="projects"
+      data-nav-theme="dark"
       className="projects-section"
       data-projects-mode={mode}
       data-active="false"

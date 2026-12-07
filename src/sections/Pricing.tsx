@@ -30,6 +30,7 @@ export default function Pricing({ plans }: PricingProps) {
   return (
     <section
       id="pricing"
+      data-nav-theme="light"
       style={{
         background: 'var(--off-white)',
         padding: 'clamp(60px,8vw,120px) clamp(20px,5vw,52px)',

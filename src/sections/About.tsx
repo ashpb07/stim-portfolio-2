@@ -56,6 +56,7 @@ export default function About({ eyebrow, title, text, decorativeImages }: AboutP
   return (
     <section
       id="about"
+      data-nav-theme="dark"
       style={{
         background: 'var(--black)',
         minHeight: '100vh',

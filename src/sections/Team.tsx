@@ -14,6 +14,7 @@ export default function Team({ members }: TeamProps) {
   return (
     <section
       id="team"
+      data-nav-theme="dark"
       style={{
         background: 'var(--black)',
         borderRadius: 'var(--r-section) var(--r-section) 0 0',

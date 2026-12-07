@@ -99,6 +99,7 @@ export default function Services({ items }: ServicesProps) {
   return (
     <section
       id="services"
+      data-nav-theme="light"
       aria-labelledby="services-heading"
       style={{
         background: 'var(--off-white)',

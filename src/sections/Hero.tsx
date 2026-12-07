@@ -2,12 +2,11 @@
 
 import { useState, useEffect } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import Navbar, { type VisibleSections } from '@/components/public/Navbar'
 import FluidHeadline from '@/components/public/FluidHeadline'
+import type { VisibleSections } from '@/lib/navigation/site-nav'
 import type { PublicHeroStat } from '@/lib/services/public-content'
 
 interface HeroProps {
-  companyName: string
   eyebrow: string
   headline: string
   subheadline: string
@@ -16,7 +15,6 @@ interface HeroProps {
 }
 
 export default function Hero({
-  companyName,
   eyebrow,
   headline,
   subheadline,
@@ -42,6 +40,8 @@ export default function Hero({
 
   return (
     <section
+      id="hero"
+      data-nav-theme="dark"
       style={{
         background: 'var(--black)',
         display: 'flex',
@@ -73,8 +73,6 @@ export default function Hero({
         }}
       />
 
-      <Navbar ready={ready} companyName={companyName} visibleSections={visibleSections} />
-
       {/* Body */}
       <div
         style={{
@@ -82,7 +80,8 @@ export default function Hero({
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: 'clamp(56px,9vh,112px) clamp(18px,4vw,52px) clamp(52px,8vh,96px)',
+          padding:
+            'calc(var(--nav-height) + clamp(24px,4vh,52px)) clamp(18px,4vw,52px) clamp(52px,8vh,96px)',
           position: 'relative',
           zIndex: 2,
           textAlign: 'center',

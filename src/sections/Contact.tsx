@@ -119,6 +119,7 @@ export default function Contact({ formToken: initialToken = '' }: ContactProps) 
   return (
     <section
       id="contact"
+      data-nav-theme="light"
       style={{
         background: 'var(--off-white)',
         padding: 'clamp(60px,8vw,120px) clamp(20px,5vw,52px)',

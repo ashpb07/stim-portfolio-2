@@ -1,4 +1,6 @@
 import type { Metadata } from 'next'
+import type { ReactNode } from 'react'
+import Navbar from '@/components/public/Navbar'
 import Hero from '@/sections/Hero'
 import ProductsCollage from '@/sections/ProductsCollage'
 import ProcessTimeline from '@/sections/ProcessTimeline'
@@ -11,6 +13,7 @@ import Team from '@/sections/Team'
 import Testimonials from '@/sections/Testimonials'
 import Contact from '@/sections/Contact'
 import Footer from '@/components/public/Footer'
+import { HOME_SECTION_SEQUENCE, type HomeSectionKey } from '@/lib/navigation/site-nav'
 import { getPublicHomeData, getPublicSiteSettings } from '@/lib/services/public-content'
 import { createContactFormToken } from '@/lib/leads/form-token'
 import { resolveSiteUrl } from '@/lib/seo/indexing'
@@ -118,6 +121,43 @@ export default async function HomePage({
     email: data.settings.contactEmail,
   }
 
+  const contactToken = createContactFormToken()
+  const sectionRenderers: Record<HomeSectionKey, ReactNode> = {
+    about: (
+      <About
+        key="about"
+        eyebrow={data.settings.aboutEyebrow}
+        title={data.settings.aboutTitle}
+        text={data.settings.aboutText}
+        decorativeImages={data.settings.decorativeImages}
+      />
+    ),
+    process: (
+      <ProcessTimeline
+        key="process"
+        title={data.settings.processTitle}
+        subtitle={data.settings.processSubtitle}
+        steps={data.processSteps}
+      />
+    ),
+    services: <Services key="services" items={data.services} />,
+    products: (
+      <ProductsCollage
+        key="products"
+        title={data.settings.productsTitle}
+        subtitle={data.settings.productsSubtitle}
+        ctaLabel={data.settings.productsCtaLabel}
+        ctaHref={data.settings.productsCtaHref}
+        items={data.productsCollage}
+      />
+    ),
+    projects: <Projects key="projects" items={projectItems} />,
+    pricing: <Pricing key="pricing" plans={data.pricingPlans} />,
+    team: <Team key="team" members={data.teamMembers} />,
+    testimonials: <Testimonials key="testimonials" items={data.testimonials} />,
+    contact: <Contact key="contact" formToken={contactToken} />,
+  }
+
   return (
     <div style={{ background: 'var(--black)', overflowX: 'clip' }}>
       <a href="#main-content" className="skip-link">
@@ -129,9 +169,16 @@ export default async function HomePage({
           __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c'),
         }}
       />
+      <Navbar
+        companyName={data.settings.companyName}
+        tagline={data.settings.tagline}
+        contactEmail={data.settings.contactEmail}
+        socialLinks={data.settings.socialLinks}
+        visibleSections={visibleSections}
+        initialTheme="dark"
+      />
       <main id="main-content">
         <Hero
-          companyName={data.settings.companyName}
           eyebrow={data.settings.heroEyebrow}
           headline={data.settings.heroHeadline}
           subheadline={data.settings.heroSubheadline}
@@ -139,30 +186,7 @@ export default async function HomePage({
           visibleSections={visibleSections}
         />
         <Marquee items={data.settings.marqueeItems} />
-        <About
-          eyebrow={data.settings.aboutEyebrow}
-          title={data.settings.aboutTitle}
-          text={data.settings.aboutText}
-          decorativeImages={data.settings.decorativeImages}
-        />
-        <ProcessTimeline
-          title={data.settings.processTitle}
-          subtitle={data.settings.processSubtitle}
-          steps={data.processSteps}
-        />
-        <Services items={data.services} />
-        <ProductsCollage
-          title={data.settings.productsTitle}
-          subtitle={data.settings.productsSubtitle}
-          ctaLabel={data.settings.productsCtaLabel}
-          ctaHref={data.settings.productsCtaHref}
-          items={data.productsCollage}
-        />
-        <Projects items={projectItems} />
-        <Pricing plans={data.pricingPlans} />
-        <Team members={data.teamMembers} />
-        <Testimonials items={data.testimonials} />
-        <Contact formToken={createContactFormToken()} />
+        {HOME_SECTION_SEQUENCE.map((item) => sectionRenderers[item.key])}
       </main>
       <Footer
         companyName={data.settings.companyName}

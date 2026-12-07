@@ -2,7 +2,11 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import type { VisibleSections } from './Navbar'
+import {
+  buildSectionNavLinks,
+  DEFAULT_VISIBLE_SECTIONS,
+  type VisibleSections,
+} from '@/lib/navigation/site-nav'
 import type { FooterLinkItem, SocialLinks } from '@/db/schema'
 
 interface FooterProps {
@@ -37,17 +41,7 @@ export default function Footer({
     { label: 'Terms of Service', href: '/terms' },
   ],
   services = [],
-  visibleSections = {
-    about: true,
-    process: false,
-    services: true,
-    products: false,
-    projects: false,
-    pricing: false,
-    team: false,
-    testimonials: false,
-    contact: true,
-  },
+  visibleSections = DEFAULT_VISIBLE_SECTIONS,
   basePath = '',
 }: FooterProps) {
   const activeSocials = SOCIAL_META.filter(({ key }) => {
@@ -55,16 +49,9 @@ export default function Footer({
     return Boolean(val && (val.startsWith('https://') || val.startsWith('http://')))
   })
 
-  const companyLinks = [
-    visibleSections.about !== false ? { label: 'About', href: `${basePath}#about` } : null,
-    visibleSections.process ? { label: 'Process', href: `${basePath}#process` } : null,
-    visibleSections.services !== false ? { label: 'Services', href: `${basePath}#services` } : null,
-    visibleSections.products ? { label: 'Products', href: `${basePath}#products` } : null,
-    visibleSections.projects ? { label: 'Projects', href: `${basePath}#projects` } : null,
-    visibleSections.pricing ? { label: 'Pricing', href: `${basePath}#pricing` } : null,
-    visibleSections.team ? { label: 'Team', href: `${basePath}#team` } : null,
-    visibleSections.contact !== false ? { label: 'Contact', href: `${basePath}#contact` } : null,
-  ].filter((item): item is { label: string; href: string } => item !== null)
+  const companyLinks = buildSectionNavLinks(visibleSections, basePath)
+    .filter((item) => item.key !== 'testimonials')
+    .map(({ label, href }) => ({ label, href }))
 
   const serviceLinks = services.slice(0, 5).map((s) => ({
     label: s.name,
@@ -94,6 +81,7 @@ export default function Footer({
 
   return (
     <footer
+      data-nav-theme="dark"
       style={{
         background: '#050505',
         borderTop: '1px solid rgba(255,255,255,0.06)',

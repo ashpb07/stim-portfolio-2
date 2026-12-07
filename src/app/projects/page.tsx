@@ -30,15 +30,27 @@ export default async function ProjectsIndexPage() {
   }
 
   return (
-    <div style={{ background: 'var(--black)', minHeight: '100vh', color: 'var(--white)' }}>
+    <div
+      data-nav-theme="dark"
+      style={{ background: 'var(--black)', minHeight: '100vh', color: 'var(--white)' }}
+    >
       <Navbar
         companyName={homeData.settings.companyName}
+        tagline={homeData.settings.tagline}
+        contactEmail={homeData.settings.contactEmail}
+        socialLinks={homeData.settings.socialLinks}
         visibleSections={visibleSections}
         basePath="/"
+        initialTheme="dark"
       />
 
       <main
-        style={{ maxWidth: 1080, margin: '0 auto', padding: '72px clamp(20px,4vw,48px) 120px' }}
+        id="main-content"
+        style={{
+          maxWidth: 1080,
+          margin: '0 auto',
+          padding: 'calc(var(--nav-height) + 40px) clamp(20px,4vw,48px) 120px',
+        }}
       >
         <div style={{ marginBottom: 56 }}>
           <span className="label" style={{ display: 'inline-block', marginBottom: 14 }}>

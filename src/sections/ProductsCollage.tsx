@@ -338,6 +338,7 @@ function ProductsCollageTrack({
     <section
       ref={trackRef}
       id="products"
+      data-nav-theme="light"
       className={
         instantFlank
           ? 'products-section products-section-static'

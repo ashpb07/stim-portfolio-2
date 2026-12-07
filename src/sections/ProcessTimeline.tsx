@@ -345,6 +345,7 @@ function ProcessTimelineTrack({
     <section
       ref={trackRef}
       id={previewMode ? undefined : 'process'}
+      data-nav-theme={previewMode ? undefined : 'dark'}
       className={previewMode || instantReveal ? 'process-section' : 'process-section process-track'}
       data-process-scroll={scrollMode}
       aria-labelledby={previewMode ? 'process-preview-heading' : 'process-heading'}
