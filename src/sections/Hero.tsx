@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
+import Badge from '@/components/public/Badge'
 import FluidHeadline from '@/components/public/FluidHeadline'
 import type { VisibleSections } from '@/lib/navigation/site-nav'
 import type { PublicHeroStat } from '@/lib/services/public-content'
@@ -87,24 +88,10 @@ export default function Hero({
           textAlign: 'center',
         }}
       >
-        {/* Eyebrow */}
-        <motion.div {...up(0.1)} style={{ marginBottom: 32 }}>
-          <span
-            className="label"
-            style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center' }}
-          >
-            <span
-              style={{
-                width: 6,
-                height: 6,
-                borderRadius: '50%',
-                background: 'var(--accent)',
-                display: 'inline-block',
-              }}
-            />
-            {eyebrow}
-          </span>
-        </motion.div>
+        {/* Eyebrow Badge */}
+        <div style={{ marginBottom: 32, display: 'flex', justifyContent: 'center' }}>
+          <Badge text={eyebrow} />
+        </div>
 
         {/* Headline */}
         <div style={{ overflow: 'hidden', marginBottom: 28 }}>
