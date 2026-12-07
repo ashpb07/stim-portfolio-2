@@ -409,6 +409,9 @@ test.describe('Public pages & responsiveness', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/')
+    await page.waitForSelector('#site-nav-dialog', { state: 'attached' })
+    await page.evaluate(() => document.fonts.ready)
+    await page.waitForTimeout(100)
     await expect(page.locator('#about .about-body-text')).toBeAttached()
     await page.locator('#about .about-body-text').scrollIntoViewIfNeeded()
     const reducedOpacity = await page
@@ -1292,6 +1295,97 @@ test.describe('Transparent viewfinder navbar & overlay menu', () => {
     await page.evaluate(() => document.fonts.ready)
     await page.waitForTimeout(850) // allow bracket intro animation to settle cleanly
 
+    const inspectHeaderThemeColors = async (sectionBgCss: string) =>
+      page.evaluate((bgCss) => {
+        const parseRgba = (str: string): [number, number, number, number] => {
+          const m = str.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([0-9.]+))?\)/i)
+          if (m)
+            return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] !== undefined ? Number(m[4]) : 1]
+          const hex = str.trim().replace('#', '')
+          return [
+            parseInt(hex.slice(0, 2), 16),
+            parseInt(hex.slice(2, 4), 16),
+            parseInt(hex.slice(4, 6), 16),
+            1,
+          ]
+        }
+        const blendOver = (
+          fg: [number, number, number, number],
+          bg: [number, number, number, number]
+        ): [number, number, number] => {
+          const a = fg[3]
+          return [
+            Math.round(fg[0] * a + bg[0] * (1 - a)),
+            Math.round(fg[1] * a + bg[1] * (1 - a)),
+            Math.round(fg[2] * a + bg[2] * (1 - a)),
+          ]
+        }
+        const srgb = (c: number) => {
+          const s = c / 255
+          return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4)
+        }
+        const lum = (rgb: [number, number, number]) =>
+          0.2126 * srgb(rgb[0]) + 0.7152 * srgb(rgb[1]) + 0.0722 * srgb(rgb[2])
+        const contrast = (a: [number, number, number], b: [number, number, number]) => {
+          const l1 = lum(a)
+          const l2 = lum(b)
+          return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
+        }
+        const rootStyles = getComputedStyle(document.documentElement)
+        const brandNavyRgb = parseRgba(rootStyles.getPropertyValue('--brand-navy'))
+        const brandBlueRgb = parseRgba(rootStyles.getPropertyValue('--brand-blue'))
+        const sectionBg = parseRgba(bgCss)
+
+        const header = document.getElementById('site-header')!
+        const start = header.querySelector<HTMLAnchorElement>('a.nav-start-btn')!
+        const menu = header.querySelector<HTMLButtonElement>('button.nav-menu-btn')!
+        const tagline = header.querySelector<HTMLElement>('.nav-tagline')!
+        const wmLight = header.querySelector<HTMLImageElement>('img.nav-wordmark--light')!
+        const wmNavy = header.querySelector<HTMLImageElement>('img.nav-wordmark--navy')!
+
+        const startCs = getComputedStyle(start)
+        const menuCs = getComputedStyle(menu)
+        const tagCs = getComputedStyle(tagline)
+
+        const startBg = parseRgba(startCs.backgroundColor)
+        const startFg = parseRgba(startCs.color)
+        const menuFg = parseRgba(menuCs.color)
+        const tagFg = parseRgba(tagCs.color)
+
+        return {
+          theme: header.getAttribute('data-theme'),
+          brandNavyCss: `rgb(${brandNavyRgb[0]}, ${brandNavyRgb[1]}, ${brandNavyRgb[2]})`,
+          brandBlueCss: `rgb(${brandBlueRgb[0]}, ${brandBlueRgb[1]}, ${brandBlueRgb[2]})`,
+          startBg: startCs.backgroundColor,
+          startFg: startCs.color,
+          startContrast: contrast(blendOver(startFg, startBg), [
+            startBg[0],
+            startBg[1],
+            startBg[2],
+          ]),
+          menuBg: menuCs.backgroundColor,
+          menuFg: menuCs.color,
+          menuBorderColor: menuCs.borderTopColor,
+          menuBorderWidth: menuCs.borderTopWidth,
+          menuContrast: contrast(blendOver(menuFg, sectionBg), [
+            sectionBg[0],
+            sectionBg[1],
+            sectionBg[2],
+          ]),
+          tagVisible: tagCs.display !== 'none',
+          tagFg: tagCs.color,
+          tagContrast: contrast(blendOver(tagFg, sectionBg), [
+            sectionBg[0],
+            sectionBg[1],
+            sectionBg[2],
+          ]),
+          wmLightDisplay: getComputedStyle(wmLight).display,
+          wmNavyDisplay: getComputedStyle(wmNavy).display,
+          wmLightSrc: wmLight.getAttribute('src'),
+          wmNavySrc: wmNavy.getAttribute('src'),
+        }
+      }, sectionBgCss)
+
     const desktopState = await page.evaluate(() => {
       const header = document.getElementById('site-header')
       if (!header) return null
@@ -1324,8 +1418,6 @@ test.describe('Transparent viewfinder navbar & overlay menu', () => {
         startHref: startLink?.getAttribute('href'),
         startAccessibleName: startLink?.getAttribute('aria-label'),
         menuLabel: menuBtn?.textContent?.trim(),
-        menuBgDark: menuBtn ? getComputedStyle(menuBtn).backgroundColor : '',
-        menuFgDark: menuBtn ? getComputedStyle(menuBtn).color : '',
         bracketCount,
         centerHitInsideHeader: header.contains(centerHit),
       }
@@ -1352,9 +1444,23 @@ test.describe('Transparent viewfinder navbar & overlay menu', () => {
     expect(desktopState?.menuLabel).toBe('MENU')
     expect(desktopState?.bracketCount).toBe(8)
     expect(desktopState?.centerHitInsideHeader).toBe(false)
-    expect(desktopState?.menuBgDark).toBe('rgb(255, 255, 255)')
 
-    // 2. Scroll to light section (#services) -> theme flips to light (dark MENU fill, white text)
+    // 1b. Assert dark theme brand tokens, wordmark visibility, and >= 4.5:1 contrast at 1440px
+    const darkColors1440 = await inspectHeaderThemeColors('#000000')
+    expect(darkColors1440.startBg).toBe(darkColors1440.brandBlueCss)
+    expect(darkColors1440.startFg).toBe('rgb(255, 255, 255)')
+    expect(darkColors1440.startContrast).toBeGreaterThanOrEqual(4.5)
+    expect(darkColors1440.menuBg).toBe('rgba(0, 0, 0, 0)')
+    expect(parseFloat(darkColors1440.menuBorderWidth)).toBeGreaterThanOrEqual(1)
+    expect(darkColors1440.menuBorderColor).toBe('rgb(255, 255, 255)')
+    expect(darkColors1440.menuFg).toBe('rgb(255, 255, 255)')
+    expect(darkColors1440.menuContrast).toBeGreaterThanOrEqual(4.5)
+    expect(darkColors1440.tagVisible).toBe(true)
+    expect(darkColors1440.tagContrast).toBeGreaterThanOrEqual(4.5)
+    expect(darkColors1440.wmLightDisplay).toBe('block')
+    expect(darkColors1440.wmNavyDisplay).toBe('none')
+
+    // 2. Scroll to light section (#services) -> theme flips to light (--brand-navy, navy wordmark visible)
     await page.locator('#services').scrollIntoViewIfNeeded()
     await page.evaluate(() => {
       const s = document.getElementById('services')
@@ -1368,14 +1474,20 @@ test.describe('Transparent viewfinder navbar & overlay menu', () => {
       .poll(async () => page.locator('#site-header').getAttribute('data-theme'))
       .toBe('light')
     await page.waitForTimeout(300)
-    const lightMenuColors = await page
-      .locator('#site-header button.nav-menu-btn')
-      .evaluate((el) => {
-        const s = getComputedStyle(el)
-        return { bg: s.backgroundColor, fg: s.color }
-      })
-    expect(lightMenuColors.bg).toBe('rgb(17, 17, 17)')
-    expect(lightMenuColors.fg).toBe('rgb(255, 255, 255)')
+    const lightColors1440 = await inspectHeaderThemeColors('#f5f5f7')
+    expect(lightColors1440.startBg).toBe(lightColors1440.brandNavyCss)
+    expect(lightColors1440.startFg).toBe('rgb(255, 255, 255)')
+    expect(lightColors1440.startContrast).toBeGreaterThanOrEqual(4.5)
+    expect(lightColors1440.menuBg).toBe('rgba(0, 0, 0, 0)')
+    expect(parseFloat(lightColors1440.menuBorderWidth)).toBeGreaterThanOrEqual(1)
+    expect(lightColors1440.menuBorderColor).toBe(lightColors1440.brandNavyCss)
+    expect(lightColors1440.menuFg).toBe(lightColors1440.brandNavyCss)
+    expect(lightColors1440.menuContrast).toBeGreaterThanOrEqual(4.5)
+    expect(lightColors1440.tagFg).toBe(lightColors1440.brandNavyCss)
+    expect(lightColors1440.tagContrast).toBeGreaterThanOrEqual(4.5)
+    expect(lightColors1440.wmLightDisplay).toBe('none')
+    expect(lightColors1440.wmNavyDisplay).toBe('block')
+    expect(lightColors1440.wmNavySrc).toContain('/brand/generated/wordmark.png')
 
     // Scroll back to top (dark hero) -> returns to dark
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
@@ -1453,6 +1565,43 @@ test.describe('Transparent viewfinder navbar & overlay menu', () => {
     expect(mobileState.restHidden).toBe(true)
     expect(mobileState.startAriaLabel).toBe('Start a Project')
     expect(mobileState.overflow).toBe(false)
+
+    // 5b. Assert 360px computed colors, contrast >= 4.5:1, and wordmark switching on dark & light sections
+    await page.goto('/')
+    await page.waitForSelector('#site-nav-dialog', { state: 'attached' })
+    await page.evaluate(() => document.fonts.ready)
+    await expect
+      .poll(async () => page.locator('#site-header').getAttribute('data-theme'))
+      .toBe('dark')
+    await page.waitForTimeout(300)
+    const darkColors360 = await inspectHeaderThemeColors('#000000')
+    expect(darkColors360.startBg).toBe(darkColors360.brandBlueCss)
+    expect(darkColors360.startContrast).toBeGreaterThanOrEqual(4.5)
+    expect(darkColors360.menuBorderColor).toBe('rgb(255, 255, 255)')
+    expect(darkColors360.menuContrast).toBeGreaterThanOrEqual(4.5)
+    expect(darkColors360.wmLightDisplay).toBe('block')
+    expect(darkColors360.wmNavyDisplay).toBe('none')
+
+    await page.evaluate(() => {
+      const s = document.getElementById('services')
+      if (s)
+        window.scrollTo({
+          top: s.getBoundingClientRect().top + window.scrollY + 80,
+          behavior: 'instant',
+        })
+    })
+    await expect
+      .poll(async () => page.locator('#site-header').getAttribute('data-theme'))
+      .toBe('light')
+    await page.waitForTimeout(300)
+    const lightColors360 = await inspectHeaderThemeColors('#f5f5f7')
+    expect(lightColors360.startBg).toBe(lightColors360.brandNavyCss)
+    expect(lightColors360.startContrast).toBeGreaterThanOrEqual(4.5)
+    expect(lightColors360.menuBorderColor).toBe(lightColors360.brandNavyCss)
+    expect(lightColors360.menuFg).toBe(lightColors360.brandNavyCss)
+    expect(lightColors360.menuContrast).toBeGreaterThanOrEqual(4.5)
+    expect(lightColors360.wmLightDisplay).toBe('none')
+    expect(lightColors360.wmNavyDisplay).toBe('block')
 
     // 6. Reduced motion: bracket animation disabled, overlay uses fade without transform slide
     await page.emulateMedia({ reducedMotion: 'reduce' })

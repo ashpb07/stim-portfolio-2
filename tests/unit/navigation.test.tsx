@@ -107,6 +107,15 @@ describe('Navigation architecture, theme resolution & overlay menu', () => {
 
     const header = document.getElementById('site-header')
     expect(header).toHaveAttribute('data-theme', 'dark')
+    expect(screen.getByAltText('Stim Solutions')).toHaveAttribute(
+      'src',
+      '/brand/generated/wordmark-light.png'
+    )
+    expect(header?.querySelectorAll('img')).toHaveLength(3)
+    expect(header?.querySelector('img.nav-wordmark--navy')).toHaveAttribute(
+      'src',
+      '/brand/generated/wordmark.png'
+    )
     expect(screen.getByText('[ BUILD. SCALE. GROW. ]')).toHaveAttribute('aria-hidden', 'true')
 
     // No inline navigation links in the header itself
