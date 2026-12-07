@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { db, media, processSteps, projectMedia, projects } from '../../src/db'
 
 test.describe.configure({ mode: 'serial' })
@@ -114,7 +114,8 @@ test.describe('Public pages & responsiveness', () => {
     const toggle = page.getByRole('button', { name: /open navigation menu/i })
     await expect(toggle).toBeVisible()
     await toggle.click()
-    await expect(page.getByRole('navigation', { name: 'Mobile navigation' })).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'Site navigation' })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Overlay navigation' })).toBeVisible()
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth
@@ -956,7 +957,7 @@ test.describe('Section order (Process -> Services -> Products) & shared SectionH
       .select({ id: projectMedia.id })
       .from(projectMedia)
       .innerJoin(projects, eq(projectMedia.projectId, projects.id))
-      .where(eq(projects.status, 'published'))
+      .where(and(eq(projects.status, 'published'), eq(projectMedia.showInProductsCollage, true)))
     const hasCollage = flaggedCollage.length > 0
 
     if (!hasCollage) {
@@ -1139,9 +1140,10 @@ test.describe('Section order (Process -> Services -> Products) & shared SectionH
       expect(headingGaps.badGaps).toEqual([])
       expect(headingGaps.maxClientRects).toBe(1)
 
-      // Navbar link order matches DOM order and links scroll cleanly
+      // Menu overlay link order matches DOM order and links scroll cleanly
+      await page.getByRole('button', { name: /open navigation menu/i }).click()
       const navHrefs = await page
-        .locator('nav[aria-label="Primary"] a')
+        .locator('nav[aria-label="Overlay navigation"] a')
         .evaluateAll((els) => els.map((a) => a.getAttribute('href')))
       const pIdx = navHrefs.indexOf('#process')
       const sIdx = navHrefs.indexOf('#services')
@@ -1152,10 +1154,12 @@ test.describe('Section order (Process -> Services -> Products) & shared SectionH
       if (prIdx !== -1) {
         expect(sIdx).toBeLessThan(prIdx)
       }
+      await page.keyboard.press('Escape')
 
       for (const href of ['#process', '#services', ...(prIdx !== -1 ? ['#products'] : [])]) {
         const yBefore = await page.evaluate(() => window.scrollY)
-        await page.locator(`nav[aria-label="Primary"] a[href="${href}"]`).click()
+        await page.getByRole('button', { name: /open navigation menu/i }).click()
+        await page.locator(`nav[aria-label="Overlay navigation"] a[href="${href}"]`).click()
         await expect
           .poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - yBefore))
           .toBeGreaterThan(100)
@@ -1266,5 +1270,208 @@ test.describe('Section order (Process -> Services -> Products) & shared SectionH
     }
 
     expect(errors).toEqual([])
+  })
+})
+
+test.describe('Transparent viewfinder navbar & overlay menu', () => {
+  test('verifies fixed transparent bar, untouched logo, CornerBrackets, theme switching, passthrough clicks, focus trap, and reduced motion across 1440px, 768px, and 360px', async ({
+    page,
+    request,
+  }) => {
+    const health = await request.get('/api/health')
+    test.skip(!health.ok(), 'Skipped when database is not configured (e.g. secretless CI)')
+
+    const consoleErrors: string[] = []
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text())
+    })
+
+    // 1. Desktop 1440px checks
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+    await page.evaluate(() => document.fonts.ready)
+    await page.waitForTimeout(850) // allow bracket intro animation to settle cleanly
+
+    const desktopState = await page.evaluate(() => {
+      const header = document.getElementById('site-header')
+      if (!header) return null
+      const hs = getComputedStyle(header)
+      const logoLink = header.querySelector<HTMLAnchorElement>('a.brand-pill-nav')
+      const imgs = logoLink ? Array.from(logoLink.querySelectorAll('img')) : []
+      const tagline = header.querySelector<HTMLElement>('.nav-tagline')
+      const startLink = header.querySelector<HTMLAnchorElement>('a.nav-start-btn')
+      const menuBtn = header.querySelector<HTMLButtonElement>('button.nav-menu-btn')
+      const bracketCount = header.querySelectorAll('.nav-bracket-corner').length
+      const centerHit = document.elementFromPoint(Math.round(window.innerWidth / 2), 40)
+
+      return {
+        position: hs.position,
+        backgroundColor: hs.backgroundColor,
+        borderBottomWidth: hs.borderBottomWidth,
+        boxShadow: hs.boxShadow,
+        backdropFilter: hs.backdropFilter,
+        theme: header.getAttribute('data-theme'),
+        hasInlineNav: Boolean(header.querySelector('nav')),
+        logoHref: logoLink?.getAttribute('href'),
+        iconSrc: imgs[0]?.getAttribute('src'),
+        iconW: imgs[0]?.getBoundingClientRect().width,
+        iconH: imgs[0]?.getBoundingClientRect().height,
+        wordmarkSrc: imgs[1]?.getAttribute('src'),
+        wordmarkH: imgs[1]?.getBoundingClientRect().height,
+        taglineVisible: tagline ? getComputedStyle(tagline).display !== 'none' : false,
+        taglineText: tagline?.textContent?.trim(),
+        taglineAriaHidden: tagline?.getAttribute('aria-hidden'),
+        startHref: startLink?.getAttribute('href'),
+        startAccessibleName: startLink?.getAttribute('aria-label'),
+        menuLabel: menuBtn?.textContent?.trim(),
+        menuBgDark: menuBtn ? getComputedStyle(menuBtn).backgroundColor : '',
+        menuFgDark: menuBtn ? getComputedStyle(menuBtn).color : '',
+        bracketCount,
+        centerHitInsideHeader: header.contains(centerHit),
+      }
+    })
+
+    expect(desktopState).not.toBeNull()
+    expect(desktopState?.position).toBe('fixed')
+    expect(desktopState?.backgroundColor).toBe('rgba(0, 0, 0, 0)')
+    expect(desktopState?.borderBottomWidth).toBe('0px')
+    expect(desktopState?.boxShadow).toBe('none')
+    expect(desktopState?.theme).toBe('dark')
+    expect(desktopState?.hasInlineNav).toBe(false)
+    expect(desktopState?.logoHref).toBe('/')
+    expect(desktopState?.iconSrc).toContain('/brand/generated/icon-64.png')
+    expect(Math.round(desktopState?.iconW ?? 0)).toBe(26)
+    expect(Math.round(desktopState?.iconH ?? 0)).toBe(26)
+    expect(desktopState?.wordmarkSrc).toContain('/brand/generated/wordmark-light.png')
+    expect(Math.round(desktopState?.wordmarkH ?? 0)).toBe(14)
+    expect(desktopState?.taglineVisible).toBe(true)
+    expect(desktopState?.taglineText).toBe('[ BUILD. SCALE. GROW. ]')
+    expect(desktopState?.taglineAriaHidden).toBe('true')
+    expect(desktopState?.startHref).toBe('#contact')
+    expect(desktopState?.startAccessibleName).toBe('Start a Project')
+    expect(desktopState?.menuLabel).toBe('MENU')
+    expect(desktopState?.bracketCount).toBe(8)
+    expect(desktopState?.centerHitInsideHeader).toBe(false)
+    expect(desktopState?.menuBgDark).toBe('rgb(255, 255, 255)')
+
+    // 2. Scroll to light section (#services) -> theme flips to light (dark MENU fill, white text)
+    await page.locator('#services').scrollIntoViewIfNeeded()
+    await page.evaluate(() => {
+      const s = document.getElementById('services')
+      if (s)
+        window.scrollTo({
+          top: s.getBoundingClientRect().top + window.scrollY + 80,
+          behavior: 'instant',
+        })
+    })
+    await expect
+      .poll(async () => page.locator('#site-header').getAttribute('data-theme'))
+      .toBe('light')
+    await page.waitForTimeout(300)
+    const lightMenuColors = await page
+      .locator('#site-header button.nav-menu-btn')
+      .evaluate((el) => {
+        const s = getComputedStyle(el)
+        return { bg: s.backgroundColor, fg: s.color }
+      })
+    expect(lightMenuColors.bg).toBe('rgb(17, 17, 17)')
+    expect(lightMenuColors.fg).toBe('rgb(255, 255, 255)')
+
+    // Scroll back to top (dark hero) -> returns to dark
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+    await expect
+      .poll(async () => page.locator('#site-header').getAttribute('data-theme'))
+      .toBe('dark')
+
+    // 3. Menu overlay open, focus trap, scroll lock, inert background, Escape focus return
+    const openBtn = page.getByRole('button', { name: /open navigation menu/i })
+    await openBtn.click()
+    const dialog = page.getByRole('dialog', { name: 'Site navigation' })
+    const overlayEl = page.locator('#site-nav-dialog')
+    await expect(dialog).toHaveAttribute('data-open', 'true')
+    await expect(dialog).toHaveAttribute('aria-modal', 'true')
+
+    const lockState = await page.evaluate(() => ({
+      overflow: document.documentElement.style.overflow,
+      mainInert: document.getElementById('main-content')?.inert ?? false,
+      footerInert: document.querySelector('footer')?.inert ?? false,
+      activeInDialog:
+        document.getElementById('site-nav-dialog')?.contains(document.activeElement) ?? false,
+    }))
+    expect(lockState.overflow).toBe('hidden')
+    expect(lockState.mainInert).toBe(true)
+    expect(lockState.footerInert).toBe(true)
+    expect(lockState.activeInDialog).toBe(true)
+
+    // Tab forward through every focusable item inside dialog and verify wrap stays inside dialog
+    for (let i = 0; i < 16; i++) {
+      await page.keyboard.press('Tab')
+      const inside = await page.evaluate(
+        () => document.getElementById('site-nav-dialog')?.contains(document.activeElement) ?? false
+      )
+      expect(inside).toBe(true)
+    }
+
+    await page.keyboard.press('Escape')
+    await expect(overlayEl).toHaveAttribute('data-open', 'false')
+    await expect(openBtn).toBeFocused()
+
+    // Clicking a section link closes menu and scrolls cleanly
+    await openBtn.click()
+    await page.locator('nav[aria-label="Overlay navigation"] a[href="#contact"]').click()
+    await expect(overlayEl).toHaveAttribute('data-open', 'false')
+    await expect.poll(async () => page.evaluate(() => window.scrollY)).toBeGreaterThan(500)
+
+    // 4. Tablet 768px: tagline hidden, Start a Project + MENU fit with zero overflow
+    await page.setViewportSize({ width: 768, height: 900 })
+    await page.waitForTimeout(100)
+    const tabletState = await page.evaluate(() => {
+      const tagline = document.querySelector<HTMLElement>('.nav-tagline')
+      return {
+        taglineHidden: tagline ? getComputedStyle(tagline).display === 'none' : true,
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      }
+    })
+    expect(tabletState.taglineHidden).toBe(true)
+    expect(tabletState.overflow).toBe(false)
+
+    // 5. Mobile 360px: tagline hidden, Start shortens visually to "START" (accessible name "Start a Project"), zero overflow
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.waitForTimeout(100)
+    const mobileState = await page.evaluate(() => {
+      const tagline = document.querySelector<HTMLElement>('.nav-tagline')
+      const start = document.querySelector<HTMLAnchorElement>('a.nav-start-btn')
+      const rest = start?.querySelector<HTMLElement>('.nav-start-rest')
+      return {
+        taglineHidden: tagline ? getComputedStyle(tagline).display === 'none' : true,
+        restHidden: rest ? getComputedStyle(rest).display === 'none' : false,
+        startAriaLabel: start?.getAttribute('aria-label'),
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      }
+    })
+    expect(mobileState.taglineHidden).toBe(true)
+    expect(mobileState.restHidden).toBe(true)
+    expect(mobileState.startAriaLabel).toBe('Start a Project')
+    expect(mobileState.overflow).toBe(false)
+
+    // 6. Reduced motion: bracket animation disabled, overlay uses fade without transform slide
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.reload()
+    await page.waitForSelector('#site-nav-dialog', { state: 'attached' })
+    const reducedState = await page.evaluate(() => {
+      const corner = document.querySelector<HTMLElement>('.nav-bracket-corner')
+      const overlay = document.getElementById('site-nav-dialog')
+      const item = overlay?.querySelector<HTMLElement>('.nav-overlay-item')
+      return {
+        cornerAnim: corner ? getComputedStyle(corner).animationName : '',
+        overlayTransform: overlay ? getComputedStyle(overlay).transform : '',
+        itemTransform: item ? getComputedStyle(item).transform : '',
+      }
+    })
+    expect(reducedState.cornerAnim).toBe('none')
+    expect(reducedState.overlayTransform).toBe('none')
+    expect(reducedState.itemTransform).toBe('none')
+    expect(consoleErrors).toEqual([])
   })
 })

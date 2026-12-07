@@ -76,15 +76,16 @@ describe('Public sections and branding rendering', () => {
       </>
     )
 
-    expect(screen.queryByRole('link', { name: 'Process' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Products' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Projects' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Pricing' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Team' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /open navigation menu/i }))
+    expect(screen.queryByRole('link', { name: /process/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /products/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /projects/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /pricing/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /team/i })).not.toBeInTheDocument()
     expect(container.querySelector('a[href="#"]')).toBeNull()
   })
 
-  it('orders Navbar links as Process -> Services -> Products -> Projects when visible', () => {
+  it('orders Navbar overlay links as Process -> Services -> Products -> Projects when visible', () => {
     render(
       <Navbar
         visibleSections={{
@@ -100,9 +101,10 @@ describe('Public sections and branding rendering', () => {
         }}
       />
     )
-    const links = Array.from(document.querySelectorAll('nav[aria-label="Primary"] a')).map((a) =>
-      a.getAttribute('href')
-    )
+    fireEvent.click(screen.getByRole('button', { name: /open navigation menu/i }))
+    const links = Array.from(
+      document.querySelectorAll('nav[aria-label="Overlay navigation"] a')
+    ).map((a) => a.getAttribute('href'))
     expect(links).toEqual(['#about', '#process', '#services', '#products', '#projects', '#contact'])
   })
 
