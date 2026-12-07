@@ -309,19 +309,47 @@
     border: none;
     box-shadow: none;
     pointer-events: none;
-    --nav-menu-bg: var(--white);
-    --nav-menu-fg: var(--dark);
-    --nav-label-fg: var(--text-d2);
-    --nav-bracket-fg: rgba(255, 255, 255, 0.55);
-    --nav-focus-ring: var(--accent-2);
+    --nav-start-bg: var(--brand-blue);
+    --nav-start-fg: var(--white);
+    --nav-start-hover-bg: color-mix(in srgb, var(--brand-blue) 84%, var(--brand-navy));
+    --nav-menu-bg: transparent;
+    --nav-menu-fg: var(--white);
+    --nav-menu-border: var(--white);
+    --nav-menu-hover-bg: var(--white);
+    --nav-menu-hover-fg: var(--black);
+    --nav-label-fg: rgba(255, 255, 255, 0.72);
+    --nav-bracket-fg: rgba(255, 255, 255, 0.72);
+    --nav-focus-ring: var(--white);
   }
 
   .nav-header[data-theme='light'] {
-    --nav-menu-bg: var(--dark);
-    --nav-menu-fg: var(--white);
-    --nav-label-fg: rgba(0, 0, 0, 0.58);
-    --nav-bracket-fg: rgba(0, 0, 0, 0.52);
-    --nav-focus-ring: var(--accent);
+    --nav-start-bg: var(--brand-navy);
+    --nav-start-fg: var(--white);
+    --nav-start-hover-bg: color-mix(in srgb, var(--brand-navy) 78%, var(--brand-blue));
+    --nav-menu-bg: transparent;
+    --nav-menu-fg: var(--brand-navy);
+    --nav-menu-border: var(--brand-navy);
+    --nav-menu-hover-bg: var(--brand-navy);
+    --nav-menu-hover-fg: var(--white);
+    --nav-label-fg: var(--brand-navy);
+    --nav-bracket-fg: var(--brand-navy);
+    --nav-focus-ring: var(--brand-navy);
+  }
+
+  .nav-wordmark--light {
+    display: block;
+  }
+
+  .nav-wordmark--navy {
+    display: none;
+  }
+
+  .nav-header[data-theme='light'] .nav-wordmark--light {
+    display: none;
+  }
+
+  .nav-header[data-theme='light'] .nav-wordmark--navy {
+    display: block;
   }
 
   .nav-inner {
@@ -404,20 +432,24 @@
   }
 
   .nav-start-btn {
-    background-color: var(--accent);
-    color: var(--white);
+    background-color: var(--nav-start-bg);
+    color: var(--nav-start-fg);
     width: clamp(148px, 9.75vw, 186px);
     padding: 0 16px;
-    transition: background-color 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition:
+      background-color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 240ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .nav-start-btn:hover {
-    background-color: #0066cc;
+    background-color: var(--nav-start-hover-bg);
   }
 
   .nav-menu-btn {
     background-color: var(--nav-menu-bg);
     color: var(--nav-menu-fg);
+    border: 1.5px solid var(--nav-menu-border);
     width: clamp(112px, 7.35vw, 140px);
     padding: 0 16px;
     gap: 12px;
@@ -427,9 +459,17 @@
       border-color 240ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
+  .nav-menu-btn:hover {
+    background-color: var(--nav-menu-hover-bg);
+    color: var(--nav-menu-hover-fg);
+  }
+
   .nav-menu-btn--overlay {
-    background-color: var(--white);
-    color: var(--dark);
+    --nav-menu-bg: transparent;
+    --nav-menu-fg: var(--white);
+    --nav-menu-border: var(--white);
+    --nav-menu-hover-bg: var(--white);
+    --nav-menu-hover-fg: var(--black);
   }
 
   .nav-start-btn:focus-visible,
@@ -588,8 +628,8 @@
       opacity 280ms cubic-bezier(0.22, 1, 0.36, 1),
       transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
       visibility 0s linear 280ms;
-    --nav-bracket-fg: rgba(255, 255, 255, 0.55);
-    --nav-focus-ring: var(--accent-2);
+    --nav-bracket-fg: rgba(255, 255, 255, 0.72);
+    --nav-focus-ring: var(--white);
   }
 
   .nav-overlay[data-open='true'] {
@@ -656,11 +696,11 @@
   }
 
   .nav-overlay-link:hover {
-    color: var(--accent-2);
+    color: var(--brand-blue);
   }
 
   .nav-overlay-link:focus-visible {
-    outline: 2px solid var(--accent-2);
+    outline: 2px solid var(--white);
     outline-offset: 6px;
   }
 
@@ -669,7 +709,7 @@
     font-size: 12px;
     font-weight: 500;
     letter-spacing: 0.12em;
-    color: var(--accent-2);
+    color: var(--brand-blue);
     min-width: 24px;
   }
 
@@ -696,7 +736,7 @@
     height: 44px;
     padding: 0 24px;
     border-radius: 6px;
-    background: var(--accent);
+    background: var(--brand-blue);
     color: var(--white);
     font-family: var(--font-dm-sans), 'DM Sans', sans-serif;
     font-weight: 500;
@@ -708,11 +748,11 @@
   }
 
   .nav-overlay-start-link:hover {
-    background: #0066cc;
+    background: color-mix(in srgb, var(--brand-blue) 84%, var(--brand-navy));
   }
 
   .nav-overlay-start-link:focus-visible {
-    outline: 2px solid var(--accent-2);
+    outline: 2px solid var(--white);
     outline-offset: 3px;
   }
 
@@ -742,7 +782,7 @@
   }
 
   .nav-overlay-meta-link:focus-visible {
-    outline: 2px solid var(--accent-2);
+    outline: 2px solid var(--white);
     outline-offset: 4px;
     border-radius: 4px;
   }

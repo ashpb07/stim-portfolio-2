@@ -19,9 +19,11 @@
   --border-d: rgba(255, 255, 255, 0.08);
   --border-l: rgba(0, 0, 0, 0.08);
 
-  /* ── Accent ── */
+  /* ── Accent & Brand Blues ── */
   --accent: #0071e3;
   --accent-2: #34aadc;
+  --brand-navy: #163067;
+  --brand-blue: #3078b9;
 
   /* ── Radii ── */
   --r-sm: 12px;

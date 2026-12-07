@@ -79,12 +79,28 @@ export default function Navbar({
                 height={40}
                 priority
                 unoptimized
+                className="nav-wordmark nav-wordmark--light"
                 style={{
                   height: 14,
                   width: 'auto',
                   maxWidth: 'clamp(112px, 34vw, 154px)',
                   objectFit: 'contain',
-                  display: 'block',
+                }}
+              />
+              <Image
+                src="/brand/generated/wordmark.png"
+                alt=""
+                aria-hidden="true"
+                width={440}
+                height={40}
+                loading="eager"
+                unoptimized
+                className="nav-wordmark nav-wordmark--navy"
+                style={{
+                  height: 14,
+                  width: 'auto',
+                  maxWidth: 'clamp(112px, 34vw, 154px)',
+                  objectFit: 'contain',
                 }}
               />
             </Link>
