@@ -8,6 +8,7 @@ import ProcessTimeline, {
   formatStepTitleWithIcon,
   formatWeekRange,
 } from '@/sections/ProcessTimeline'
+import { buildConnectorPath } from '@/lib/process/timeline-geometry'
 import ScrollRevealText, {
   DIM_OPACITY,
   WORD_OVERLAP,
@@ -172,8 +173,24 @@ describe('ScrollRevealText, ProcessTimeline & Zod schema validation', () => {
   it('computes dynamic grid columns and week labels from step ranges', () => {
     const eightWeekMeta = computeProcessGridMeta(SAMPLE_STEPS)
     expect(eightWeekMeta.totalWeeks).toBe(8)
-    expect(eightWeekMeta.columns[0]).toEqual({ week: 1, label: 'Start' })
+    expect(eightWeekMeta.columns[0]).toEqual({ week: 1, label: 'Week 1' })
     expect(eightWeekMeta.columns[7]).toEqual({ week: 8, label: 'Week 8' })
+
+    const fwdConn = buildConnectorPath(
+      { left: 0, top: 0, right: 200, bottom: 60, width: 200, height: 60 },
+      { left: 260, top: 80, right: 500, bottom: 140, width: 240, height: 60 },
+      1000
+    )
+    expect(fwdConn.path).toContain('M 200.0 30.0')
+    expect(fwdConn.endX).toBe(260)
+
+    const overlapConn = buildConnectorPath(
+      { left: 0, top: 0, right: 250, bottom: 60, width: 250, height: 60 },
+      { left: 125, top: 80, right: 500, bottom: 140, width: 375, height: 60 },
+      1000
+    )
+    expect(overlapConn.path).toContain('M 250.0 30.0')
+    expect(overlapConn.endX).toBe(125)
 
     const tenWeekMeta = computeProcessGridMeta([
       ...SAMPLE_STEPS,
@@ -227,14 +244,25 @@ describe('ScrollRevealText, ProcessTimeline & Zod schema validation', () => {
     expect(items[2]?.getAttribute('style')).toContain('--week-end: 9')
     expect(items[2]?.getAttribute('style')).toContain('--step-row: 3')
 
-    // Grid lines, column header row, connector dots, and left icon tiles are aria-hidden
+    // Grid lines, column header row, playhead, top track, connector dots, and left icon tiles are aria-hidden
     expect(container.querySelector('.process-grid-lines')).toHaveAttribute('aria-hidden', 'true')
     expect(container.querySelector('.process-week-headers')).toHaveAttribute('aria-hidden', 'true')
+    expect(container.querySelector('.process-playhead-track')).toHaveAttribute(
+      'aria-hidden',
+      'true'
+    )
+    expect(container.querySelector('.process-top-track')).toHaveAttribute('aria-hidden', 'true')
     expect(container.querySelectorAll('.process-dot')[0]).toHaveAttribute('aria-hidden', 'true')
     expect(container.querySelectorAll('.process-icon-tile')[0]).toHaveAttribute(
       'aria-hidden',
       'true'
     )
+
+    // Single icon only: left tile has SVG icon, title contains zero duplicate icon slots
+    expect(items[0]?.querySelectorAll('.process-icon-tile svg')).toHaveLength(1)
+    expect(items[0]?.querySelectorAll('.process-step-title svg')).toHaveLength(0)
+    expect(items[0]).toHaveAccessibleName('Discovery and Strategy')
+    expect(items[0]).toHaveAccessibleDescription('Week 1–2')
 
     // Accessible text stays directly in the DOM once without {token} markers
     const weekLabels = Array.from(container.querySelectorAll('.process-week-label')).map((el) =>

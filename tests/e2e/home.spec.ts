@@ -1624,3 +1624,245 @@ test.describe('Transparent viewfinder navbar & overlay menu', () => {
     expect(consoleErrors).toEqual([])
   })
 })
+
+test.describe('Hero Badge & Process Timeline Visual Polish', () => {
+  test('verifies Hero Badge contrast & reduced-motion and ProcessTimeline single icons, edge dots, SVG connectors, playhead sweep (0%/50%/100%), final gutter, and 360px layout', async ({
+    page,
+    request,
+  }) => {
+    const health = await request.get('/api/health')
+    test.skip(!health.ok(), 'Skipped when database is not configured (e.g. secretless CI)')
+
+    const consoleErrors: string[] = []
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text())
+    })
+
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+    await page.evaluate(() => document.fonts.ready)
+    await page.waitForTimeout(700)
+
+    // 1. Hero Badge checks at 1440px
+    const badgeMetrics1440 = await page.evaluate(() => {
+      const badge = document.querySelector<HTMLElement>('.hero-badge')
+      if (!badge) return null
+      const s = getComputedStyle(badge)
+      const dot = badge.querySelector<HTMLElement>('.hero-badge-dot')
+      const seps = Array.from(badge.querySelectorAll<HTMLElement>('.hero-badge-sep'))
+      const m = s.color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i)
+      const bg = s.backgroundColor.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i)
+      const srgb = (c: number) => {
+        const v = c / 255
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+      }
+      const lum = (r: number, g: number, b: number) =>
+        0.2126 * srgb(r) + 0.7152 * srgb(g) + 0.0722 * srgb(b)
+      const l1 = m ? lum(+m[1]!, +m[2]!, +m[3]!) : 0
+      const l2 = bg ? lum(+bg[1]!, +bg[2]!, +bg[3]!) : 0
+      const contrast = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
+
+      return {
+        fontSizePx: parseFloat(s.fontSize),
+        contrast,
+        dotHidden: dot?.getAttribute('aria-hidden') === 'true',
+        sepsHidden:
+          seps.length >= 2 && seps.every((el) => el.getAttribute('aria-hidden') === 'true'),
+        text: badge.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+        hasAnimatedClass: badge.classList.contains('hero-badge--animated'),
+      }
+    })
+    expect(badgeMetrics1440).not.toBeNull()
+    expect(badgeMetrics1440?.fontSizePx).toBeGreaterThanOrEqual(13.5)
+    expect(badgeMetrics1440?.contrast).toBeGreaterThanOrEqual(4.5)
+    expect(badgeMetrics1440?.dotHidden).toBe(true)
+    expect(badgeMetrics1440?.sepsHidden).toBe(true)
+    expect(badgeMetrics1440?.text).not.toContain('·')
+    expect(badgeMetrics1440?.hasAnimatedClass).toBe(true)
+
+    // 2. Process Timeline desktop verification at 0%, 50%, 100%
+    const processBox = await page.locator('#process').evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      return { top: r.top + window.scrollY, height: r.height }
+    })
+    const scrollSpan = Math.max(100, processBox.height - 900)
+
+    const readTimelineSnapshot = async () =>
+      page.evaluate(() => {
+        const srgb = (c: number) => {
+          const v = c / 255
+          return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+        }
+        const lum = (r: number, g: number, b: number) =>
+          0.2126 * srgb(r) + 0.7152 * srgb(g) + 0.0722 * srgb(b)
+        const contrastOnBlack = (col: string, op = 1) => {
+          const m = col.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([0-9.]+))?\)/i)
+          if (!m) return 0
+          const a = (m[4] !== undefined ? +m[4] : 1) * op
+          const l1 = lum(Math.round(+m[1]! * a), Math.round(+m[2]! * a), Math.round(+m[3]! * a))
+          return (l1 + 0.05) / 0.05
+        }
+
+        const board = document.querySelector<HTMLElement>('.process-board')!
+        const boardRect = board.getBoundingClientRect()
+        const playheadLine = document.querySelector<HTMLElement>('.process-playhead-line')
+        const playheadX = playheadLine ? playheadLine.getBoundingClientRect().left : null
+
+        const weekLabels = Array.from(
+          document.querySelectorAll<HTMLElement>('.process-week-col-label')
+        ).map((el) => ({
+          text: el.textContent?.trim() ?? '',
+          fontSizePx: parseFloat(getComputedStyle(el).fontSize),
+          opacity: Number(getComputedStyle(el).opacity),
+          contrast: contrastOnBlack(
+            getComputedStyle(el).color,
+            Number(getComputedStyle(el).opacity)
+          ),
+        }))
+
+        const items = Array.from(document.querySelectorAll<HTMLElement>('.process-step-item'))
+        const bars = items.map((item) => {
+          const slot = item.querySelector<HTMLElement>('.process-card-slot')!
+          const fill = item.querySelector<HTMLElement>('.process-card-fill')!
+          const surface = item.querySelector<HTMLElement>('.process-card-surface')!
+          const dotStart = item.querySelector<HTMLElement>('.process-dot-start')!
+          const dotEnd = item.querySelector<HTMLElement>('.process-dot-end')!
+          const fr = fill.getBoundingClientRect()
+          const dsr = dotStart.getBoundingClientRect()
+          const der = dotEnd.getBoundingClientRect()
+          return {
+            tileIcons: item.querySelectorAll('.process-icon-tile svg').length,
+            titleIcons: item.querySelectorAll('.process-step-title svg').length,
+            slotOpacity: Number(getComputedStyle(slot).opacity),
+            surfaceOpacity: Number(getComputedStyle(surface).opacity),
+            dotStartErrX: Math.abs(dsr.left + dsr.width / 2 - fr.left),
+            dotStartErrY: Math.abs(dsr.top + dsr.height / 2 - fr.top),
+            dotEndErrX: Math.abs(der.left + der.width / 2 - fr.right),
+            dotEndErrY: Math.abs(der.top + der.height / 2 - fr.top),
+            rightInsetPx: Math.round((boardRect.right - fr.right) * 10) / 10,
+          }
+        })
+
+        const connSvg = document.querySelector<SVGElement>('svg.process-connectors')
+        const connPaths = Array.from(
+          document.querySelectorAll<SVGPathElement>(
+            'svg.process-connectors path.process-connector-path'
+          )
+        ).map((p) => ({
+          dashOffset: parseFloat(getComputedStyle(p).strokeDashoffset || '0'),
+          opacity: Number(getComputedStyle(p).opacity),
+        }))
+
+        return {
+          playheadX,
+          weekLabels,
+          bars,
+          connSvgHidden: connSvg?.getAttribute('aria-hidden') === 'true',
+          connPaths,
+        }
+      })
+
+    // 0% scroll
+    await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), processBox.top)
+    await page.waitForTimeout(450)
+    const snap0 = await readTimelineSnapshot()
+    expect(snap0.weekLabels.map((w) => w.text)).toEqual([
+      'Week 1',
+      'Week 2',
+      'Week 3',
+      'Week 4',
+      'Week 5',
+      'Week 6',
+      'Week 7',
+      'Week 8',
+    ])
+    expect(snap0.weekLabels[0]!.fontSizePx).toBeGreaterThanOrEqual(12)
+    expect(snap0.connSvgHidden).toBe(true)
+    expect(snap0.connPaths.length).toBe(snap0.bars.length - 1)
+    for (const bar of snap0.bars) {
+      expect(bar.tileIcons).toBe(1)
+      expect(bar.titleIcons).toBe(0)
+      expect(bar.dotStartErrX).toBeLessThanOrEqual(1)
+      expect(bar.dotStartErrY).toBeLessThanOrEqual(1)
+      expect(bar.dotEndErrX).toBeLessThanOrEqual(1)
+      expect(bar.dotEndErrY).toBeLessThanOrEqual(1)
+    }
+
+    // 50% scroll
+    await page.evaluate(
+      (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+      processBox.top + scrollSpan * 0.5
+    )
+    await page.waitForTimeout(550)
+    const snap50 = await readTimelineSnapshot()
+    expect(snap50.playheadX!).toBeGreaterThan(snap0.playheadX!)
+
+    // 100% scroll
+    await page.evaluate(
+      (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+      processBox.top + scrollSpan
+    )
+    await page.waitForTimeout(600)
+    const snap100 = await readTimelineSnapshot()
+    expect(snap100.playheadX!).toBeGreaterThan(snap50.playheadX!)
+    for (const bar of snap100.bars) {
+      expect(bar.slotOpacity).toBeCloseTo(1, 2)
+      expect(bar.surfaceOpacity).toBeCloseTo(1, 2)
+    }
+    expect(snap100.bars[snap100.bars.length - 1]!.rightInsetPx).toBeGreaterThanOrEqual(20)
+    for (const wl of snap100.weekLabels) {
+      expect(wl.opacity).toBeCloseTo(1, 2)
+      expect(wl.contrast).toBeGreaterThanOrEqual(4.5)
+    }
+    for (const cp of snap100.connPaths) {
+      expect(cp.opacity).toBeCloseTo(1, 2)
+      expect(Math.abs(cp.dashOffset)).toBeLessThanOrEqual(1)
+    }
+
+    // 3. Mobile 360px checks: Hero Badge >= 12px & >= 4.5:1 contrast, zero horizontal overflow
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+    await page.waitForTimeout(250)
+    const mobileState = await page.evaluate(() => {
+      const badge = document.querySelector<HTMLElement>('.hero-badge')
+      return {
+        badgeFontPx: badge ? parseFloat(getComputedStyle(badge).fontSize) : 0,
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        processIcons: Array.from(document.querySelectorAll('#process .process-icon-tile svg'))
+          .length,
+        processTitleIcons: Array.from(document.querySelectorAll('#process .process-step-title svg'))
+          .length,
+      }
+    })
+    expect(mobileState.badgeFontPx).toBeGreaterThanOrEqual(12)
+    expect(mobileState.overflow).toBe(false)
+    expect(mobileState.processIcons).toBeGreaterThan(0)
+    expect(mobileState.processTitleIcons).toBe(0)
+
+    // 4. Reduced motion checks: Badge static & Process final state rendered immediately
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.reload()
+    await page.waitForSelector('.hero-badge', { state: 'attached' })
+    await page.evaluate(() => document.fonts.ready)
+    await page.waitForTimeout(200)
+    const reducedState = await page.evaluate(() => {
+      const badge = document.querySelector<HTMLElement>('.hero-badge')
+      const surfaces = Array.from(
+        document.querySelectorAll<HTMLElement>('#process .process-card-surface')
+      ).map((el) => Number(getComputedStyle(el).opacity))
+      return {
+        badgeHasAnimClass: badge?.classList.contains('hero-badge--animated') ?? true,
+        badgeAnim: badge ? getComputedStyle(badge).animationName : '',
+        surfaces,
+      }
+    })
+    expect(reducedState.badgeHasAnimClass).toBe(false)
+    expect(reducedState.badgeAnim).toBe('none')
+    for (const op of reducedState.surfaces) {
+      expect(op).toBe(1)
+    }
+
+    expect(consoleErrors).toEqual([])
+  })
+})
