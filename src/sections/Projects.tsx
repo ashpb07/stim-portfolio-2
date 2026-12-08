@@ -5,11 +5,7 @@ import Link from 'next/link'
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'framer-motion'
 import FadeIn from '@/components/public/FadeIn'
 import SectionHeading from '@/components/public/SectionHeading'
-import ProjectsClosingBlock, {
-  type ClosingGeometryMetrics,
-} from '@/components/public/ProjectsClosingBlock'
 import { buildCloudinaryPortraitSrcSet } from '@/lib/media/transforms'
-import { CLOSING_SPRING } from '@/lib/projects/closing-motion'
 import {
   PROJECTS_CARD_DIMENSIONS,
   PROJECTS_EAGER_PREDECODE_LIMIT,
@@ -18,7 +14,6 @@ import {
   PROJECTS_ZIGZAG_OFFSET_MOBILE_PX,
   clamp01,
   computeCardFocusScrollY,
-  computeClosingMarginTopPx,
   computeTrackScrollSpec,
   computeTrackTranslateX,
   formatProjectCardNumber,
@@ -35,8 +30,6 @@ interface GalleryMetrics {
   holdFraction: number
   viewportWidth: number
   viewportHeight: number
-  closingStartY: number
-  closingSpanPx: number
   cardPositions: Array<{ left: number; width: number }>
 }
 
@@ -133,8 +126,6 @@ function ProjectsGallery({ items }: ProjectsProps) {
   const trackContainerRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const trackListRef = useRef<HTMLUListElement>(null)
-  const closingRef = useRef<HTMLDivElement>(null)
-  const lineStageRefs = useRef<Array<HTMLDivElement | null>>([])
   const predecodedRef = useRef(false)
 
   const prefersReduced = Boolean(useReducedMotion())
@@ -147,18 +138,7 @@ function ProjectsGallery({ items }: ProjectsProps) {
     holdFraction: 0,
     viewportWidth: 1440,
     viewportHeight: 900,
-    closingStartY: 0,
-    closingSpanPx: 1,
     cardPositions: [],
-  })
-
-  const closingMetricsRef = useRef<ClosingGeometryMetrics>({
-    closingAbsLeft: 0,
-    closingAbsTop: 0,
-    viewportWidth: 1440,
-    viewportHeight: 900,
-    isMobile: false,
-    lineOffsets: [],
   })
 
   useEffect(() => {
@@ -175,8 +155,6 @@ function ProjectsGallery({ items }: ProjectsProps) {
 
   const rawProgress = useMotionValue(0)
   const smoothProgress = useSpring(rawProgress, PROJECTS_SPRING)
-  const closingRawProgress = useMotionValue(0)
-  const closingSmoothProgress = useSpring(closingRawProgress, CLOSING_SPRING)
 
   const trackTransform = useTransform(smoothProgress, (p) => {
     const { maxTranslateX, holdFraction } = metricsRef.current
@@ -194,7 +172,6 @@ function ProjectsGallery({ items }: ProjectsProps) {
       if (isPinned) {
         rawProgress.set(clamp01((sy - m.pinStartY) / m.scrollDistancePx))
       }
-      closingRawProgress.set(clamp01((sy - m.closingStartY) / m.closingSpanPx))
     }
 
     const measureGeometry = () => {
@@ -234,52 +211,6 @@ function ProjectsGallery({ items }: ProjectsProps) {
         metricsRef.current.cardPositions = cardPositions
       }
 
-      const closingEl = closingRef.current
-      if (closingEl) {
-        if (isPinned && listEl) {
-          const firstCardEl = listEl.children[0] as HTMLElement | undefined
-          const cardHeight = firstCardEl?.offsetHeight ?? 0
-          const zigzagOffsetPx =
-            (stageEl?.clientWidth ?? window.innerWidth) < 768
-              ? PROJECTS_ZIGZAG_OFFSET_MOBILE_PX
-              : PROJECTS_ZIGZAG_OFFSET_DESKTOP_PX
-          const marginTopPx = computeClosingMarginTopPx({
-            viewportHeight: vh,
-            cardHeight,
-            zigzagOffsetPx,
-          })
-          const nextMarginTop = `${marginTopPx}px`
-          if (closingEl.style.marginTop !== nextMarginTop) {
-            closingEl.style.marginTop = nextMarginTop
-          }
-        } else if (closingEl.style.marginTop !== '') {
-          closingEl.style.marginTop = ''
-        }
-
-        const closingRect = closingEl.getBoundingClientRect()
-        const absTop = closingRect.top + sy
-        const absLeft = closingRect.left + window.scrollX
-        metricsRef.current.closingStartY = absTop - vh
-        metricsRef.current.closingSpanPx = Math.max(1, closingRect.height + vh)
-
-        const vw = window.innerWidth || 1440
-        const lineOffsets = lineStageRefs.current.map((stageEl) => {
-          if (!stageEl) return { left: 0, top: 0 }
-          const motionEl = stageEl.parentElement
-          const left = (closingEl.clientWidth - stageEl.offsetWidth) / 2
-          const top = motionEl ? motionEl.offsetTop : 0
-          return { left, top }
-        })
-        closingMetricsRef.current = {
-          closingAbsLeft: absLeft,
-          closingAbsTop: absTop,
-          viewportWidth: vw,
-          viewportHeight: vh,
-          isMobile: vw < 768,
-          lineOffsets,
-        }
-      }
-
       updateProgressFromScroll()
     }
 
@@ -289,7 +220,6 @@ function ProjectsGallery({ items }: ProjectsProps) {
       typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measureGeometry) : null
     if (trackListRef.current) resizeObserver?.observe(trackListRef.current)
     if (stageRef.current) resizeObserver?.observe(stageRef.current)
-    if (closingRef.current) resizeObserver?.observe(closingRef.current)
     if (sectionRef.current) resizeObserver?.observe(sectionRef.current)
 
     let cancelled = false
@@ -308,7 +238,7 @@ function ProjectsGallery({ items }: ProjectsProps) {
       window.removeEventListener('resize', measureGeometry)
       window.removeEventListener('scroll', updateProgressFromScroll)
     }
-  }, [isPinned, prefersReduced, rawProgress, closingRawProgress, items.length])
+  }, [isPinned, prefersReduced, rawProgress, items.length])
 
   // Gate will-change and pre-decode up to 8 card cover images when approaching viewport
   useEffect(() => {
@@ -325,11 +255,6 @@ function ProjectsGallery({ items }: ProjectsProps) {
               'data-track-active',
               entry.isIntersecting ? 'true' : 'false'
             )
-          } else if (entry.target === closingRef.current) {
-            closingRef.current.setAttribute(
-              'data-closing-active',
-              entry.isIntersecting ? 'true' : 'false'
-            )
           }
         }
       },
@@ -338,9 +263,6 @@ function ProjectsGallery({ items }: ProjectsProps) {
     activeObserver.observe(sectionEl)
     if (trackContainerRef.current) {
       activeObserver.observe(trackContainerRef.current)
-    }
-    if (closingRef.current) {
-      activeObserver.observe(closingRef.current)
     }
 
     const predecodeObserver = new IntersectionObserver(
@@ -492,14 +414,23 @@ function ProjectsGallery({ items }: ProjectsProps) {
         </div>
       )}
 
-      {/* Closing block immediately following the stage with zero dead gap */}
-      <ProjectsClosingBlock
-        closingRef={closingRef}
-        smoothProgress={closingSmoothProgress}
-        prefersReduced={prefersReduced}
-        closingMetricsRef={closingMetricsRef}
-        lineStageRefs={lineStageRefs}
-      />
+      {/* Closing block immediately following the stage with zero gap */}
+      <div className="projects-closing-block">
+        <div className="projects-closing-links">
+          <Link href="/projects" className="projects-closing-link">
+            <span className="projects-closing-link-label">All Case Studies</span>
+            <span className="projects-closing-link-arrow" aria-hidden="true">
+              →
+            </span>
+          </Link>
+          <a href="#contact" className="projects-closing-link">
+            <span className="projects-closing-link-label">Start a Project</span>
+            <span className="projects-closing-link-arrow" aria-hidden="true">
+              →
+            </span>
+          </a>
+        </div>
+      </div>
     </section>
   )
 }
