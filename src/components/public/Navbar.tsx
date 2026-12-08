@@ -1,5 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
+import BracketLabel from './BracketLabel'
 import CornerBrackets from './CornerBrackets'
 import NavbarMenu from './NavbarMenu'
 import NavThemeObserver from './NavThemeObserver'
@@ -43,7 +44,6 @@ export default function Navbar({
 }: NavbarProps) {
   const navLinks = buildSectionNavLinks(visibleSections, basePath)
   const overlaySocials = filterOverlaySocialLinks(socialLinks)
-  const displayTagline = `[ ${tagline.toUpperCase()} ]`
 
   return (
     <>
@@ -105,9 +105,12 @@ export default function Navbar({
               />
             </Link>
 
-            <span className="nav-tagline" aria-hidden="true">
-              {displayTagline}
-            </span>
+            <BracketLabel
+              as="span"
+              text={tagline.toUpperCase()}
+              className="nav-tagline"
+              ariaHidden
+            />
           </div>
 
           <div className="nav-actions">

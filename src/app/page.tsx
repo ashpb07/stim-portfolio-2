@@ -181,7 +181,6 @@ export default async function HomePage({
         <Hero
           eyebrow={data.settings.heroEyebrow}
           headline={data.settings.heroHeadline}
-          subheadline={data.settings.heroSubheadline}
           stats={data.heroStats}
           visibleSections={visibleSections}
         />
