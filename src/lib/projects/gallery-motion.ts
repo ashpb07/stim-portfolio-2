@@ -29,22 +29,14 @@ export const PROJECTS_CARD_DIMENSIONS: ProjectCardDimensions = {
   imageSmallHeight: 680,
 } as const
 
-/** Minimum published project count required to activate the pinned horizontal scroll track */
-export const PROJECTS_MIN_PINNED_COUNT = 5
+/** Minimum scroll travel fraction of viewport height so tracks with 1–3 cards still pin & slide cleanly */
+export const PROJECTS_MIN_SCROLL_VH = 0.6
 
 /** Ratio of vertical scroll travel to horizontal track overflow (measured from reference video) */
 export const PROJECTS_SCROLL_DISTANCE_RATIO = 1.0
 
 /** Extra scroll hold at 100% travel (fraction of viewport height) so the last card rests briefly in view */
 export const PROJECTS_END_HOLD_VH = 0.22
-
-/** Closing block ghost text color token (faint silhouette visible on dim & bright displays) */
-export const PROJECTS_CLOSING_GHOST_ALPHA = 0.11
-export const PROJECTS_CLOSING_GHOST_COLOR = 'rgba(255, 255, 255, 0.11)'
-
-/** Closing block ghost text vertical parallax range in vh (+18vh -> -12vh upward as user scrolls) */
-export const PROJECTS_CLOSING_PARALLAX_START_VH = 18
-export const PROJECTS_CLOSING_PARALLAX_END_VH = -12
 
 /** Critically damped spring parameters driving horizontal track translation */
 export const PROJECTS_SPRING = {
@@ -128,7 +120,12 @@ export function clamp01(value: number): number {
 }
 
 export function shouldPinProjectsGallery(count: number, reducedMotion: boolean): boolean {
-  return !reducedMotion && count >= PROJECTS_MIN_PINNED_COUNT
+  return !reducedMotion && count >= 1
+}
+
+export function formatProjectCardNumber(index: number): string {
+  const safePos = Math.max(1, Math.trunc(index) + 1)
+  return String(safePos).padStart(2, '0')
 }
 
 export function getCardPolygon(index: number): string {
@@ -161,17 +158,20 @@ export function computeTrackScrollSpec({
   viewportHeight,
   ratio = PROJECTS_SCROLL_DISTANCE_RATIO,
   endHoldVh = PROJECTS_END_HOLD_VH,
+  minScrollVh = PROJECTS_MIN_SCROLL_VH,
 }: {
   trackWidth: number
   viewportWidth: number
   viewportHeight: number
   ratio?: number
   endHoldVh?: number
+  minScrollVh?: number
 }): TrackScrollSpec {
   const safeVh = Math.max(1, Number.isFinite(viewportHeight) ? viewportHeight : 900)
   const maxTranslateX = computeMaxTranslateX(trackWidth, viewportWidth)
-  const scrollTravelPx = maxTranslateX * Math.max(0.1, ratio)
-  const holdPx = maxTranslateX > 0 ? Math.round(safeVh * Math.max(0, endHoldVh)) : 0
+  const effectiveOverflow = Math.max(maxTranslateX, safeVh * Math.max(0, minScrollVh))
+  const scrollTravelPx = effectiveOverflow * Math.max(0.1, ratio)
+  const holdPx = trackWidth > 0 ? Math.round(safeVh * Math.max(0, endHoldVh)) : 0
   const scrollDistancePx = Math.max(1, scrollTravelPx + holdPx)
   const containerHeightPx = safeVh + scrollDistancePx
   const holdFraction = maxTranslateX > 0 ? holdPx / scrollDistancePx : 0
@@ -196,38 +196,6 @@ export function computeTrackTranslateX(
   const travelProgress = clamp01(clamp01(progress) / activeBudget)
   const x = -maxTranslateX * travelProgress
   return Object.is(x, -0) ? 0 : x
-}
-
-export function computeClosingGhostTranslateY(
-  progress: number,
-  viewportHeight: number,
-  startVh = PROJECTS_CLOSING_PARALLAX_START_VH,
-  endVh = PROJECTS_CLOSING_PARALLAX_END_VH
-): number {
-  const t = clamp01(progress)
-  const vh = Math.max(1, Number.isFinite(viewportHeight) ? viewportHeight : 900)
-  const startPx = (startVh / 100) * vh
-  const endPx = (endVh / 100) * vh
-  const y = startPx + (endPx - startPx) * t
-  return Object.is(y, -0) ? 0 : y
-}
-
-export function computeClosingMarginTopPx({
-  viewportHeight,
-  cardHeight,
-  zigzagOffsetPx,
-  desiredGapVh = 6,
-}: {
-  viewportHeight: number
-  cardHeight: number
-  zigzagOffsetPx: number
-  desiredGapVh?: number
-}): number {
-  const vh = Math.max(1, Number.isFinite(viewportHeight) ? viewportHeight : 900)
-  const emptyBelowCards = Math.max(0, vh / 2 - cardHeight / 2 - Math.max(0, zigzagOffsetPx))
-  const desiredGapPx = Math.round(vh * (desiredGapVh / 100))
-  const pullUp = Math.max(0, emptyBelowCards - desiredGapPx)
-  return pullUp === 0 ? 0 : -Math.round(pullUp)
 }
 
 export function computeCardFocusScrollY({

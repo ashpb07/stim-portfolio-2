@@ -68,7 +68,9 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
 
   const visibleSections = {
     about: true,
+    process: homeData.processSteps.length > 0,
     services: homeData.services.length > 0,
+    products: homeData.productsCollage.length > 0,
     projects: homeData.projects.length > 0,
     pricing: homeData.pricingPlans.length > 0,
     team: homeData.teamMembers.length > 0,
@@ -77,15 +79,27 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
   }
 
   return (
-    <div style={{ background: 'var(--black)', minHeight: '100vh', color: 'var(--white)' }}>
+    <div
+      data-nav-theme="dark"
+      style={{ background: 'var(--black)', minHeight: '100vh', color: 'var(--white)' }}
+    >
       <Navbar
         companyName={homeData.settings.companyName}
+        tagline={homeData.settings.tagline}
+        contactEmail={homeData.settings.contactEmail}
+        socialLinks={homeData.settings.socialLinks}
         visibleSections={visibleSections}
         basePath="/"
+        initialTheme="dark"
       />
 
       <main
-        style={{ maxWidth: 1000, margin: '0 auto', padding: '56px clamp(20px,4vw,48px) 120px' }}
+        id="main-content"
+        style={{
+          maxWidth: 1000,
+          margin: '0 auto',
+          padding: 'calc(var(--nav-height) + 32px) clamp(20px,4vw,48px) 120px',
+        }}
       >
         {project.status === 'draft' && (
           <div

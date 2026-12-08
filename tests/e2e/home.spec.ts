@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
-import { eq } from 'drizzle-orm'
-import { db, media } from '../../src/db'
+import { and, eq, inArray } from 'drizzle-orm'
+import { db, media, processSteps, projectMedia, projects } from '../../src/db'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -114,7 +114,8 @@ test.describe('Public pages & responsiveness', () => {
     const toggle = page.getByRole('button', { name: /open navigation menu/i })
     await expect(toggle).toBeVisible()
     await toggle.click()
-    await expect(page.getByRole('navigation', { name: 'Mobile navigation' })).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'Site navigation' })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Overlay navigation' })).toBeVisible()
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth
@@ -258,6 +259,147 @@ test.describe('Public pages & responsiveness', () => {
     expect(mobileOverflow).toBe(false)
     expect(errors).toEqual([])
   })
+
+  test('never splits words mid-word across 360px, 768px, and 1440px in Hero bracket label and About paragraphs', async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(60_000)
+    const health = await request.get('/api/health')
+    test.skip(!health.ok(), 'Skipped when database is not configured (e.g. secretless CI)')
+
+    const errors: string[] = []
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text())
+    })
+
+    for (const vp of [
+      { width: 360, height: 800 },
+      { width: 768, height: 1024 },
+      { width: 1440, height: 900 },
+    ]) {
+      await page.setViewportSize(vp)
+      await page.goto('/')
+      await page.evaluate(() => document.fonts.ready)
+      await page.waitForTimeout(300)
+
+      const heroLabelMetrics = await page.evaluate(() => {
+        const el = document.querySelector('#hero .hero-bracket-label')
+        if (!el) return null
+        const cs = getComputedStyle(el)
+        const fontSizePx = parseFloat(cs.fontSize)
+        const words = Array.from(el.querySelectorAll('.bracket-label-word'))
+        const wordSplitFailures: Array<{ word: string; lineCount: number }> = []
+        for (const w of words) {
+          const rects = Array.from(w.getClientRects())
+          const uniqueLines = new Set(rects.map((r) => Math.round(r.top)))
+          if (uniqueLines.size !== 1) {
+            wordSplitFailures.push({ word: w.textContent ?? '', lineCount: uniqueLines.size })
+          }
+        }
+        return {
+          fontSizePx,
+          overflowWrap: cs.overflowWrap,
+          wordBreak: cs.wordBreak,
+          textAlign: cs.textAlign,
+          wordCount: words.length,
+          wordSplitFailures,
+        }
+      })
+
+      expect(heroLabelMetrics).not.toBeNull()
+      expect(heroLabelMetrics!.wordCount).toBeGreaterThanOrEqual(3)
+      expect(heroLabelMetrics!.wordSplitFailures).toEqual([])
+      expect(heroLabelMetrics!.overflowWrap).toBe('normal')
+      expect(heroLabelMetrics!.wordBreak).toBe('normal')
+      expect(heroLabelMetrics!.textAlign).toBe('center')
+
+      await page.locator('#about').scrollIntoViewIfNeeded()
+      await page.waitForTimeout(350)
+
+      const aboutMetrics = await page.evaluate(() => {
+        const el = document.querySelector('#about .about-body-text')
+        if (!el) return null
+        const cs = getComputedStyle(el)
+        const lineHeightPx = parseFloat(cs.lineHeight)
+        const fontSizePx = parseFloat(cs.fontSize)
+
+        const words = Array.from(el.querySelectorAll('[data-reveal-word="true"]'))
+        const wordSplitFailures: Array<{ word: string; lineCount: number; height: number }> = []
+        for (const w of words) {
+          const rects = Array.from(w.getClientRects())
+          const r = w.getBoundingClientRect()
+          if (rects.length !== 1 || r.height > lineHeightPx * 1.15) {
+            wordSplitFailures.push({
+              word: w.textContent ?? '',
+              lineCount: rects.length,
+              height: r.height,
+            })
+          }
+        }
+
+        const emphWeights = Array.from(el.querySelectorAll('.reveal-word-emphasis')).map((e) =>
+          Number(getComputedStyle(e).fontWeight)
+        )
+        const baseWeight = Number(cs.fontWeight)
+        const srText = el.querySelector('.sr-only')?.textContent?.trim() ?? ''
+
+        return {
+          fontSizePx,
+          lineHeightRatio: lineHeightPx / fontSizePx,
+          overflowWrap: cs.overflowWrap,
+          wordBreak: cs.wordBreak,
+          hyphens: cs.hyphens,
+          textWrap: cs.textWrap,
+          textAlign: cs.textAlign,
+          wordCount: words.length,
+          wordSplitFailures,
+          emphWeights,
+          baseWeight,
+          srTextLength: srText.length,
+          hasOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        }
+      })
+
+      expect(aboutMetrics).not.toBeNull()
+      expect(aboutMetrics!.wordCount).toBeGreaterThan(10)
+      expect(aboutMetrics!.wordSplitFailures).toEqual([])
+      expect(aboutMetrics!.overflowWrap).toBe('normal')
+      expect(aboutMetrics!.wordBreak).toBe('normal')
+      expect(aboutMetrics!.textWrap).toBe('pretty')
+      expect(aboutMetrics!.textAlign).toBe('center')
+      expect(aboutMetrics!.lineHeightRatio).toBeGreaterThanOrEqual(1.55)
+      expect(aboutMetrics!.lineHeightRatio).toBeLessThanOrEqual(1.65)
+      expect(aboutMetrics!.srTextLength).toBeGreaterThan(0)
+      expect(aboutMetrics!.hasOverflow).toBe(false)
+      if (aboutMetrics!.emphWeights.length > 0) {
+        expect(Math.min(...aboutMetrics!.emphWeights)).toBeGreaterThan(aboutMetrics!.baseWeight)
+      }
+      if (vp.width === 360) {
+        expect(aboutMetrics!.fontSizePx).toBeCloseTo(18, 0)
+        expect(heroLabelMetrics!.fontSizePx).toBeCloseTo(12, 0)
+      } else if (vp.width === 1440) {
+        expect(aboutMetrics!.fontSizePx).toBeCloseTo(28, 0)
+      }
+    }
+
+    // Reduced-motion: About text renders at full opacity immediately
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+    await page.waitForSelector('#site-nav-dialog', { state: 'attached' })
+    await page.evaluate(() => document.fonts.ready)
+    await page.waitForTimeout(100)
+    await expect(page.locator('#about .about-body-text')).toBeAttached()
+    await page.locator('#about .about-body-text').scrollIntoViewIfNeeded()
+    const reducedOpacity = await page
+      .locator('#about .about-body-text')
+      .evaluate((el) => Number(getComputedStyle(el).opacity))
+    expect(reducedOpacity).toBe(1)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+
+    expect(errors).toEqual([])
+  })
 })
 
 test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () => {
@@ -307,7 +449,7 @@ test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () 
     const totalPublished = initialPublished + publishedCountHere
 
     try {
-      // 3. Verify 1440px DOM placement right after Services + pinned sticky reveal at 0%, 50%, 100%, unpin, and reverse
+      // 3. Verify 1440px DOM placement right before Services + pinned sticky reveal at 0%, 50%, 100%, unpin, and reverse
       await page.setViewportSize({ width: 1440, height: 900 })
       await page.goto('/')
 
@@ -318,12 +460,19 @@ test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () 
       ).toBeVisible()
       await expect(processSection.locator('ol.process-steps-list li')).toHaveCount(totalPublished)
 
-      const isDirectlyAfterServices = await page.evaluate(() => {
-        const services = document.getElementById('services')
+      const isDirectlyBeforeServices = await page.evaluate(() => {
+        const about = document.getElementById('about')
         const process = document.getElementById('process')
-        return Boolean(services && process && services.nextElementSibling === process)
+        const services = document.getElementById('services')
+        return Boolean(
+          about &&
+          process &&
+          services &&
+          about.nextElementSibling === process &&
+          process.nextElementSibling === services
+        )
       })
-      expect(isDirectlyAfterServices).toBe(true)
+      expect(isDirectlyBeforeServices).toBe(true)
 
       const trackBox = await processSection.boundingBox()
       expect(trackBox).not.toBeNull()
@@ -350,9 +499,6 @@ test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () 
         .last()
         .locator('.process-card-surface')
       const headingDoneWord = processSection.locator('.process-title .scroll-reveal-word').last()
-      const headingBoltIcon = processSection.locator(
-        '.process-title .scroll-reveal-icon-slot > span'
-      )
 
       const readColorAlpha = (el: Element) => {
         const c = getComputedStyle(el).color
@@ -361,22 +507,18 @@ test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () 
         return m[1] !== undefined ? Number(m[1]) : 1
       }
 
-      // 0% of track: pinned at top = 0, words start dim, cards are empty outlines, inline icon hidden
+      // 0% of track: pinned at top = 0, words start dim, cards are empty outlines, no heading icon gap
       await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), trackBox.y)
       await page.waitForTimeout(450)
       const stickyTopAtZero = await stickyFrame.evaluate((el) => el.getBoundingClientRect().top)
       expect(Math.abs(stickyTopAtZero)).toBeLessThanOrEqual(2)
+      await expect(processSection.locator('.process-title .scroll-reveal-icon-slot')).toHaveCount(0)
       await expect.poll(async () => await lastTitleWord.evaluate(readColorAlpha)).toBeLessThan(0.4)
       await expect
         .poll(async () =>
           Number(await lastCardSurface.evaluate((el) => getComputedStyle(el).opacity))
         )
         .toBeLessThan(0.15)
-      await expect
-        .poll(async () =>
-          Number(await headingBoltIcon.evaluate((el) => getComputedStyle(el).opacity))
-        )
-        .toBeLessThan(0.2)
 
       // Verify zero emoji glyphs or gradients inside #process inline icon slots
       const badIconsCount = await processSection
@@ -404,17 +546,12 @@ test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () 
         .toBeGreaterThan(0.28)
       await expect.poll(async () => await lastTitleWord.evaluate(readColorAlpha)).toBeLessThan(0.32)
 
-      // 100% of track: all words pure white, icons visible, cards filled
+      // 100% of track: all words pure white and cards filled
       await page.evaluate(
         (y) => window.scrollTo({ top: y, behavior: 'instant' }),
         trackBox.y + scrollableSpan
       )
       await page.waitForTimeout(800)
-      await expect
-        .poll(async () =>
-          Number(await headingBoltIcon.evaluate((el) => getComputedStyle(el).opacity))
-        )
-        .toBeGreaterThan(0.95)
       await expect
         .poll(async () => await lastTitleWord.evaluate(readColorAlpha))
         .toBeGreaterThan(0.95)
@@ -443,7 +580,7 @@ test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () 
       )
       expect(desktopOverflow).toBe(false)
 
-      // 4. Verify 360px mobile (non-pinned vertical rail layout directly after Services, step reveal around screen middle)
+      // 4. Verify 360px mobile (non-pinned vertical rail layout directly before Services, step reveal around screen middle)
       await page.setViewportSize({ width: 360, height: 800 })
       await page.goto('/')
       const mobileProcess = page.locator('#process')
@@ -453,12 +590,19 @@ test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () 
         .evaluate((el) => getComputedStyle(el).position)
       expect(mobileStickyPos).not.toBe('sticky')
 
-      const isMobileAfterServices = await page.evaluate(() => {
-        const services = document.getElementById('services')
+      const isMobileBeforeServices = await page.evaluate(() => {
+        const about = document.getElementById('about')
         const process = document.getElementById('process')
-        return Boolean(services && process && services.nextElementSibling === process)
+        const services = document.getElementById('services')
+        return Boolean(
+          about &&
+          process &&
+          services &&
+          about.nextElementSibling === process &&
+          process.nextElementSibling === services
+        )
       })
-      expect(isMobileAfterServices).toBe(true)
+      expect(isMobileBeforeServices).toBe(true)
 
       const mobileBox = await mobileProcess.boundingBox()
       expect(mobileBox).not.toBeNull()
@@ -523,7 +667,7 @@ test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () 
     expect(errors).toEqual([])
   })
 
-  test('hides #products when unflagged and renders Services -> #products -> #process order with Wall-to-Flank pin/unpin', async ({
+  test('hides #products when unflagged and renders #process -> Services -> #products order with Wall-to-Flank pin/unpin', async ({
     page,
     request,
   }) => {
@@ -615,15 +759,15 @@ test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () 
       ).toBeVisible()
 
       const orderOkDesktop = await page.evaluate(() => {
+        const process = document.getElementById('process')
         const services = document.getElementById('services')
         const products = document.getElementById('products')
-        const process = document.getElementById('process')
         return Boolean(
+          process &&
           services &&
           products &&
-          process &&
-          services.nextElementSibling === products &&
-          products.nextElementSibling === process
+          process.nextElementSibling === services &&
+          services.nextElementSibling === products
         )
       })
       expect(orderOkDesktop).toBe(true)
@@ -699,15 +843,15 @@ test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () 
       expect(mStagePos).not.toBe('sticky')
 
       const orderOkMobile = await page.evaluate(() => {
+        const process = document.getElementById('process')
         const services = document.getElementById('services')
         const products = document.getElementById('products')
-        const process = document.getElementById('process')
         return Boolean(
+          process &&
           services &&
           products &&
-          process &&
-          services.nextElementSibling === products &&
-          products.nextElementSibling === process
+          process.nextElementSibling === services &&
+          services.nextElementSibling === products
         )
       })
       expect(orderOkMobile).toBe(true)
@@ -748,5 +892,1052 @@ test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () 
     }
 
     expect(errors).toEqual([])
+  })
+})
+
+test.describe('Section order (Process -> Services -> Products) & shared SectionHeading parity', () => {
+  test('renders Process -> Services -> Products with identical heading tokens, aligned left edges, nav link scroll, sticky pinning, end-state contrast, and zero 360px overflow', async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(90_000)
+    const health = await request.get('/api/health')
+    test.skip(!health.ok(), 'Skipped when database is not configured (e.g. secretless CI)')
+
+    const errors: string[] = []
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text())
+    })
+
+    // Ensure at least 1 published step and 1 collage item exist if running against a clean DB
+    const publishedSteps = await db
+      .select({ id: processSteps.id })
+      .from(processSteps)
+      .where(eq(processSteps.status, 'published'))
+    const createdStepIds: string[] = []
+    let createdMediaId: string | null = null
+    let createdProjId: string | null = null
+
+    if (publishedSteps.length === 0) {
+      const [sRow] = await db
+        .insert(processSteps)
+        .values({
+          title: 'Temp Discovery',
+          phaseLabel: 'Phase 01',
+          weekStart: 1,
+          weekEnd: 3,
+          icon: 'compass',
+          status: 'published',
+          sortOrder: 99,
+        })
+        .returning({ id: processSteps.id })
+      createdStepIds.push(sRow!.id)
+    }
+
+    const flaggedCollage = await db
+      .select({ id: projectMedia.id })
+      .from(projectMedia)
+      .innerJoin(projects, eq(projectMedia.projectId, projects.id))
+      .where(and(eq(projects.status, 'published'), eq(projectMedia.showInProductsCollage, true)))
+    const hasCollage = flaggedCollage.length > 0
+
+    if (!hasCollage) {
+      const ts = Date.now()
+      const [mRow] = await db
+        .insert(media)
+        .values({
+          publicId: `stim-test/order-check-${ts}`,
+          url: '/brand/generated/icon-512.png',
+          secureUrl: '/brand/generated/icon-512.png',
+          resourceType: 'image',
+          format: 'png',
+          bytes: 12000,
+          width: 512,
+          height: 512,
+          altText: 'Temp showcase card',
+          folder: 'stim-test',
+        })
+        .returning({ id: media.id })
+      createdMediaId = mRow!.id
+      const [pRow] = await db
+        .insert(projects)
+        .values({
+          slug: `temp-order-proj-${ts}`,
+          numberLabel: '99',
+          category: 'Web Platform',
+          title: 'Temp Order Showcase',
+          summary: 'Temp summary',
+          status: 'published',
+          sortOrder: 99,
+        })
+        .returning({ id: projects.id })
+      createdProjId = pRow!.id
+      await db.insert(projectMedia).values({
+        projectId: createdProjId,
+        mediaId: createdMediaId,
+        slot: 'c2',
+        altText: 'Temp card',
+        sortOrder: 0,
+        showInProductsCollage: true,
+        productsSortOrder: 0,
+      })
+    }
+
+    try {
+      for (const vp of [
+        { width: 1440, height: 900 },
+        { width: 768, height: 1024 },
+        { width: 360, height: 800 },
+      ]) {
+        await page.setViewportSize(vp)
+        await page.goto('/')
+        await page.evaluate(() => document.fonts.ready)
+        await page.waitForTimeout(300)
+
+        const audit = await page.evaluate(() => {
+          const ids = Array.from(document.querySelectorAll('main > section[id]')).map((s) => s.id)
+          const p = document.getElementById('process')
+          const s = document.getElementById('services')
+          const pr = document.getElementById('products')
+          const pj = document.getElementById('projects')
+
+          const readHeading = (sec: Element | null) => {
+            const h2 = sec?.querySelector('h2')
+            const eb = sec?.querySelector('.section-heading-eyebrow')
+            if (!h2 || !eb) return null
+            const hCs = getComputedStyle(h2)
+            const ebCs = getComputedStyle(eb)
+            const hR = h2.getBoundingClientRect()
+            const ebR = eb.getBoundingClientRect()
+            return {
+              fontFamily: hCs.fontFamily,
+              fontWeight: hCs.fontWeight,
+              fontSize: hCs.fontSize,
+              lineHeight: hCs.lineHeight,
+              letterSpacing: hCs.letterSpacing,
+              textTransform: hCs.textTransform,
+              left: Math.round(hR.left * 10) / 10,
+              eyebrowLeft: Math.round(ebR.left * 10) / 10,
+              eyebrowGap: Math.round((hR.top - ebR.bottom) * 10) / 10,
+              eyebrowFontSize: ebCs.fontSize,
+              eyebrowWeight: ebCs.fontWeight,
+              eyebrowTracking: ebCs.letterSpacing,
+            }
+          }
+
+          const board = p?.querySelector('.process-board')
+          const boardLeft = board ? Math.round(board.getBoundingClientRect().left * 10) / 10 : null
+
+          return {
+            ids,
+            consecutiveOrder: Boolean(
+              p && s && pr && p.nextElementSibling === s && s.nextElementSibling === pr
+            ),
+            process: readHeading(p),
+            services: readHeading(s),
+            products: pr ? readHeading(pr) : null,
+            projects: pj ? readHeading(pj) : null,
+            boardLeft,
+            overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+          }
+        })
+
+        expect(audit.overflow).toBe(false)
+        expect(audit.consecutiveOrder).toBe(true)
+        expect(audit.process).not.toBeNull()
+        expect(audit.services).not.toBeNull()
+
+        // Process, Services, and Products (and Projects) headings share identical computed typography
+        for (const key of [
+          'fontFamily',
+          'fontWeight',
+          'fontSize',
+          'lineHeight',
+          'letterSpacing',
+          'textTransform',
+          'eyebrowFontSize',
+          'eyebrowWeight',
+          'eyebrowTracking',
+        ] as const) {
+          expect(audit.process![key]).toBe(audit.services![key])
+          if (audit.products) {
+            expect(audit.products[key]).toBe(audit.services![key])
+          }
+          if (audit.projects) {
+            expect(audit.projects[key]).toBe(audit.services![key])
+          }
+        }
+
+        // Process eyebrow, heading, and timeline board align identically to Services left edge
+        expect(Math.abs(audit.process!.left - audit.services!.left)).toBeLessThanOrEqual(2)
+        expect(
+          Math.abs(audit.process!.eyebrowLeft - audit.services!.eyebrowLeft)
+        ).toBeLessThanOrEqual(2)
+        expect(Math.abs(audit.boardLeft! - audit.services!.left)).toBeLessThanOrEqual(2)
+        expect(
+          Math.abs(audit.process!.eyebrowGap - audit.services!.eyebrowGap)
+        ).toBeLessThanOrEqual(2)
+      }
+
+      // Desktop 1440px: Process word spacing, navbar link order + scroll, contrast, and sticky pins
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await page.goto('/')
+      await page.evaluate(() => document.fonts.ready)
+      await page.waitForTimeout(300)
+
+      // No large word gap in #process heading
+      const headingGaps = await page.evaluate(() => {
+        const h2 = document.querySelector('#process h2')
+        if (!h2) return { badGaps: [] as number[], iconSlots: 99, maxClientRects: 99 }
+        const fontSize = parseFloat(getComputedStyle(h2).fontSize)
+        const words = Array.from(h2.querySelectorAll('.scroll-reveal-word')).map((el) => {
+          const r = el.getBoundingClientRect()
+          return {
+            text: el.textContent?.trim() ?? '',
+            left: r.left,
+            right: r.right,
+            top: r.top,
+            clientRectCount: el.getClientRects().length,
+          }
+        })
+        const badGaps: number[] = []
+        for (let i = 1; i < words.length; i++) {
+          const prev = words[i - 1]!
+          const curr = words[i]!
+          if (Math.abs(curr.top - prev.top) < 10) {
+            const gap = curr.left - prev.right
+            if (gap > fontSize * 0.45 || gap < 0) {
+              badGaps.push(Math.round(gap * 10) / 10)
+            }
+          }
+        }
+        return {
+          badGaps,
+          iconSlots: h2.querySelectorAll('.scroll-reveal-icon-slot').length,
+          maxClientRects: Math.max(...words.map((w) => w.clientRectCount)),
+        }
+      })
+      expect(headingGaps.iconSlots).toBe(0)
+      expect(headingGaps.badGaps).toEqual([])
+      expect(headingGaps.maxClientRects).toBe(1)
+
+      // Menu overlay link order matches DOM order and links scroll cleanly
+      await page.getByRole('button', { name: /open navigation menu/i }).click()
+      const navHrefs = await page
+        .locator('nav[aria-label="Overlay navigation"] a')
+        .evaluateAll((els) => els.map((a) => a.getAttribute('href')))
+      const pIdx = navHrefs.indexOf('#process')
+      const sIdx = navHrefs.indexOf('#services')
+      expect(pIdx).toBeGreaterThan(-1)
+      expect(sIdx).toBeGreaterThan(-1)
+      expect(pIdx).toBeLessThan(sIdx)
+      const prIdx = navHrefs.indexOf('#products')
+      if (prIdx !== -1) {
+        expect(sIdx).toBeLessThan(prIdx)
+      }
+      await page.keyboard.press('Escape')
+
+      for (const href of ['#process', '#services', ...(prIdx !== -1 ? ['#products'] : [])]) {
+        const yBefore = await page.evaluate(() => window.scrollY)
+        await page.getByRole('button', { name: /open navigation menu/i }).click()
+        await page.locator(`nav[aria-label="Overlay navigation"] a[href="${href}"]`).click()
+        await expect
+          .poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - yBefore))
+          .toBeGreaterThan(100)
+      }
+
+      // Reload cleanly before instant-scroll sticky checks so nav Lenis tween does not interfere
+      await page.goto('/')
+      await page.evaluate(() => document.fonts.ready)
+      await page.waitForTimeout(300)
+
+      // Process end-state contrast check & sticky travel release across Process, Products, Projects
+      const pMetrics = await page.evaluate(() => {
+        const el = document.getElementById('process')
+        if (!el) return null
+        const r = el.getBoundingClientRect()
+        return { top: r.top + window.scrollY, height: r.height }
+      })
+      expect(pMetrics).not.toBeNull()
+      if (pMetrics) {
+        const pSpan = Math.max(200, pMetrics.height - 900)
+        await page.evaluate(
+          (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+          pMetrics.top + pSpan * 0.5
+        )
+        await page.waitForTimeout(700)
+        const pPinnedTop = await page
+          .locator('#process .process-sticky')
+          .evaluate((el) => el.getBoundingClientRect().top)
+        expect(Math.abs(pPinnedTop)).toBeLessThanOrEqual(2)
+
+        const contrast = await page.evaluate(() => {
+          const parseRgb = (str: string) => {
+            const m = str.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/)
+            return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [0, 0, 0]
+          }
+          const relLum = ([r, g, b]: number[]) => {
+            const c = [r, g, b].map((v) => {
+              const s = (v ?? 0) / 255
+              return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+            })
+            return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!
+          }
+          const sec = document.getElementById('process')!
+          const lastWord = sec.querySelector('.process-title .scroll-reveal-word:last-of-type')!
+          const lBg = relLum(parseRgb(getComputedStyle(sec).backgroundColor))
+          const lFg = relLum(parseRgb(getComputedStyle(lastWord).color))
+          return (Math.max(lBg, lFg) + 0.05) / (Math.min(lBg, lFg) + 0.05)
+        })
+        expect(contrast).toBeGreaterThanOrEqual(4.5)
+
+        await page.evaluate(
+          (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+          pMetrics.top + pSpan + 350
+        )
+        await page.waitForTimeout(250)
+        const pReleasedTop = await page
+          .locator('#process .process-sticky')
+          .evaluate((el) => el.getBoundingClientRect().top)
+        expect(pReleasedTop).toBeLessThan(-100)
+      }
+
+      // Sticky pin & release for Products collage and Projects gallery
+      for (const stickyTarget of [
+        { outer: '#products', inner: '#products .products-sticky-stage' },
+        {
+          outer: '#projects .projects-track-container',
+          inner: '#projects .projects-sticky-stage',
+        },
+      ]) {
+        const sMetrics = await page.evaluate((sel) => {
+          const el = document.querySelector(sel)
+          if (!el) return null
+          const r = el.getBoundingClientRect()
+          return { top: r.top + window.scrollY, height: r.height }
+        }, stickyTarget.outer)
+        if (!sMetrics) continue
+        const sSpan = Math.max(200, sMetrics.height - 900)
+        await page.evaluate(
+          (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+          sMetrics.top + sSpan * 0.5
+        )
+        await page.waitForTimeout(450)
+        const midTop = await page
+          .locator(stickyTarget.inner)
+          .evaluate((el) => el.getBoundingClientRect().top)
+        expect(Math.abs(midTop)).toBeLessThanOrEqual(2)
+
+        await page.evaluate(
+          (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+          sMetrics.top + sSpan + 350
+        )
+        await page.waitForTimeout(250)
+        const afterTop = await page
+          .locator(stickyTarget.inner)
+          .evaluate((el) => el.getBoundingClientRect().top)
+        expect(afterTop).toBeLessThan(-100)
+      }
+    } finally {
+      if (createdStepIds.length > 0) {
+        await db.delete(processSteps).where(inArray(processSteps.id, createdStepIds))
+      }
+      if (createdProjId) {
+        await db.delete(projects).where(eq(projects.id, createdProjId))
+      }
+      if (createdMediaId) {
+        await db.delete(media).where(eq(media.id, createdMediaId))
+      }
+    }
+
+    expect(errors).toEqual([])
+  })
+})
+
+test.describe('Transparent viewfinder navbar & overlay menu', () => {
+  test('verifies fixed transparent bar, untouched logo, CornerBrackets, theme switching, passthrough clicks, focus trap, and reduced motion across 1440px, 768px, and 360px', async ({
+    page,
+    request,
+  }) => {
+    const health = await request.get('/api/health')
+    test.skip(!health.ok(), 'Skipped when database is not configured (e.g. secretless CI)')
+
+    const consoleErrors: string[] = []
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text())
+    })
+
+    // 1. Desktop 1440px checks
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+    await page.evaluate(() => document.fonts.ready)
+    await page.waitForTimeout(850) // allow bracket intro animation to settle cleanly
+
+    const inspectHeaderThemeColors = async (sectionBgCss: string) =>
+      page.evaluate((bgCss) => {
+        const parseRgba = (str: string): [number, number, number, number] => {
+          const m = str.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([0-9.]+))?\)/i)
+          if (m)
+            return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] !== undefined ? Number(m[4]) : 1]
+          const hex = str.trim().replace('#', '')
+          return [
+            parseInt(hex.slice(0, 2), 16),
+            parseInt(hex.slice(2, 4), 16),
+            parseInt(hex.slice(4, 6), 16),
+            1,
+          ]
+        }
+        const blendOver = (
+          fg: [number, number, number, number],
+          bg: [number, number, number, number]
+        ): [number, number, number] => {
+          const a = fg[3]
+          return [
+            Math.round(fg[0] * a + bg[0] * (1 - a)),
+            Math.round(fg[1] * a + bg[1] * (1 - a)),
+            Math.round(fg[2] * a + bg[2] * (1 - a)),
+          ]
+        }
+        const srgb = (c: number) => {
+          const s = c / 255
+          return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4)
+        }
+        const lum = (rgb: [number, number, number]) =>
+          0.2126 * srgb(rgb[0]) + 0.7152 * srgb(rgb[1]) + 0.0722 * srgb(rgb[2])
+        const contrast = (a: [number, number, number], b: [number, number, number]) => {
+          const l1 = lum(a)
+          const l2 = lum(b)
+          return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
+        }
+        const rootStyles = getComputedStyle(document.documentElement)
+        const brandNavyRgb = parseRgba(rootStyles.getPropertyValue('--brand-navy'))
+        const brandBlueRgb = parseRgba(rootStyles.getPropertyValue('--brand-blue'))
+        const sectionBg = parseRgba(bgCss)
+
+        const header = document.getElementById('site-header')!
+        const start = header.querySelector<HTMLAnchorElement>('a.nav-start-btn')!
+        const menu = header.querySelector<HTMLButtonElement>('button.nav-menu-btn')!
+        const tagline = header.querySelector<HTMLElement>('.nav-tagline')!
+        const wmLight = header.querySelector<HTMLImageElement>('img.nav-wordmark--light')!
+        const wmNavy = header.querySelector<HTMLImageElement>('img.nav-wordmark--navy')!
+
+        const startCs = getComputedStyle(start)
+        const menuCs = getComputedStyle(menu)
+        const tagCs = getComputedStyle(tagline)
+
+        const startBg = parseRgba(startCs.backgroundColor)
+        const startFg = parseRgba(startCs.color)
+        const menuFg = parseRgba(menuCs.color)
+        const tagFg = parseRgba(tagCs.color)
+
+        return {
+          theme: header.getAttribute('data-theme'),
+          brandNavyCss: `rgb(${brandNavyRgb[0]}, ${brandNavyRgb[1]}, ${brandNavyRgb[2]})`,
+          brandBlueCss: `rgb(${brandBlueRgb[0]}, ${brandBlueRgb[1]}, ${brandBlueRgb[2]})`,
+          startBg: startCs.backgroundColor,
+          startFg: startCs.color,
+          startContrast: contrast(blendOver(startFg, startBg), [
+            startBg[0],
+            startBg[1],
+            startBg[2],
+          ]),
+          menuBg: menuCs.backgroundColor,
+          menuFg: menuCs.color,
+          menuBorderColor: menuCs.borderTopColor,
+          menuBorderWidth: menuCs.borderTopWidth,
+          menuContrast: contrast(blendOver(menuFg, sectionBg), [
+            sectionBg[0],
+            sectionBg[1],
+            sectionBg[2],
+          ]),
+          tagVisible: tagCs.display !== 'none',
+          tagFg: tagCs.color,
+          tagContrast: contrast(blendOver(tagFg, sectionBg), [
+            sectionBg[0],
+            sectionBg[1],
+            sectionBg[2],
+          ]),
+          wmLightDisplay: getComputedStyle(wmLight).display,
+          wmNavyDisplay: getComputedStyle(wmNavy).display,
+          wmLightSrc: wmLight.getAttribute('src'),
+          wmNavySrc: wmNavy.getAttribute('src'),
+        }
+      }, sectionBgCss)
+
+    const desktopState = await page.evaluate(() => {
+      const header = document.getElementById('site-header')
+      if (!header) return null
+      const hs = getComputedStyle(header)
+      const logoLink = header.querySelector<HTMLAnchorElement>('a.brand-pill-nav')
+      const imgs = logoLink ? Array.from(logoLink.querySelectorAll('img')) : []
+      const tagline = header.querySelector<HTMLElement>('.nav-tagline')
+      const startLink = header.querySelector<HTMLAnchorElement>('a.nav-start-btn')
+      const menuBtn = header.querySelector<HTMLButtonElement>('button.nav-menu-btn')
+      const bracketCount = header.querySelectorAll('.nav-bracket-corner').length
+      const centerHit = document.elementFromPoint(Math.round(window.innerWidth / 2), 40)
+
+      return {
+        position: hs.position,
+        backgroundColor: hs.backgroundColor,
+        borderBottomWidth: hs.borderBottomWidth,
+        boxShadow: hs.boxShadow,
+        backdropFilter: hs.backdropFilter,
+        theme: header.getAttribute('data-theme'),
+        hasInlineNav: Boolean(header.querySelector('nav')),
+        logoHref: logoLink?.getAttribute('href'),
+        iconSrc: imgs[0]?.getAttribute('src'),
+        iconW: imgs[0]?.getBoundingClientRect().width,
+        iconH: imgs[0]?.getBoundingClientRect().height,
+        wordmarkSrc: imgs[1]?.getAttribute('src'),
+        wordmarkH: imgs[1]?.getBoundingClientRect().height,
+        taglineVisible: tagline ? getComputedStyle(tagline).display !== 'none' : false,
+        taglineText: tagline?.textContent?.trim(),
+        taglineAriaHidden: tagline?.getAttribute('aria-hidden'),
+        startHref: startLink?.getAttribute('href'),
+        startAccessibleName: startLink?.getAttribute('aria-label'),
+        menuLabel: menuBtn?.textContent?.trim(),
+        bracketCount,
+        centerHitInsideHeader: header.contains(centerHit),
+      }
+    })
+
+    expect(desktopState).not.toBeNull()
+    expect(desktopState?.position).toBe('fixed')
+    expect(desktopState?.backgroundColor).toBe('rgba(0, 0, 0, 0)')
+    expect(desktopState?.borderBottomWidth).toBe('0px')
+    expect(desktopState?.boxShadow).toBe('none')
+    expect(desktopState?.theme).toBe('dark')
+    expect(desktopState?.hasInlineNav).toBe(false)
+    expect(desktopState?.logoHref).toBe('/')
+    expect(desktopState?.iconSrc).toContain('/brand/generated/icon-64.png')
+    expect(Math.round(desktopState?.iconW ?? 0)).toBe(26)
+    expect(Math.round(desktopState?.iconH ?? 0)).toBe(26)
+    expect(desktopState?.wordmarkSrc).toContain('/brand/generated/wordmark-light.png')
+    expect(Math.round(desktopState?.wordmarkH ?? 0)).toBe(14)
+    expect(desktopState?.taglineVisible).toBe(true)
+    expect(desktopState?.taglineText).toBe('[ BUILD. SCALE. GROW. ]')
+    expect(desktopState?.taglineAriaHidden).toBe('true')
+    expect(desktopState?.startHref).toBe('#contact')
+    expect(desktopState?.startAccessibleName).toBe('Start a Project')
+    expect(desktopState?.menuLabel).toBe('MENU')
+    expect(desktopState?.bracketCount).toBe(8)
+    expect(desktopState?.centerHitInsideHeader).toBe(false)
+
+    // 1b. Assert dark theme brand tokens, wordmark visibility, and >= 4.5:1 contrast at 1440px
+    const darkColors1440 = await inspectHeaderThemeColors('#000000')
+    expect(darkColors1440.startBg).toBe(darkColors1440.brandBlueCss)
+    expect(darkColors1440.startFg).toBe('rgb(255, 255, 255)')
+    expect(darkColors1440.startContrast).toBeGreaterThanOrEqual(4.5)
+    expect(darkColors1440.menuBg).toBe('rgba(0, 0, 0, 0)')
+    expect(parseFloat(darkColors1440.menuBorderWidth)).toBeGreaterThanOrEqual(1)
+    expect(darkColors1440.menuBorderColor).toBe('rgb(255, 255, 255)')
+    expect(darkColors1440.menuFg).toBe('rgb(255, 255, 255)')
+    expect(darkColors1440.menuContrast).toBeGreaterThanOrEqual(4.5)
+    expect(darkColors1440.tagVisible).toBe(true)
+    expect(darkColors1440.tagContrast).toBeGreaterThanOrEqual(4.5)
+    expect(darkColors1440.wmLightDisplay).toBe('block')
+    expect(darkColors1440.wmNavyDisplay).toBe('none')
+
+    // 2. Scroll to light section (#services) -> theme flips to light (--brand-navy, navy wordmark visible)
+    await page.locator('#services').scrollIntoViewIfNeeded()
+    await page.evaluate(() => {
+      const s = document.getElementById('services')
+      if (s)
+        window.scrollTo({
+          top: s.getBoundingClientRect().top + window.scrollY + 80,
+          behavior: 'instant',
+        })
+    })
+    await expect
+      .poll(async () => page.locator('#site-header').getAttribute('data-theme'))
+      .toBe('light')
+    await page.waitForTimeout(300)
+    const lightColors1440 = await inspectHeaderThemeColors('#f5f5f7')
+    expect(lightColors1440.startBg).toBe(lightColors1440.brandNavyCss)
+    expect(lightColors1440.startFg).toBe('rgb(255, 255, 255)')
+    expect(lightColors1440.startContrast).toBeGreaterThanOrEqual(4.5)
+    expect(lightColors1440.menuBg).toBe('rgba(0, 0, 0, 0)')
+    expect(parseFloat(lightColors1440.menuBorderWidth)).toBeGreaterThanOrEqual(1)
+    expect(lightColors1440.menuBorderColor).toBe(lightColors1440.brandNavyCss)
+    expect(lightColors1440.menuFg).toBe(lightColors1440.brandNavyCss)
+    expect(lightColors1440.menuContrast).toBeGreaterThanOrEqual(4.5)
+    expect(lightColors1440.tagFg).toBe(lightColors1440.brandNavyCss)
+    expect(lightColors1440.tagContrast).toBeGreaterThanOrEqual(4.5)
+    expect(lightColors1440.wmLightDisplay).toBe('none')
+    expect(lightColors1440.wmNavyDisplay).toBe('block')
+    expect(lightColors1440.wmNavySrc).toContain('/brand/generated/wordmark.png')
+
+    // Scroll back to top (dark hero) -> returns to dark
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+    await expect
+      .poll(async () => page.locator('#site-header').getAttribute('data-theme'))
+      .toBe('dark')
+
+    // 3. Menu overlay open, focus trap, scroll lock, inert background, Escape focus return
+    const openBtn = page.getByRole('button', { name: /open navigation menu/i })
+    await openBtn.click()
+    const dialog = page.getByRole('dialog', { name: 'Site navigation' })
+    const overlayEl = page.locator('#site-nav-dialog')
+    await expect(dialog).toHaveAttribute('data-open', 'true')
+    await expect(dialog).toHaveAttribute('aria-modal', 'true')
+
+    const lockState = await page.evaluate(() => ({
+      overflow: document.documentElement.style.overflow,
+      mainInert: document.getElementById('main-content')?.inert ?? false,
+      footerInert: document.querySelector('footer')?.inert ?? false,
+      activeInDialog:
+        document.getElementById('site-nav-dialog')?.contains(document.activeElement) ?? false,
+    }))
+    expect(lockState.overflow).toBe('hidden')
+    expect(lockState.mainInert).toBe(true)
+    expect(lockState.footerInert).toBe(true)
+    expect(lockState.activeInDialog).toBe(true)
+
+    // Tab forward through every focusable item inside dialog and verify wrap stays inside dialog
+    for (let i = 0; i < 16; i++) {
+      await page.keyboard.press('Tab')
+      const inside = await page.evaluate(
+        () => document.getElementById('site-nav-dialog')?.contains(document.activeElement) ?? false
+      )
+      expect(inside).toBe(true)
+    }
+
+    await page.keyboard.press('Escape')
+    await expect(overlayEl).toHaveAttribute('data-open', 'false')
+    await expect(openBtn).toBeFocused()
+
+    // Clicking a section link closes menu and scrolls cleanly
+    await openBtn.click()
+    await page.locator('nav[aria-label="Overlay navigation"] a[href="#contact"]').click()
+    await expect(overlayEl).toHaveAttribute('data-open', 'false')
+    await expect.poll(async () => page.evaluate(() => window.scrollY)).toBeGreaterThan(500)
+
+    // 4. Tablet 768px: tagline hidden, Start a Project + MENU fit with zero overflow
+    await page.setViewportSize({ width: 768, height: 900 })
+    await page.waitForTimeout(100)
+    const tabletState = await page.evaluate(() => {
+      const tagline = document.querySelector<HTMLElement>('.nav-tagline')
+      return {
+        taglineHidden: tagline ? getComputedStyle(tagline).display === 'none' : true,
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      }
+    })
+    expect(tabletState.taglineHidden).toBe(true)
+    expect(tabletState.overflow).toBe(false)
+
+    // 5. Mobile 360px: tagline hidden, Start shortens visually to "START" (accessible name "Start a Project"), zero overflow
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.waitForTimeout(100)
+    const mobileState = await page.evaluate(() => {
+      const tagline = document.querySelector<HTMLElement>('.nav-tagline')
+      const start = document.querySelector<HTMLAnchorElement>('a.nav-start-btn')
+      const rest = start?.querySelector<HTMLElement>('.nav-start-rest')
+      return {
+        taglineHidden: tagline ? getComputedStyle(tagline).display === 'none' : true,
+        restHidden: rest ? getComputedStyle(rest).display === 'none' : false,
+        startAriaLabel: start?.getAttribute('aria-label'),
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      }
+    })
+    expect(mobileState.taglineHidden).toBe(true)
+    expect(mobileState.restHidden).toBe(true)
+    expect(mobileState.startAriaLabel).toBe('Start a Project')
+    expect(mobileState.overflow).toBe(false)
+
+    // 5b. Assert 360px computed colors, contrast >= 4.5:1, and wordmark switching on dark & light sections
+    await page.goto('/')
+    await page.waitForSelector('#site-nav-dialog', { state: 'attached' })
+    await page.evaluate(() => document.fonts.ready)
+    await expect
+      .poll(async () => page.locator('#site-header').getAttribute('data-theme'))
+      .toBe('dark')
+    await page.waitForTimeout(300)
+    const darkColors360 = await inspectHeaderThemeColors('#000000')
+    expect(darkColors360.startBg).toBe(darkColors360.brandBlueCss)
+    expect(darkColors360.startContrast).toBeGreaterThanOrEqual(4.5)
+    expect(darkColors360.menuBorderColor).toBe('rgb(255, 255, 255)')
+    expect(darkColors360.menuContrast).toBeGreaterThanOrEqual(4.5)
+    expect(darkColors360.wmLightDisplay).toBe('block')
+    expect(darkColors360.wmNavyDisplay).toBe('none')
+
+    await page.evaluate(() => {
+      const s = document.getElementById('services')
+      if (s)
+        window.scrollTo({
+          top: s.getBoundingClientRect().top + window.scrollY + 80,
+          behavior: 'instant',
+        })
+    })
+    await expect
+      .poll(async () => page.locator('#site-header').getAttribute('data-theme'))
+      .toBe('light')
+    await page.waitForTimeout(300)
+    const lightColors360 = await inspectHeaderThemeColors('#f5f5f7')
+    expect(lightColors360.startBg).toBe(lightColors360.brandNavyCss)
+    expect(lightColors360.startContrast).toBeGreaterThanOrEqual(4.5)
+    expect(lightColors360.menuBorderColor).toBe(lightColors360.brandNavyCss)
+    expect(lightColors360.menuFg).toBe(lightColors360.brandNavyCss)
+    expect(lightColors360.menuContrast).toBeGreaterThanOrEqual(4.5)
+    expect(lightColors360.wmLightDisplay).toBe('none')
+    expect(lightColors360.wmNavyDisplay).toBe('block')
+
+    // 6. Reduced motion: bracket animation disabled, overlay uses fade without transform slide
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.reload()
+    await page.waitForSelector('#site-nav-dialog', { state: 'attached' })
+    const reducedState = await page.evaluate(() => {
+      const corner = document.querySelector<HTMLElement>('.nav-bracket-corner')
+      const overlay = document.getElementById('site-nav-dialog')
+      const item = overlay?.querySelector<HTMLElement>('.nav-overlay-item')
+      return {
+        cornerAnim: corner ? getComputedStyle(corner).animationName : '',
+        overlayTransform: overlay ? getComputedStyle(overlay).transform : '',
+        itemTransform: item ? getComputedStyle(item).transform : '',
+      }
+    })
+    expect(reducedState.cornerAnim).toBe('none')
+    expect(reducedState.overlayTransform).toBe('none')
+    expect(reducedState.itemTransform).toBe('none')
+    expect(consoleErrors).toEqual([])
+  })
+})
+
+test.describe('Hero BracketLabel & Process Timeline Visual Polish', () => {
+  test('verifies Hero BracketLabel parity, centering, contrast & reduced-motion and ProcessTimeline single icons, edge dots, SVG connectors, playhead sweep (0%/50%/100%), final gutter, and 360px layout', async ({
+    page,
+    request,
+  }) => {
+    const health = await request.get('/api/health')
+    test.skip(!health.ok(), 'Skipped when database is not configured (e.g. secretless CI)')
+
+    const consoleErrors: string[] = []
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text())
+    })
+
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+    await page.evaluate(() => document.fonts.ready)
+    await page.waitForTimeout(1200)
+
+    // 1. Hero BracketLabel checks at 1440px (matches navbar label typography, no paragraph, no pill badge, zero gap to next section)
+    const heroMetrics1440 = await page.evaluate(() => {
+      const hero = document.getElementById('hero')
+      const label = hero?.querySelector<HTMLElement>('.hero-bracket-label')
+      const navTag = document.querySelector<HTMLElement>('.nav-tagline')
+      const nextSec = hero?.nextElementSibling
+      if (!hero || !label || !navTag) return null
+
+      const s = getComputedStyle(label)
+      const ns = getComputedStyle(navTag)
+      const hBg = getComputedStyle(hero).backgroundColor
+      const labelRect = label.getBoundingClientRect()
+      const heroRect = hero.getBoundingClientRect()
+      const nextRect = nextSec?.getBoundingClientRect() ?? null
+
+      const parseRgba = (c: string): [number, number, number, number] => {
+        const m = c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/i)
+        return m ? [+m[1]!, +m[2]!, +m[3]!, m[4] !== undefined ? +m[4] : 1] : [0, 0, 0, 1]
+      }
+      const srgb = (c: number) => {
+        const v = c / 255
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+      }
+      const lum = (r: number, g: number, b: number) =>
+        0.2126 * srgb(r) + 0.7152 * srgb(g) + 0.0722 * srgb(b)
+
+      const fg = parseRgba(s.color)
+      const bg = parseRgba(hBg)
+      const blended: [number, number, number] = [
+        fg[0] * fg[3] + bg[0] * (1 - fg[3]),
+        fg[1] * fg[3] + bg[1] * (1 - fg[3]),
+        fg[2] * fg[3] + bg[2] * (1 - fg[3]),
+      ]
+      const l1 = lum(blended[0], blended[1], blended[2])
+      const l2 = lum(bg[0], bg[1], bg[2])
+      const contrast = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
+
+      const heroText = hero.textContent ?? ''
+      const h1Text = hero.querySelector('h1')?.textContent ?? ''
+      const heroNonHeadingText = heroText.replace(h1Text, '')
+      const techMatches = heroNonHeadingText.match(/\bTech\b/g)?.length ?? 0
+      const creativeMatches = heroNonHeadingText.match(/\bCreative\b/g)?.length ?? 0
+      const agencyMatches = heroNonHeadingText.match(/\bAgency\b/g)?.length ?? 0
+      const brackets = Array.from(label.querySelectorAll('.bracket-label-bracket'))
+      const seps = Array.from(label.querySelectorAll('.bracket-label-sep'))
+
+      return {
+        hasOldParagraph: heroText.includes('We craft exceptional digital experiences'),
+        badgeCount: hero.querySelectorAll('.hero-badge').length,
+        taglineParagraphCount: hero.querySelectorAll('.hero-tagline-text').length,
+        techMatches,
+        creativeMatches,
+        agencyMatches,
+        bracketsHidden:
+          brackets.length === 2 && brackets.every((b) => b.getAttribute('aria-hidden') === 'true'),
+        sepsHidden:
+          seps.length === 2 && seps.every((el) => el.getAttribute('aria-hidden') === 'true'),
+        labelStyle: {
+          fontFamily: s.fontFamily,
+          fontWeight: s.fontWeight,
+          fontSize: s.fontSize,
+          lineHeight: s.lineHeight,
+          letterSpacing: s.letterSpacing,
+          textTransform: s.textTransform,
+          color: s.color,
+        },
+        navStyle: {
+          fontFamily: ns.fontFamily,
+          fontWeight: ns.fontWeight,
+          fontSize: ns.fontSize,
+          lineHeight: ns.lineHeight,
+          letterSpacing: ns.letterSpacing,
+          textTransform: ns.textTransform,
+          color: ns.color,
+        },
+        contrast,
+        centerDeltaPx: Math.abs((labelRect.left + labelRect.right) / 2 - 1440 / 2),
+        withinViewport: labelRect.left >= 0 && labelRect.right <= 1440,
+        nextGapPx: nextRect ? Math.abs(nextRect.top - heroRect.bottom) : 0,
+      }
+    })
+    expect(heroMetrics1440).not.toBeNull()
+    expect(heroMetrics1440?.hasOldParagraph).toBe(false)
+    expect(heroMetrics1440?.badgeCount).toBe(0)
+    expect(heroMetrics1440?.taglineParagraphCount).toBe(0)
+    expect(heroMetrics1440?.techMatches).toBe(1)
+    expect(heroMetrics1440?.creativeMatches).toBe(1)
+    expect(heroMetrics1440?.agencyMatches).toBe(1)
+    expect(heroMetrics1440?.bracketsHidden).toBe(true)
+    expect(heroMetrics1440?.sepsHidden).toBe(true)
+    expect(heroMetrics1440?.labelStyle).toEqual(heroMetrics1440?.navStyle)
+    expect(heroMetrics1440?.contrast).toBeGreaterThanOrEqual(4.5)
+    expect(heroMetrics1440?.centerDeltaPx).toBeLessThanOrEqual(1)
+    expect(heroMetrics1440?.withinViewport).toBe(true)
+    expect(heroMetrics1440?.nextGapPx).toBeLessThanOrEqual(1)
+
+    // 2. Process Timeline desktop verification at 0%, 50%, 100%
+    const processBox = await page.locator('#process').evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      return { top: r.top + window.scrollY, height: r.height }
+    })
+    const scrollSpan = Math.max(100, processBox.height - 900)
+
+    const readTimelineSnapshot = async () =>
+      page.evaluate(() => {
+        const srgb = (c: number) => {
+          const v = c / 255
+          return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+        }
+        const lum = (r: number, g: number, b: number) =>
+          0.2126 * srgb(r) + 0.7152 * srgb(g) + 0.0722 * srgb(b)
+        const contrastOnBlack = (col: string, op = 1) => {
+          const m = col.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([0-9.]+))?\)/i)
+          if (!m) return 0
+          const a = (m[4] !== undefined ? +m[4] : 1) * op
+          const l1 = lum(Math.round(+m[1]! * a), Math.round(+m[2]! * a), Math.round(+m[3]! * a))
+          return (l1 + 0.05) / 0.05
+        }
+
+        const board = document.querySelector<HTMLElement>('.process-board')!
+        const boardRect = board.getBoundingClientRect()
+        const playheadLine = document.querySelector<HTMLElement>('.process-playhead-line')
+        const playheadX = playheadLine ? playheadLine.getBoundingClientRect().left : null
+
+        const weekLabels = Array.from(
+          document.querySelectorAll<HTMLElement>('.process-week-col-label')
+        ).map((el) => ({
+          text: el.textContent?.trim() ?? '',
+          fontSizePx: parseFloat(getComputedStyle(el).fontSize),
+          opacity: Number(getComputedStyle(el).opacity),
+          contrast: contrastOnBlack(
+            getComputedStyle(el).color,
+            Number(getComputedStyle(el).opacity)
+          ),
+        }))
+
+        const items = Array.from(document.querySelectorAll<HTMLElement>('.process-step-item'))
+        const bars = items.map((item) => {
+          const slot = item.querySelector<HTMLElement>('.process-card-slot')!
+          const fill = item.querySelector<HTMLElement>('.process-card-fill')!
+          const surface = item.querySelector<HTMLElement>('.process-card-surface')!
+          const dotStart = item.querySelector<HTMLElement>('.process-dot-start')!
+          const dotEnd = item.querySelector<HTMLElement>('.process-dot-end')!
+          const fr = fill.getBoundingClientRect()
+          const dsr = dotStart.getBoundingClientRect()
+          const der = dotEnd.getBoundingClientRect()
+          return {
+            tileIcons: item.querySelectorAll('.process-icon-tile svg').length,
+            titleIcons: item.querySelectorAll('.process-step-title svg').length,
+            slotOpacity: Number(getComputedStyle(slot).opacity),
+            surfaceOpacity: Number(getComputedStyle(surface).opacity),
+            dotStartErrX: Math.abs(dsr.left + dsr.width / 2 - fr.left),
+            dotStartErrY: Math.abs(dsr.top + dsr.height / 2 - fr.top),
+            dotEndErrX: Math.abs(der.left + der.width / 2 - fr.right),
+            dotEndErrY: Math.abs(der.top + der.height / 2 - fr.top),
+            rightInsetPx: Math.round((boardRect.right - fr.right) * 10) / 10,
+          }
+        })
+
+        const connSvg = document.querySelector<SVGElement>('svg.process-connectors')
+        const connPaths = Array.from(
+          document.querySelectorAll<SVGPathElement>(
+            'svg.process-connectors path.process-connector-path'
+          )
+        ).map((p) => ({
+          dashOffset: parseFloat(getComputedStyle(p).strokeDashoffset || '0'),
+          opacity: Number(getComputedStyle(p).opacity),
+        }))
+
+        return {
+          playheadX,
+          weekLabels,
+          bars,
+          connSvgHidden: connSvg?.getAttribute('aria-hidden') === 'true',
+          connPaths,
+        }
+      })
+
+    // 0% scroll
+    await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), processBox.top)
+    await page.waitForTimeout(450)
+    const snap0 = await readTimelineSnapshot()
+    expect(snap0.weekLabels.map((w) => w.text)).toEqual([
+      'Week 1',
+      'Week 2',
+      'Week 3',
+      'Week 4',
+      'Week 5',
+      'Week 6',
+      'Week 7',
+      'Week 8',
+    ])
+    expect(snap0.weekLabels[0]!.fontSizePx).toBeGreaterThanOrEqual(12)
+    expect(snap0.connSvgHidden).toBe(true)
+    expect(snap0.connPaths.length).toBe(snap0.bars.length - 1)
+    for (const bar of snap0.bars) {
+      expect(bar.tileIcons).toBe(1)
+      expect(bar.titleIcons).toBe(0)
+      expect(bar.dotStartErrX).toBeLessThanOrEqual(1)
+      expect(bar.dotStartErrY).toBeLessThanOrEqual(1)
+      expect(bar.dotEndErrX).toBeLessThanOrEqual(1)
+      expect(bar.dotEndErrY).toBeLessThanOrEqual(1)
+    }
+
+    // 50% scroll
+    await page.evaluate(
+      (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+      processBox.top + scrollSpan * 0.5
+    )
+    await page.waitForTimeout(550)
+    const snap50 = await readTimelineSnapshot()
+    expect(snap50.playheadX!).toBeGreaterThan(snap0.playheadX!)
+
+    // 100% scroll
+    await page.evaluate(
+      (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+      processBox.top + scrollSpan
+    )
+    await page.waitForTimeout(600)
+    const snap100 = await readTimelineSnapshot()
+    expect(snap100.playheadX!).toBeGreaterThan(snap50.playheadX!)
+    for (const bar of snap100.bars) {
+      expect(bar.slotOpacity).toBeCloseTo(1, 2)
+      expect(bar.surfaceOpacity).toBeCloseTo(1, 2)
+    }
+    expect(snap100.bars[snap100.bars.length - 1]!.rightInsetPx).toBeGreaterThanOrEqual(20)
+    for (const wl of snap100.weekLabels) {
+      expect(wl.opacity).toBeCloseTo(1, 2)
+      expect(wl.contrast).toBeGreaterThanOrEqual(4.5)
+    }
+    for (const cp of snap100.connPaths) {
+      expect(cp.opacity).toBeCloseTo(1, 2)
+      expect(Math.abs(cp.dashOffset)).toBeLessThanOrEqual(1)
+    }
+
+    // 2b. Tablet 768px checks: Hero BracketLabel centered, within viewport, zero overflow, zero gap
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+    await page.waitForTimeout(250)
+    const tabletState = await page.evaluate(() => {
+      const hero = document.getElementById('hero')
+      const label = hero?.querySelector<HTMLElement>('.hero-bracket-label')
+      const nextSec = hero?.nextElementSibling
+      const r = label?.getBoundingClientRect()
+      const hR = hero?.getBoundingClientRect()
+      const nR = nextSec?.getBoundingClientRect()
+      return {
+        fontPx: label ? parseFloat(getComputedStyle(label).fontSize) : 0,
+        centerDeltaPx: r ? Math.abs((r.left + r.right) / 2 - 768 / 2) : 999,
+        withinViewport: Boolean(r && r.left >= 0 && r.right <= 768),
+        nextGapPx: hR && nR ? Math.abs(nR.top - hR.bottom) : 0,
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      }
+    })
+    expect(tabletState.fontPx).toBeGreaterThanOrEqual(12)
+    expect(tabletState.centerDeltaPx).toBeLessThanOrEqual(1)
+    expect(tabletState.withinViewport).toBe(true)
+    expect(tabletState.nextGapPx).toBeLessThanOrEqual(1)
+    expect(tabletState.overflow).toBe(false)
+
+    // 3. Mobile 360px checks: Hero BracketLabel centered on one line within side padding, zero overflow, zero gap
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+    await page.waitForTimeout(250)
+    const mobileState = await page.evaluate(() => {
+      const hero = document.getElementById('hero')
+      const label = hero?.querySelector<HTMLElement>('.hero-bracket-label')
+      const nextSec = hero?.nextElementSibling
+      const r = label?.getBoundingClientRect()
+      const hR = hero?.getBoundingClientRect()
+      const nR = nextSec?.getBoundingClientRect()
+      return {
+        labelFontPx: label ? parseFloat(getComputedStyle(label).fontSize) : 0,
+        labelHeightPx: r?.height ?? 999,
+        centerDeltaPx: r ? Math.abs((r.left + r.right) / 2 - 360 / 2) : 999,
+        withinViewport: Boolean(r && r.left >= 16 && r.right <= 344),
+        nextGapPx: hR && nR ? Math.abs(nR.top - hR.bottom) : 0,
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        processIcons: Array.from(document.querySelectorAll('#process .process-icon-tile svg'))
+          .length,
+        processTitleIcons: Array.from(document.querySelectorAll('#process .process-step-title svg'))
+          .length,
+      }
+    })
+    expect(mobileState.labelFontPx).toBeGreaterThanOrEqual(12)
+    expect(mobileState.labelHeightPx).toBeLessThanOrEqual(mobileState.labelFontPx * 1.4)
+    expect(mobileState.centerDeltaPx).toBeLessThanOrEqual(1)
+    expect(mobileState.withinViewport).toBe(true)
+    expect(mobileState.nextGapPx).toBeLessThanOrEqual(1)
+    expect(mobileState.overflow).toBe(false)
+    expect(mobileState.processIcons).toBeGreaterThan(0)
+    expect(mobileState.processTitleIcons).toBe(0)
+
+    // 4. Reduced motion checks: Hero BracketLabel visible immediately with no motion & Process final state rendered immediately
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.reload()
+    await page.waitForSelector('.hero-bracket-label', { state: 'attached' })
+    await page.evaluate(() => document.fonts.ready)
+    await page.waitForTimeout(100)
+    const reducedState = await page.evaluate(() => {
+      const motionWrap = document.querySelector<HTMLElement>('.hero-bracket-label-motion')
+      const surfaces = Array.from(
+        document.querySelectorAll<HTMLElement>('#process .process-card-surface')
+      ).map((el) => Number(getComputedStyle(el).opacity))
+      return {
+        labelOpacity: motionWrap ? Number(getComputedStyle(motionWrap).opacity) : 0,
+        labelTransform: motionWrap ? getComputedStyle(motionWrap).transform : '',
+        surfaces,
+      }
+    })
+    expect(reducedState.labelOpacity).toBe(1)
+    expect(reducedState.labelTransform).toBe('none')
+    for (const op of reducedState.surfaces) {
+      expect(op).toBe(1)
+    }
+
+    expect(consoleErrors).toEqual([])
   })
 })

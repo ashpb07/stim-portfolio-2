@@ -3,6 +3,7 @@ import Link from 'next/link'
 import Navbar from '@/components/public/Navbar'
 import Footer from '@/components/public/Footer'
 import MediaRenderer from '@/components/public/MediaRenderer'
+import { formatProjectCardNumber } from '@/lib/projects/gallery-motion'
 import { getPublicHomeData, getPublishedProjects } from '@/lib/services/public-content'
 
 export const dynamic = 'force-dynamic'
@@ -18,7 +19,9 @@ export default async function ProjectsIndexPage() {
 
   const visibleSections = {
     about: true,
+    process: homeData.processSteps.length > 0,
     services: homeData.services.length > 0,
+    products: homeData.productsCollage.length > 0,
     projects: projects.length > 0,
     pricing: homeData.pricingPlans.length > 0,
     team: homeData.teamMembers.length > 0,
@@ -27,15 +30,27 @@ export default async function ProjectsIndexPage() {
   }
 
   return (
-    <div style={{ background: 'var(--black)', minHeight: '100vh', color: 'var(--white)' }}>
+    <div
+      data-nav-theme="dark"
+      style={{ background: 'var(--black)', minHeight: '100vh', color: 'var(--white)' }}
+    >
       <Navbar
         companyName={homeData.settings.companyName}
+        tagline={homeData.settings.tagline}
+        contactEmail={homeData.settings.contactEmail}
+        socialLinks={homeData.settings.socialLinks}
         visibleSections={visibleSections}
         basePath="/"
+        initialTheme="dark"
       />
 
       <main
-        style={{ maxWidth: 1080, margin: '0 auto', padding: '72px clamp(20px,4vw,48px) 120px' }}
+        id="main-content"
+        style={{
+          maxWidth: 1080,
+          margin: '0 auto',
+          padding: 'calc(var(--nav-height) + 40px) clamp(20px,4vw,48px) 120px',
+        }}
       >
         <div style={{ marginBottom: 56 }}>
           <span className="label" style={{ display: 'inline-block', marginBottom: 14 }}>
@@ -94,7 +109,7 @@ export default async function ProjectsIndexPage() {
               gap: 24,
             }}
           >
-            {projects.map((project) => {
+            {projects.map((project, index) => {
               const cover =
                 project.media.find((m) => m.slot === 'c2') ??
                 project.media.find((m) => m.slot === 'c1a') ??
@@ -136,7 +151,7 @@ export default async function ProjectsIndexPage() {
                           marginBottom: 8,
                         }}
                       >
-                        {project.numberLabel} · {project.category}
+                        {formatProjectCardNumber(index)} · {project.category}
                       </div>
                       <h2 className="display" style={{ fontSize: '1.6rem', marginBottom: 10 }}>
                         {project.title}

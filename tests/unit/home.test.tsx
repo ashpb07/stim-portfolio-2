@@ -46,7 +46,9 @@ describe('Public sections and branding rendering', () => {
         <Navbar
           visibleSections={{
             about: true,
+            process: false,
             services: true,
+            products: false,
             projects: false,
             pricing: false,
             team: false,
@@ -61,7 +63,9 @@ describe('Public sections and branding rendering', () => {
           socialLinks={{}}
           visibleSections={{
             about: true,
+            process: false,
             services: true,
+            products: false,
             projects: false,
             pricing: false,
             team: false,
@@ -72,10 +76,36 @@ describe('Public sections and branding rendering', () => {
       </>
     )
 
-    expect(screen.queryByRole('link', { name: 'Projects' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Pricing' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Team' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /open navigation menu/i }))
+    expect(screen.queryByRole('link', { name: /process/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /products/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /projects/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /pricing/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /team/i })).not.toBeInTheDocument()
     expect(container.querySelector('a[href="#"]')).toBeNull()
+  })
+
+  it('orders Navbar overlay links as Process -> Services -> Products -> Projects when visible', () => {
+    render(
+      <Navbar
+        visibleSections={{
+          about: true,
+          process: true,
+          services: true,
+          products: true,
+          projects: true,
+          pricing: false,
+          team: false,
+          testimonials: false,
+          contact: true,
+        }}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: /open navigation menu/i }))
+    const links = Array.from(
+      document.querySelectorAll('nav[aria-label="Overlay navigation"] a')
+    ).map((a) => a.getAttribute('href'))
+    expect(links).toEqual(['#about', '#process', '#services', '#products', '#projects', '#contact'])
   })
 
   it('validates Contact inputs with Zod without faking success', () => {

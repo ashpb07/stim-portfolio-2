@@ -112,6 +112,7 @@ export default function Marquee({ items }: MarqueeProps) {
   return (
     <section
       ref={ref}
+      data-nav-theme="dark"
       style={{
         background: 'var(--black)',
         padding: 'clamp(60px,8vw,120px) 0 40px',

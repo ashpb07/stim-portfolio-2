@@ -14,6 +14,7 @@ export default function Testimonials({ items }: TestimonialsProps) {
   return (
     <section
       id="testimonials"
+      data-nav-theme="dark"
       style={{
         background: 'var(--black)',
         borderTop: '1px solid rgba(255,255,255,0.06)',

@@ -11,11 +11,18 @@ export const metadata: Metadata = {
 
 export default function PrivacyPolicyPage() {
   return (
-    <div style={{ background: 'var(--black)', minHeight: '100vh', color: 'var(--white)' }}>
-      <Navbar basePath="/" />
+    <div
+      data-nav-theme="dark"
+      style={{ background: 'var(--black)', minHeight: '100vh', color: 'var(--white)' }}
+    >
+      <Navbar basePath="/" initialTheme="dark" />
       <main
         id="main-content"
-        style={{ maxWidth: 780, margin: '0 auto', padding: '72px 20px 120px' }}
+        style={{
+          maxWidth: 780,
+          margin: '0 auto',
+          padding: 'calc(var(--nav-height) + 40px) 20px 120px',
+        }}
       >
         <div
           role="note"

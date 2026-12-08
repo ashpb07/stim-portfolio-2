@@ -11,6 +11,7 @@ import {
   type MotionValue,
 } from 'framer-motion'
 import { ArrowRight } from 'lucide-react'
+import SectionHeading from '@/components/public/SectionHeading'
 import { buildCloudinaryPortraitSrcSet } from '@/lib/media/transforms'
 import {
   PRODUCTS_COLUMN_SPECS,
@@ -337,6 +338,7 @@ function ProductsCollageTrack({
     <section
       ref={trackRef}
       id="products"
+      data-nav-theme="light"
       className={
         instantFlank
           ? 'products-section products-section-static'
@@ -415,10 +417,15 @@ function ProductsCollageTrack({
           className="products-center-block"
           style={instantFlank || isMobile ? undefined : { transform: headingTransform }}
         >
-          <h2 id="products-heading" className="products-heading">
-            {title}
-          </h2>
-          {trimmedSubtitle && <p className="products-subtitle">{trimmedSubtitle}</p>}
+          <SectionHeading
+            id="products-heading"
+            eyebrow="Our Products"
+            title={title}
+            subtitle={trimmedSubtitle || undefined}
+            tone="light"
+            align="center"
+            titleClassName="products-heading"
+          />
           <div className="products-cta-wrap">
             {isInternalRoute ? (
               <Link href={safeHref} className="btn-primary-light">

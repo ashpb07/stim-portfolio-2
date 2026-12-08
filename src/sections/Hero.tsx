@@ -2,27 +2,19 @@
 
 import { useState, useEffect } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import Navbar, { type VisibleSections } from '@/components/public/Navbar'
+import BracketLabel from '@/components/public/BracketLabel'
 import FluidHeadline from '@/components/public/FluidHeadline'
+import type { VisibleSections } from '@/lib/navigation/site-nav'
 import type { PublicHeroStat } from '@/lib/services/public-content'
 
 interface HeroProps {
-  companyName: string
   eyebrow: string
   headline: string
-  subheadline: string
   stats: PublicHeroStat[]
   visibleSections: VisibleSections
 }
 
-export default function Hero({
-  companyName,
-  eyebrow,
-  headline,
-  subheadline,
-  stats,
-  visibleSections,
-}: HeroProps) {
+export default function Hero({ eyebrow, headline, stats, visibleSections }: HeroProps) {
   const [ready, setReady] = useState(false)
   const prefersReduced = useReducedMotion()
 
@@ -42,6 +34,8 @@ export default function Hero({
 
   return (
     <section
+      id="hero"
+      data-nav-theme="dark"
       style={{
         background: 'var(--black)',
         display: 'flex',
@@ -73,8 +67,6 @@ export default function Hero({
         }}
       />
 
-      <Navbar ready={ready} companyName={companyName} visibleSections={visibleSections} />
-
       {/* Body */}
       <div
         style={{
@@ -82,31 +74,13 @@ export default function Hero({
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: 'clamp(56px,9vh,112px) clamp(20px,4vw,52px) clamp(52px,8vh,96px)',
+          padding:
+            'calc(var(--nav-height) + clamp(24px,4vh,52px)) clamp(18px,4vw,52px) clamp(40px,5.5vh,68px)',
           position: 'relative',
           zIndex: 2,
           textAlign: 'center',
         }}
       >
-        {/* Eyebrow */}
-        <motion.div {...up(0.1)} style={{ marginBottom: 32 }}>
-          <span
-            className="label"
-            style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center' }}
-          >
-            <span
-              style={{
-                width: 6,
-                height: 6,
-                borderRadius: '50%',
-                background: 'var(--accent)',
-                display: 'inline-block',
-              }}
-            />
-            {eyebrow}
-          </span>
-        </motion.div>
-
         {/* Headline */}
         <div style={{ overflow: 'hidden', marginBottom: 28 }}>
           <motion.div
@@ -122,20 +96,21 @@ export default function Hero({
           </motion.div>
         </div>
 
-        {/* Sub */}
-        <motion.p
-          {...up(0.45)}
+        {/* Bracketed descriptor label */}
+        <motion.div
+          className="hero-bracket-label-motion"
+          initial={prefersReduced ? false : { opacity: 0, y: 8 }}
+          animate={ready || prefersReduced ? { opacity: 1, y: 0 } : {}}
+          transition={prefersReduced ? { duration: 0 } : { duration: 0.5, delay: 0.45, ease }}
           style={{
-            color: 'rgba(255,255,255,0.62)',
-            fontWeight: 300,
-            fontSize: 'clamp(0.95rem,1.6vw,1.15rem)',
-            lineHeight: 1.7,
-            maxWidth: 520,
-            marginBottom: 44,
+            marginBottom: 36,
+            width: '100%',
+            display: 'flex',
+            justifyContent: 'center',
           }}
         >
-          {subheadline}
-        </motion.p>
+          <BracketLabel text={eyebrow} className="hero-bracket-label" />
+        </motion.div>
 
         {/* CTA buttons */}
         <motion.div
