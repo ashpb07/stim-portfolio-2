@@ -260,7 +260,7 @@ test.describe('Public pages & responsiveness', () => {
     expect(errors).toEqual([])
   })
 
-  test('never splits words mid-word across 360px, 768px, and 1440px in tagline and About paragraphs', async ({
+  test('never splits words mid-word across 360px, 768px, and 1440px in Hero bracket label and About paragraphs', async ({
     page,
     request,
   }) => {
@@ -283,56 +283,36 @@ test.describe('Public pages & responsiveness', () => {
       await page.evaluate(() => document.fonts.ready)
       await page.waitForTimeout(300)
 
-      const taglineMetrics = await page.evaluate(() => {
-        const el = document.querySelector('.hero-tagline-text')
+      const heroLabelMetrics = await page.evaluate(() => {
+        const el = document.querySelector('#hero .hero-bracket-label')
         if (!el) return null
         const cs = getComputedStyle(el)
-        const lineHeightPx = parseFloat(cs.lineHeight)
         const fontSizePx = parseFloat(cs.fontSize)
-
-        const wordSplitFailures: Array<{ word: string; lineCount: number; height: number }> = []
-        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
-        let node: Text | null
-        while ((node = walker.nextNode() as Text | null)) {
-          const val = node.nodeValue ?? ''
-          for (const m of val.matchAll(/[^\s-]+/g)) {
-            const idx = m.index ?? 0
-            const range = document.createRange()
-            range.setStart(node, idx)
-            range.setEnd(node, idx + m[0].length)
-            const rects = Array.from(range.getClientRects())
-            const uniqueLines = new Set(rects.map((r) => Math.round(r.top)))
-            const rectHeight = rects.length > 0 ? Math.max(...rects.map((r) => r.height)) : 0
-            if (uniqueLines.size !== 1 || rectHeight > lineHeightPx * 1.15) {
-              wordSplitFailures.push({
-                word: m[0],
-                lineCount: uniqueLines.size,
-                height: rectHeight,
-              })
-            }
+        const words = Array.from(el.querySelectorAll('.bracket-label-word'))
+        const wordSplitFailures: Array<{ word: string; lineCount: number }> = []
+        for (const w of words) {
+          const rects = Array.from(w.getClientRects())
+          const uniqueLines = new Set(rects.map((r) => Math.round(r.top)))
+          if (uniqueLines.size !== 1) {
+            wordSplitFailures.push({ word: w.textContent ?? '', lineCount: uniqueLines.size })
           }
         }
-
         return {
           fontSizePx,
-          lineHeightRatio: lineHeightPx / fontSizePx,
           overflowWrap: cs.overflowWrap,
           wordBreak: cs.wordBreak,
-          hyphens: cs.hyphens,
-          textWrap: cs.textWrap,
           textAlign: cs.textAlign,
+          wordCount: words.length,
           wordSplitFailures,
         }
       })
 
-      expect(taglineMetrics).not.toBeNull()
-      expect(taglineMetrics!.wordSplitFailures).toEqual([])
-      expect(taglineMetrics!.overflowWrap).toBe('normal')
-      expect(taglineMetrics!.wordBreak).toBe('normal')
-      expect(taglineMetrics!.textWrap).toBe('balance')
-      expect(taglineMetrics!.textAlign).toBe('center')
-      expect(taglineMetrics!.lineHeightRatio).toBeGreaterThanOrEqual(1.55)
-      expect(taglineMetrics!.lineHeightRatio).toBeLessThanOrEqual(1.65)
+      expect(heroLabelMetrics).not.toBeNull()
+      expect(heroLabelMetrics!.wordCount).toBeGreaterThanOrEqual(3)
+      expect(heroLabelMetrics!.wordSplitFailures).toEqual([])
+      expect(heroLabelMetrics!.overflowWrap).toBe('normal')
+      expect(heroLabelMetrics!.wordBreak).toBe('normal')
+      expect(heroLabelMetrics!.textAlign).toBe('center')
 
       await page.locator('#about').scrollIntoViewIfNeeded()
       await page.waitForTimeout(350)
@@ -390,7 +370,6 @@ test.describe('Public pages & responsiveness', () => {
       expect(aboutMetrics!.textAlign).toBe('center')
       expect(aboutMetrics!.lineHeightRatio).toBeGreaterThanOrEqual(1.55)
       expect(aboutMetrics!.lineHeightRatio).toBeLessThanOrEqual(1.65)
-      expect(taglineMetrics!.fontSizePx).toBeGreaterThan(aboutMetrics!.fontSizePx)
       expect(aboutMetrics!.srTextLength).toBeGreaterThan(0)
       expect(aboutMetrics!.hasOverflow).toBe(false)
       if (aboutMetrics!.emphWeights.length > 0) {
@@ -398,10 +377,9 @@ test.describe('Public pages & responsiveness', () => {
       }
       if (vp.width === 360) {
         expect(aboutMetrics!.fontSizePx).toBeCloseTo(18, 0)
-        expect(taglineMetrics!.fontSizePx).toBeCloseTo(20, 0)
+        expect(heroLabelMetrics!.fontSizePx).toBeCloseTo(12, 0)
       } else if (vp.width === 1440) {
         expect(aboutMetrics!.fontSizePx).toBeCloseTo(28, 0)
-        expect(taglineMetrics!.fontSizePx).toBeCloseTo(30, 0)
       }
     }
 
@@ -1625,8 +1603,8 @@ test.describe('Transparent viewfinder navbar & overlay menu', () => {
   })
 })
 
-test.describe('Hero Badge & Process Timeline Visual Polish', () => {
-  test('verifies Hero Badge contrast & reduced-motion and ProcessTimeline single icons, edge dots, SVG connectors, playhead sweep (0%/50%/100%), final gutter, and 360px layout', async ({
+test.describe('Hero BracketLabel & Process Timeline Visual Polish', () => {
+  test('verifies Hero BracketLabel parity, centering, contrast & reduced-motion and ProcessTimeline single icons, edge dots, SVG connectors, playhead sweep (0%/50%/100%), final gutter, and 360px layout', async ({
     page,
     request,
   }) => {
@@ -1641,44 +1619,103 @@ test.describe('Hero Badge & Process Timeline Visual Polish', () => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/')
     await page.evaluate(() => document.fonts.ready)
-    await page.waitForTimeout(700)
+    await page.waitForTimeout(1200)
 
-    // 1. Hero Badge checks at 1440px
-    const badgeMetrics1440 = await page.evaluate(() => {
-      const badge = document.querySelector<HTMLElement>('.hero-badge')
-      if (!badge) return null
-      const s = getComputedStyle(badge)
-      const dot = badge.querySelector<HTMLElement>('.hero-badge-dot')
-      const seps = Array.from(badge.querySelectorAll<HTMLElement>('.hero-badge-sep'))
-      const m = s.color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i)
-      const bg = s.backgroundColor.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i)
+    // 1. Hero BracketLabel checks at 1440px (matches navbar label typography, no paragraph, no pill badge, zero gap to next section)
+    const heroMetrics1440 = await page.evaluate(() => {
+      const hero = document.getElementById('hero')
+      const label = hero?.querySelector<HTMLElement>('.hero-bracket-label')
+      const navTag = document.querySelector<HTMLElement>('.nav-tagline')
+      const nextSec = hero?.nextElementSibling
+      if (!hero || !label || !navTag) return null
+
+      const s = getComputedStyle(label)
+      const ns = getComputedStyle(navTag)
+      const hBg = getComputedStyle(hero).backgroundColor
+      const labelRect = label.getBoundingClientRect()
+      const heroRect = hero.getBoundingClientRect()
+      const nextRect = nextSec?.getBoundingClientRect() ?? null
+
+      const parseRgba = (c: string): [number, number, number, number] => {
+        const m = c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/i)
+        return m ? [+m[1]!, +m[2]!, +m[3]!, m[4] !== undefined ? +m[4] : 1] : [0, 0, 0, 1]
+      }
       const srgb = (c: number) => {
         const v = c / 255
         return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
       }
       const lum = (r: number, g: number, b: number) =>
         0.2126 * srgb(r) + 0.7152 * srgb(g) + 0.0722 * srgb(b)
-      const l1 = m ? lum(+m[1]!, +m[2]!, +m[3]!) : 0
-      const l2 = bg ? lum(+bg[1]!, +bg[2]!, +bg[3]!) : 0
+
+      const fg = parseRgba(s.color)
+      const bg = parseRgba(hBg)
+      const blended: [number, number, number] = [
+        fg[0] * fg[3] + bg[0] * (1 - fg[3]),
+        fg[1] * fg[3] + bg[1] * (1 - fg[3]),
+        fg[2] * fg[3] + bg[2] * (1 - fg[3]),
+      ]
+      const l1 = lum(blended[0], blended[1], blended[2])
+      const l2 = lum(bg[0], bg[1], bg[2])
       const contrast = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
 
+      const heroText = hero.textContent ?? ''
+      const h1Text = hero.querySelector('h1')?.textContent ?? ''
+      const heroNonHeadingText = heroText.replace(h1Text, '')
+      const techMatches = heroNonHeadingText.match(/\bTech\b/g)?.length ?? 0
+      const creativeMatches = heroNonHeadingText.match(/\bCreative\b/g)?.length ?? 0
+      const agencyMatches = heroNonHeadingText.match(/\bAgency\b/g)?.length ?? 0
+      const brackets = Array.from(label.querySelectorAll('.bracket-label-bracket'))
+      const seps = Array.from(label.querySelectorAll('.bracket-label-sep'))
+
       return {
-        fontSizePx: parseFloat(s.fontSize),
-        contrast,
-        dotHidden: dot?.getAttribute('aria-hidden') === 'true',
+        hasOldParagraph: heroText.includes('We craft exceptional digital experiences'),
+        badgeCount: hero.querySelectorAll('.hero-badge').length,
+        taglineParagraphCount: hero.querySelectorAll('.hero-tagline-text').length,
+        techMatches,
+        creativeMatches,
+        agencyMatches,
+        bracketsHidden:
+          brackets.length === 2 && brackets.every((b) => b.getAttribute('aria-hidden') === 'true'),
         sepsHidden:
-          seps.length >= 2 && seps.every((el) => el.getAttribute('aria-hidden') === 'true'),
-        text: badge.textContent?.replace(/\s+/g, ' ').trim() ?? '',
-        hasAnimatedClass: badge.classList.contains('hero-badge--animated'),
+          seps.length === 2 && seps.every((el) => el.getAttribute('aria-hidden') === 'true'),
+        labelStyle: {
+          fontFamily: s.fontFamily,
+          fontWeight: s.fontWeight,
+          fontSize: s.fontSize,
+          lineHeight: s.lineHeight,
+          letterSpacing: s.letterSpacing,
+          textTransform: s.textTransform,
+          color: s.color,
+        },
+        navStyle: {
+          fontFamily: ns.fontFamily,
+          fontWeight: ns.fontWeight,
+          fontSize: ns.fontSize,
+          lineHeight: ns.lineHeight,
+          letterSpacing: ns.letterSpacing,
+          textTransform: ns.textTransform,
+          color: ns.color,
+        },
+        contrast,
+        centerDeltaPx: Math.abs((labelRect.left + labelRect.right) / 2 - 1440 / 2),
+        withinViewport: labelRect.left >= 0 && labelRect.right <= 1440,
+        nextGapPx: nextRect ? Math.abs(nextRect.top - heroRect.bottom) : 0,
       }
     })
-    expect(badgeMetrics1440).not.toBeNull()
-    expect(badgeMetrics1440?.fontSizePx).toBeGreaterThanOrEqual(13.5)
-    expect(badgeMetrics1440?.contrast).toBeGreaterThanOrEqual(4.5)
-    expect(badgeMetrics1440?.dotHidden).toBe(true)
-    expect(badgeMetrics1440?.sepsHidden).toBe(true)
-    expect(badgeMetrics1440?.text).not.toContain('·')
-    expect(badgeMetrics1440?.hasAnimatedClass).toBe(true)
+    expect(heroMetrics1440).not.toBeNull()
+    expect(heroMetrics1440?.hasOldParagraph).toBe(false)
+    expect(heroMetrics1440?.badgeCount).toBe(0)
+    expect(heroMetrics1440?.taglineParagraphCount).toBe(0)
+    expect(heroMetrics1440?.techMatches).toBe(1)
+    expect(heroMetrics1440?.creativeMatches).toBe(1)
+    expect(heroMetrics1440?.agencyMatches).toBe(1)
+    expect(heroMetrics1440?.bracketsHidden).toBe(true)
+    expect(heroMetrics1440?.sepsHidden).toBe(true)
+    expect(heroMetrics1440?.labelStyle).toEqual(heroMetrics1440?.navStyle)
+    expect(heroMetrics1440?.contrast).toBeGreaterThanOrEqual(4.5)
+    expect(heroMetrics1440?.centerDeltaPx).toBeLessThanOrEqual(1)
+    expect(heroMetrics1440?.withinViewport).toBe(true)
+    expect(heroMetrics1440?.nextGapPx).toBeLessThanOrEqual(1)
 
     // 2. Process Timeline desktop verification at 0%, 50%, 100%
     const processBox = await page.locator('#process').evaluate((el) => {
@@ -1819,14 +1856,48 @@ test.describe('Hero Badge & Process Timeline Visual Polish', () => {
       expect(Math.abs(cp.dashOffset)).toBeLessThanOrEqual(1)
     }
 
-    // 3. Mobile 360px checks: Hero Badge >= 12px & >= 4.5:1 contrast, zero horizontal overflow
+    // 2b. Tablet 768px checks: Hero BracketLabel centered, within viewport, zero overflow, zero gap
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+    await page.waitForTimeout(250)
+    const tabletState = await page.evaluate(() => {
+      const hero = document.getElementById('hero')
+      const label = hero?.querySelector<HTMLElement>('.hero-bracket-label')
+      const nextSec = hero?.nextElementSibling
+      const r = label?.getBoundingClientRect()
+      const hR = hero?.getBoundingClientRect()
+      const nR = nextSec?.getBoundingClientRect()
+      return {
+        fontPx: label ? parseFloat(getComputedStyle(label).fontSize) : 0,
+        centerDeltaPx: r ? Math.abs((r.left + r.right) / 2 - 768 / 2) : 999,
+        withinViewport: Boolean(r && r.left >= 0 && r.right <= 768),
+        nextGapPx: hR && nR ? Math.abs(nR.top - hR.bottom) : 0,
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      }
+    })
+    expect(tabletState.fontPx).toBeGreaterThanOrEqual(12)
+    expect(tabletState.centerDeltaPx).toBeLessThanOrEqual(1)
+    expect(tabletState.withinViewport).toBe(true)
+    expect(tabletState.nextGapPx).toBeLessThanOrEqual(1)
+    expect(tabletState.overflow).toBe(false)
+
+    // 3. Mobile 360px checks: Hero BracketLabel centered on one line within side padding, zero overflow, zero gap
     await page.setViewportSize({ width: 360, height: 800 })
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
     await page.waitForTimeout(250)
     const mobileState = await page.evaluate(() => {
-      const badge = document.querySelector<HTMLElement>('.hero-badge')
+      const hero = document.getElementById('hero')
+      const label = hero?.querySelector<HTMLElement>('.hero-bracket-label')
+      const nextSec = hero?.nextElementSibling
+      const r = label?.getBoundingClientRect()
+      const hR = hero?.getBoundingClientRect()
+      const nR = nextSec?.getBoundingClientRect()
       return {
-        badgeFontPx: badge ? parseFloat(getComputedStyle(badge).fontSize) : 0,
+        labelFontPx: label ? parseFloat(getComputedStyle(label).fontSize) : 0,
+        labelHeightPx: r?.height ?? 999,
+        centerDeltaPx: r ? Math.abs((r.left + r.right) / 2 - 360 / 2) : 999,
+        withinViewport: Boolean(r && r.left >= 16 && r.right <= 344),
+        nextGapPx: hR && nR ? Math.abs(nR.top - hR.bottom) : 0,
         overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
         processIcons: Array.from(document.querySelectorAll('#process .process-icon-tile svg'))
           .length,
@@ -1834,31 +1905,35 @@ test.describe('Hero Badge & Process Timeline Visual Polish', () => {
           .length,
       }
     })
-    expect(mobileState.badgeFontPx).toBeGreaterThanOrEqual(12)
+    expect(mobileState.labelFontPx).toBeGreaterThanOrEqual(12)
+    expect(mobileState.labelHeightPx).toBeLessThanOrEqual(mobileState.labelFontPx * 1.4)
+    expect(mobileState.centerDeltaPx).toBeLessThanOrEqual(1)
+    expect(mobileState.withinViewport).toBe(true)
+    expect(mobileState.nextGapPx).toBeLessThanOrEqual(1)
     expect(mobileState.overflow).toBe(false)
     expect(mobileState.processIcons).toBeGreaterThan(0)
     expect(mobileState.processTitleIcons).toBe(0)
 
-    // 4. Reduced motion checks: Badge static & Process final state rendered immediately
+    // 4. Reduced motion checks: Hero BracketLabel visible immediately with no motion & Process final state rendered immediately
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.reload()
-    await page.waitForSelector('.hero-badge', { state: 'attached' })
+    await page.waitForSelector('.hero-bracket-label', { state: 'attached' })
     await page.evaluate(() => document.fonts.ready)
-    await page.waitForTimeout(200)
+    await page.waitForTimeout(100)
     const reducedState = await page.evaluate(() => {
-      const badge = document.querySelector<HTMLElement>('.hero-badge')
+      const motionWrap = document.querySelector<HTMLElement>('.hero-bracket-label-motion')
       const surfaces = Array.from(
         document.querySelectorAll<HTMLElement>('#process .process-card-surface')
       ).map((el) => Number(getComputedStyle(el).opacity))
       return {
-        badgeHasAnimClass: badge?.classList.contains('hero-badge--animated') ?? true,
-        badgeAnim: badge ? getComputedStyle(badge).animationName : '',
+        labelOpacity: motionWrap ? Number(getComputedStyle(motionWrap).opacity) : 0,
+        labelTransform: motionWrap ? getComputedStyle(motionWrap).transform : '',
         surfaces,
       }
     })
-    expect(reducedState.badgeHasAnimClass).toBe(false)
-    expect(reducedState.badgeAnim).toBe('none')
+    expect(reducedState.labelOpacity).toBe(1)
+    expect(reducedState.labelTransform).toBe('none')
     for (const op of reducedState.surfaces) {
       expect(op).toBe(1)
     }

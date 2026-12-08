@@ -116,7 +116,10 @@ describe('Navigation architecture, theme resolution & overlay menu', () => {
       'src',
       '/brand/generated/wordmark.png'
     )
-    expect(screen.getByText('[ BUILD. SCALE. GROW. ]')).toHaveAttribute('aria-hidden', 'true')
+    const navTagline = header?.querySelector('.nav-tagline')
+    expect(navTagline).toBeInTheDocument()
+    expect(navTagline).toHaveAttribute('aria-hidden', 'true')
+    expect(navTagline?.textContent?.replace(/\s+/g, ' ').trim()).toBe('[ BUILD. SCALE. GROW. ]')
 
     // No inline navigation links in the header itself
     expect(header?.querySelector('nav')).toBeNull()
