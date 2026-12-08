@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { desc, eq } from 'drizzle-orm'
 import { db, media, siteSettings } from '@/db'
 import { getOptionalSession, hasPermission } from '@/lib/auth/permissions'
+import { getSenderEmailDiagnostics } from '@/lib/email/resend'
 import SettingsAdminClient from '@/components/admin/SettingsAdminClient'
 
 export const dynamic = 'force-dynamic'
@@ -60,6 +61,7 @@ export default async function AdminSettingsPage() {
         ogImageMediaId: s.ogImageMediaId,
       }}
       mediaOptions={mediaRows}
+      emailDiagnostics={getSenderEmailDiagnostics()}
     />
   )
 }

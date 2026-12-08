@@ -19,6 +19,80 @@ export function sanitizeEmailHeader(input: string): string {
   return input.replace(/[\r\n\0]+/g, ' ').trim()
 }
 
+const FREE_MAIL_DOMAINS = new Set([
+  'gmail.com',
+  'googlemail.com',
+  'outlook.com',
+  'hotmail.com',
+  'live.com',
+  'msn.com',
+  'yahoo.com',
+  'ymail.com',
+  'icloud.com',
+  'me.com',
+  'mac.com',
+  'aol.com',
+  'proton.me',
+  'protonmail.com',
+  'zoho.com',
+  'gmx.com',
+  'mail.com',
+  'yandex.com',
+])
+
+export function extractEmailDomain(rawEmailFrom: string | undefined): string | null {
+  const trimmed = rawEmailFrom?.trim()
+  if (!trimmed) return null
+  const angleMatch = trimmed.match(/<[^>]*@([^>\s]+)>/)
+  if (angleMatch?.[1]) return angleMatch[1].trim().toLowerCase()
+  const plainMatch = trimmed.match(/@([^\s>]+)/)
+  return plainMatch?.[1] ? plainMatch[1].trim().toLowerCase() : null
+}
+
+export function isRestrictedSenderDomain(domain: string | null): boolean {
+  if (!domain) return true
+  const normalized = domain.trim().toLowerCase()
+  if (!normalized) return true
+  if (normalized === 'resend.dev' || normalized.endsWith('.resend.dev')) return true
+  return FREE_MAIL_DOMAINS.has(normalized)
+}
+
+export interface SenderEmailDiagnostics {
+  emailFromDomain: string | null
+  isUnverifiedOrFreeMail: boolean
+  hasResendKey: boolean
+  hasAdminNotificationEmail: boolean
+}
+
+export function getSenderEmailDiagnostics(
+  env: NodeJS.ProcessEnv = process.env
+): SenderEmailDiagnostics {
+  const rawFrom = env.EMAIL_FROM?.trim() || 'onboarding@resend.dev'
+  const emailFromDomain = extractEmailDomain(rawFrom)
+  return {
+    emailFromDomain,
+    isUnverifiedOrFreeMail: isRestrictedSenderDomain(emailFromDomain),
+    hasResendKey: Boolean(env.RESEND_API_KEY?.trim()),
+    hasAdminNotificationEmail: Boolean(env.ADMIN_NOTIFICATION_EMAIL?.trim()),
+  }
+}
+
+/**
+ * Strips stack trace lines, control bytes, and excessive whitespace from provider errors
+ * so admin banners show a clean single-line explanation.
+ */
+export function sanitizeEmailError(raw: string | null | undefined): string | null {
+  if (!raw) return null
+  const firstLine =
+    raw
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .find((line) => line.length > 0 && !/^at\s+/.test(line)) ?? ''
+  const cleaned = firstLine.replace(/\s+/g, ' ').trim()
+  if (!cleaned) return null
+  return cleaned.length > 280 ? `${cleaned.slice(0, 277)}...` : cleaned
+}
+
 export interface SendTrackedEmailInput {
   kind: EmailKind
   to: string
@@ -144,6 +218,7 @@ export async function sendTrackedEmail(
   }
 
   const finalStatus: 'sent' | 'failed' = outcome.error ? 'failed' : 'sent'
+  const cleanError = sanitizeEmailError(outcome.error)
 
   if (isDatabaseConfigured() && deliveryId) {
     await db
@@ -151,7 +226,7 @@ export async function sendTrackedEmail(
       .set({
         status: finalStatus,
         providerMessageId: outcome.id,
-        errorMessage: outcome.error,
+        errorMessage: cleanError,
         lastAttemptAt: new Date(),
       })
       .where(eq(emailDeliveries.id, deliveryId))
@@ -162,12 +237,15 @@ export async function sendTrackedEmail(
     deliveryId,
     status: finalStatus,
     providerMessageId: outcome.id,
-    error: outcome.error,
+    error: cleanError,
   }
 }
 
 function getEmailSiteUrl(): string {
-  const raw = process.env.BETTER_AUTH_URL?.trim() || resolveSiteUrl()
+  const raw =
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+    process.env.BETTER_AUTH_URL?.trim() ||
+    resolveSiteUrl()
   return raw.replace(/\/$/, '')
 }
 

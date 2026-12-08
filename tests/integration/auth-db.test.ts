@@ -14,7 +14,11 @@ describe.skipIf(!hasDb)('Phase 3 Auth, Invitations, Rate Limits & Sign-up Refusa
 
   afterAll(async () => {
     if (!hasDb) return
-    const { db, invitations, rateLimits, user } = await import('@/db')
+    const { setCustomEmailSenderForTests } = await import('@/lib/email/resend')
+    setCustomEmailSenderForTests(null)
+    const { db, auditLogs, emailDeliveries, invitations, rateLimits, user } = await import('@/db')
+    await db.delete(emailDeliveries).where(like(emailDeliveries.recipientEmail, `${testPrefix}%`))
+    await db.delete(auditLogs).where(like(auditLogs.actorEmail, `${testPrefix}%`))
     await db.delete(invitations).where(like(invitations.email, `${testPrefix}%`))
     await db.delete(user).where(like(user.email, `${testPrefix}%`))
     await db.delete(rateLimits).where(like(rateLimits.key, `test-rl:${testPrefix}%`))
@@ -118,5 +122,88 @@ describe.skipIf(!hasDb)('Phase 3 Auth, Invitations, Rate Limits & Sign-up Refusa
     expect(res.status).toBe(401)
     const body = (await res.json()) as { message?: string }
     expect(body.message).toBe('Invalid email or password.')
+  })
+
+  it('creates invitation with mocked failing email, then resends with new token invalidating old token and keeping 48h expiry', async () => {
+    const { db, emailDeliveries, invitations, user: userTable } = await import('@/db')
+    const { createInvitation, resendInvitation, verifyInvitationToken } =
+      await import('@/lib/auth/invitations')
+    const { setCustomEmailSenderForTests } = await import('@/lib/email/resend')
+
+    const actorId = `${testPrefix}-actor-id`
+    const actorEmail = `${testPrefix}-actor@example.com`
+    await db.insert(userTable).values({
+      id: actorId,
+      name: 'Test Admin',
+      email: actorEmail,
+      emailVerified: true,
+      role: 'admin',
+      disabled: false,
+      banned: false,
+    })
+
+    const resendTargetEmail = `${testPrefix}-resend@example.com`
+    const fakeActor = {
+      sessionId: `${testPrefix}-session`,
+      user: {
+        id: actorId,
+        name: 'Test Admin',
+        email: actorEmail,
+        role: 'admin' as const,
+      },
+    }
+
+    // 1. Mock Resend failure on initial invite
+    setCustomEmailSenderForTests(async () => ({
+      id: null,
+      error:
+        'You can only send testing emails to your own email address.\n    at Mock.send (x:1:1)',
+    }))
+
+    const created = await createInvitation({
+      email: resendTargetEmail,
+      role: 'editor',
+      actor: fakeActor,
+      siteUrl: 'https://stimsolutions.com',
+    })
+    expect(created.emailResult.status).toBe('failed')
+    expect(created.emailResult.error).toBe(
+      'You can only send testing emails to your own email address.'
+    )
+    expect(created.inviteUrl).toMatch(/^https:\/\/stimsolutions\.com\/accept-invite\?token=/)
+
+    const oldToken = new URL(created.inviteUrl).searchParams.get('token')!
+    expect(await verifyInvitationToken(oldToken)).not.toBeNull()
+
+    // 2. Resend with mocked success -> new token invalidates old token, keeps 48h expiry, records new delivery row
+    setCustomEmailSenderForTests(async () => ({
+      id: 'mock-resend-msg-2',
+      error: null,
+    }))
+
+    const resent = await resendInvitation({
+      invitationId: created.invitation.id,
+      actor: fakeActor,
+      siteUrl: 'https://stimsolutions.com',
+    })
+    expect(resent.emailResult.status).toBe('sent')
+    expect(resent.invitation.expiresAt.getTime()).toBe(created.invitation.expiresAt.getTime())
+
+    const newToken = new URL(resent.inviteUrl).searchParams.get('token')!
+    expect(newToken).not.toBe(oldToken)
+    expect(await verifyInvitationToken(oldToken)).toBeNull()
+    expect((await verifyInvitationToken(newToken))?.id).toBe(created.invitation.id)
+
+    const deliveryRows = await db
+      .select()
+      .from(emailDeliveries)
+      .where(eq(emailDeliveries.recipientEmail, resendTargetEmail))
+    expect(deliveryRows.map((d) => d.status).sort()).toEqual(['failed', 'sent'])
+
+    const invRows = await db
+      .select()
+      .from(invitations)
+      .where(eq(invitations.id, created.invitation.id))
+    expect(invRows).toHaveLength(1)
   })
 })

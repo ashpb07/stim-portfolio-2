@@ -3,9 +3,78 @@ import { and, eq, gt, isNull } from 'drizzle-orm'
 import { hashPassword } from 'better-auth/crypto'
 import { account, db, invitations, user as userTable, type UserRole } from '@/db'
 import { buildInvitationEmail, sendTrackedEmail } from '@/lib/email/resend'
+import { resolveSiteUrl } from '@/lib/seo/indexing'
 import { writeAuditLog, type AuthenticatedActor } from './permissions'
 
 const INVITE_TTL_MS = 48 * 60 * 60 * 1000
+
+function isLocalHostname(hostname: string): boolean {
+  const lower = hostname.trim().toLowerCase()
+  return (
+    lower === 'localhost' ||
+    lower === '127.0.0.1' ||
+    lower === '0.0.0.0' ||
+    lower === '::1' ||
+    lower === '[::1]' ||
+    lower.endsWith('.localhost')
+  )
+}
+
+/**
+ * Resolves the canonical origin used for one-time invitation URLs.
+ * In production, refuses missing or localhost/127.0.0.1 URLs so admins never send broken links.
+ */
+export function resolveInviteSiteUrl(env: NodeJS.ProcessEnv = process.env): string {
+  const isProduction = env.NODE_ENV === 'production'
+  const vercelEnv = env.VERCEL_ENV?.trim().toLowerCase()
+  const vercelUrl = env.VERCEL_URL?.trim()
+
+  let candidate: string | undefined
+  if (vercelEnv === 'preview' && vercelUrl) {
+    candidate = `https://${vercelUrl}`
+  } else {
+    candidate =
+      env.NEXT_PUBLIC_SITE_URL?.trim() ||
+      env.BETTER_AUTH_URL?.trim() ||
+      (vercelUrl ? `https://${vercelUrl}` : undefined)
+  }
+
+  if (isProduction) {
+    if (!candidate) {
+      throw new Error(
+        'Cannot create invitation in production: NEXT_PUBLIC_SITE_URL or BETTER_AUTH_URL is not configured.'
+      )
+    }
+    let parsed: URL
+    try {
+      parsed = new URL(candidate)
+    } catch {
+      throw new Error(
+        'Cannot create invitation in production: configured site URL is invalid. Set a valid HTTPS URL.'
+      )
+    }
+    if (
+      isLocalHostname(parsed.hostname) ||
+      candidate.toLowerCase().includes('localhost') ||
+      candidate.includes('127.0.0.1')
+    ) {
+      throw new Error(
+        'Cannot create invitation in production: site URL points to localhost or 127.0.0.1. Set NEXT_PUBLIC_SITE_URL to your public HTTPS domain.'
+      )
+    }
+    return parsed.origin
+  }
+
+  if (candidate) {
+    try {
+      return new URL(candidate).origin
+    } catch {
+      // Fall through to resolveSiteUrl in non-production
+    }
+  }
+
+  return resolveSiteUrl()
+}
 
 export function hashInvitationToken(rawToken: string): string {
   return crypto.createHash('sha256').update(rawToken).digest('hex')
@@ -68,7 +137,69 @@ export async function createInvitation(input: {
     action: 'user.invite.create',
     entityType: 'invitation',
     entityId: invite.id,
-    details: { email: normalizedEmail, role: input.role, emailStatus: emailResult.status },
+    details: {
+      email: normalizedEmail,
+      role: input.role,
+      emailStatus: emailResult.status,
+      deliveryId: emailResult.deliveryId,
+    },
+  })
+
+  return {
+    invitation: invite,
+    inviteUrl,
+    emailResult,
+  }
+}
+
+export async function resendInvitation(input: {
+  invitationId: string
+  actor: AuthenticatedActor
+  siteUrl: string
+}) {
+  const { rawToken, tokenHash } = generateInvitationToken()
+  const now = new Date()
+
+  // Replace tokenHash atomically so the previous token is invalidated while keeping existing 48h expiresAt
+  const updatedRows = await db
+    .update(invitations)
+    .set({ tokenHash })
+    .where(
+      and(
+        eq(invitations.id, input.invitationId),
+        isNull(invitations.acceptedAt),
+        isNull(invitations.revokedAt),
+        gt(invitations.expiresAt, now)
+      )
+    )
+    .returning()
+
+  const invite = updatedRows[0]
+  if (!invite) {
+    throw new Error('Only active, unexpired pending invitations can be resent.')
+  }
+
+  const inviteUrl = `${input.siteUrl.replace(/\/$/, '')}/accept-invite?token=${encodeURIComponent(rawToken)}`
+  const mail = buildInvitationEmail(inviteUrl, invite.role, input.actor.user.name)
+  const emailResult = await sendTrackedEmail({
+    kind: 'invitation',
+    to: invite.email,
+    subject: mail.subject,
+    html: mail.html,
+    text: mail.text,
+  })
+
+  await writeAuditLog({
+    actor: input.actor,
+    action: 'user.invite.resend',
+    entityType: 'invitation',
+    entityId: invite.id,
+    details: {
+      email: invite.email,
+      role: invite.role,
+      emailStatus: emailResult.status,
+      deliveryId: emailResult.deliveryId,
+    },
   })
 
   return {
