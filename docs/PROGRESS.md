@@ -361,3 +361,19 @@ Dev Neon Branch: `ep-misty-field-bib3mfvi` (`ap-southeast-1`)
   - Updated [tests/unit/projects-gallery.test.tsx](file:///c:/vscode/stim/stim-portfolio-2/tests/unit/projects-gallery.test.tsx) and [tests/e2e/projects-gallery.spec.ts](file:///c:/vscode/stim/stim-portfolio-2/tests/e2e/projects-gallery.spec.ts).
 - **Verified**:
   - `npm run format:check`, `npm run typecheck`, `npm run lint`, `npx vitest run --fileParallelism=false` (`17` files, `81/81` passed), `npm run build`, Playwright E2E, and `1440px`/`360px` `npm start` screenshots (`0px` gap after pinned stage and `0px` gap into `#contact`).
+
+---
+
+### Replace Hero Paragraph & Pill Badge with Shared `BracketLabel`
+
+- **Shared Component ([src/components/public/BracketLabel.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/components/public/BracketLabel.tsx), [src/styles/globals.css](file:///c:/vscode/stim/stim-portfolio-2/src/styles/globals.css))**:
+  - Extracted `.bracket-label` typography (`DM Sans 300`, `clamp(12px, 0.95vw, 18px)`, `letter-spacing: 0.14em`, `line-height: 1`, `text-transform: uppercase`, `rgba(255, 255, 255, 0.72)`) shared identically by [src/components/public/Navbar.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/components/public/Navbar.tsx) (`<BracketLabel as="span" className="nav-tagline" ariaHidden />`, preserving `[ BUILD. SCALE. GROW. ]`, `>= 1024px` display, and light/dark theme switching) and [src/sections/Hero.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/sections/Hero.tsx) (`<BracketLabel text={eyebrow} className="hero-bracket-label" />` rendering `<p>` `[ TECH · CREATIVE · AGENCY ]` with `aria-hidden="true"` brackets/dots so assistive tech reads `"Tech Creative Agency"` as one string).
+- **Removed**:
+  - Stopped rendering `subheadline` (`site_settings.hero_subheadline` / `"We craft exceptional digital experiences..."`) in [src/sections/Hero.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/sections/Hero.tsx) and [src/app/page.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/app/page.tsx) while keeping `hero_subheadline` stored in DB, editable in `/admin/settings`, and leaving `seoDescription` metadata/OG/JSON-LD untouched.
+  - Deleted [src/components/public/Badge.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/components/public/Badge.tsx), [tests/unit/badge.test.tsx](file:///c:/vscode/stim/stim-portfolio-2/tests/unit/badge.test.tsx), and `.hero-badge*` / `@keyframes hero-badge-*` / `.hero-tagline-text` CSS rules from [src/styles/globals.css](file:///c:/vscode/stim/stim-portfolio-2/src/styles/globals.css).
+- **Spacing & Motion**:
+  - Preserved `28px` gap below the headline, tightened gap below the label to `36px`, rebalanced Hero bottom padding to `clamp(40px, 5.5vh, 68px)`, kept `0px` gap into `#marquee`, and added a one-shot `500ms` (`delay: 0.45`, `opacity: 0 -> 1`, `y: 8 -> 0`) reveal disabled cleanly under `prefers-reduced-motion`.
+- **Verified**:
+  - `npm run format:check`, `npm run typecheck`, `npm run lint` (`0` warnings), `npx vitest run --fileParallelism=false` (`17` files, `82/82` passed), `npm run build` (`12/12` routes).
+  - Playwright E2E (`next start` `127.0.0.1:3000`, `--workers=1`): `admin.spec.ts` + `auth.spec.ts` + `projects-gallery.spec.ts` (`6/6`), `home.spec.ts` `Public pages`, `Transparent viewfinder navbar`, and `Hero BracketLabel & Process Timeline Visual Polish` (`8/8`).
+  - `npm start` screenshots & measurements (`1440px`, `768px`, `360px`): `CLS = 0`, `0` console errors, `10.5:1` contrast on `#000000`, `1`-line centered fit at `360px` (`208.2px` wide), `0px` gap into `#marquee`, and pixel-matched navbar/hero label typography at `1440px`; Lighthouse home page (`127.0.0.1:3000/`): `Perf 91 / A11y 100 / BP 96 / SEO 69 (noindex active by default)` (`FCP 1.1 s`, `LCP 1.1 s`, `CLS 0`, `TBT 380 ms`, `SI 2.5 s`).
