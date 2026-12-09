@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import BracketLabel from '@/components/public/BracketLabel'
 import FluidHeadline from '@/components/public/FluidHeadline'
+import HeroStats from '@/components/public/HeroStats'
 import type { VisibleSections } from '@/lib/navigation/site-nav'
 import type { PublicHeroStat } from '@/lib/services/public-content'
 
@@ -137,39 +138,8 @@ export default function Hero({ eyebrow, headline, stats, visibleSections }: Hero
 
         {/* Published Stats */}
         {stats.length > 0 && (
-          <motion.div
-            {...up(0.68)}
-            style={{
-              display: 'flex',
-              gap: 'clamp(32px,6vw,80px)',
-              justifyContent: 'center',
-              flexWrap: 'wrap',
-            }}
-          >
-            {stats.map((stat) => (
-              <div key={stat.id} style={{ textAlign: 'center' }}>
-                <div
-                  className="display"
-                  style={{
-                    fontSize: 'clamp(2rem,4vw,3rem)',
-                    color: 'rgba(255,255,255,0.9)',
-                    lineHeight: 1,
-                  }}
-                >
-                  {stat.value}
-                </div>
-                <div
-                  style={{
-                    fontSize: 12,
-                    color: 'rgba(255,255,255,0.52)',
-                    marginTop: 6,
-                    letterSpacing: '0.04em',
-                  }}
-                >
-                  {stat.label}
-                </div>
-              </div>
-            ))}
+          <motion.div {...up(0.68)} style={{ width: '100%' }}>
+            <HeroStats stats={stats} />
           </motion.div>
         )}
       </div>

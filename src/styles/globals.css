@@ -148,6 +148,30 @@
     hyphens: manual;
   }
 
+  /* ── Hero Stats Scramble ── */
+  .hero-stat-item {
+    text-align: center;
+    cursor: default;
+  }
+
+  .hero-stat-label {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.52);
+    margin-top: 6px;
+    letter-spacing: 0.04em;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .hero-stat-label {
+      transition: color 250ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hero-stat-item[data-hovered='true'] .hero-stat-label {
+      color: rgba(255, 255, 255, 0.9);
+      transition-duration: 200ms;
+    }
+  }
+
   .label {
     font-family: var(--font-dm-sans), 'DM Sans', sans-serif;
     font-size: 11px;
@@ -2605,6 +2629,11 @@
     .hero-bracket-label-motion {
       opacity: 1;
       transform: none;
+    }
+    .hero-stat-label,
+    .hero-stat-item[data-hovered='true'] .hero-stat-label {
+      color: rgba(255, 255, 255, 0.52);
+      transition: none;
     }
     .projects-track-container {
       height: auto;
