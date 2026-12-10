@@ -464,3 +464,16 @@ Dev Neon Branch: `ep-misty-field-bib3mfvi` (`ap-southeast-1`)
   - Added `#about` button-absence unit check in [tests/unit/home.test.tsx](file:///c:/vscode/stim/stim-portfolio-2/tests/unit/home.test.tsx) (`6/6`) and E2E assertions for control removal, bottom padding, zero gap, full scroll-reveal opacity, navbar `#contact` reachability, and zero `360px` overflow in [tests/e2e/home.spec.ts](file:///c:/vscode/stim/stim-portfolio-2/tests/e2e/home.spec.ts).
   - `npm run format:check`, `npm run typecheck`, `npm run lint` (`0` errors/warnings), `npx vitest run --fileParallelism=false` (`22/22` files, `110/110` passed), and `npm run build` (`12/12` routes).
   - Full Playwright run against production `next start` (`127.0.0.1:3199`): `20` passed (`admin`, `auth`, `hero-stats-rolling` `3/3`, `hero-stats-scramble` `3/3`, `pricing-rolling` `2/2`, `projects-gallery` `3/3`, and `home.spec.ts` `6/6` public/responsive/word-wrap specs); `home.spec.ts:485` (`hides timeline when draft`) failed because dev DB currently has published `process_steps` (`#process` count `1`), leaving serial tests `17–20` unrun.
+
+---
+
+### Hero Stats Static Labels (Scramble Removal)
+
+- **Removed Label Effects & Unused Scramble Code ([src/components/public/HeroStats.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/components/public/HeroStats.tsx), [src/styles/globals.css](file:///c:/vscode/stim/stim-portfolio-2/src/styles/globals.css))**:
+  - Removed `<ScrambleText>`, `hovered` state / `data-hovered`, `handlePointerLeave`, `.hero-stat-label` color transition & hover brightening CSS, and reduced-motion override for `.hero-stat-label`. `.hero-stat-label` now renders `{stat.label}` as a plain selectable text node with zero child spans or `aria-hidden` duplicates, while `.hero-stat-item` keeps `onPointerEnter` solely for `RollingNumber` desktop hover-replay on the numbers.
+  - Deleted unused files after confirming nothing else imports them: `src/lib/scramble.ts`, `src/components/public/ScrambleText.tsx`, `tests/unit/scramble.test.tsx`, and `tests/e2e/hero-stats-scramble.spec.ts`.
+- **Verified**:
+  - Updated [tests/unit/rolling-number.test.tsx](file:///c:/vscode/stim/stim-portfolio-2/tests/unit/rolling-number.test.tsx) (`4/4`) and [tests/e2e/hero-stats-rolling.spec.ts](file:///c:/vscode/stim/stim-portfolio-2/tests/e2e/hero-stats-rolling.spec.ts) (`3/3`) to assert hovering directly on `.hero-stat-label` leaves text, computed color, and bounding box unchanged (`0` children) while number rolling continues working cleanly.
+  - `npm run format:check`, `npm run typecheck`, `npm run lint` (`0` errors/warnings), `npx vitest run --fileParallelism=false` (`21/21` files, `102/102` passed), and `npm run build` (`12/12` routes).
+  - Full Playwright run against production `next start` (`127.0.0.1:3199`): `17` passed (`admin`, `auth`, `hero-stats-rolling` `3/3`, `pricing-rolling` `2/2`, `projects-gallery` `3/3`, `home.spec.ts` `6/6` public/responsive/word-wrap specs); `home.spec.ts:485` failed on populated dev `process_steps` (`#process` count `1`), leaving serial tests `14–17` unrun.
+  - At-rest `.hero-stats-row` pixel diff (`max channel diff > 5`): **`0.0%`** (`0` changed pixels at `1440px`, `768px`, and `360px`).

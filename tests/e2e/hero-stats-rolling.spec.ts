@@ -43,8 +43,14 @@ test.describe('Hero stats rolling-digit numbers', () => {
     const firstValue = first.locator('.hero-stat-value')
     const firstSr = firstValue.locator('.sr-only')
     const firstVisual = firstValue.locator('[aria-hidden="true"]')
+    const firstLabel = first.locator('.hero-stat-label')
     const expectedValue = (await firstSr.textContent()) ?? ''
+    const expectedLabel = (await firstLabel.textContent()) ?? ''
     expect(expectedValue.length).toBeGreaterThan(0)
+    expect(expectedLabel.length).toBeGreaterThan(0)
+
+    // Label renders as plain static text with zero child spans or hidden duplicates
+    expect(await firstLabel.evaluate((el) => el.children.length)).toBe(0)
 
     // No aria-live spam on first-view scroll roll
     expect(await firstSr.getAttribute('aria-live')).toBeNull()
@@ -64,10 +70,12 @@ test.describe('Hero stats rolling-digit numbers', () => {
     expect(await firstVisual.textContent()).toBe(expectedValue)
     expect(await firstValue.locator('.rolling-number-slot').count()).toBe(0)
 
-    // Measure settled resting boxes
+    // Measure settled resting boxes and label resting color
     const baseFirstBox = (await first.boundingBox()) as BoxSnapshot
     const baseSecondBox = (await second.boundingBox()) as BoxSnapshot
     const baseValBox = (await firstValue.boundingBox()) as BoxSnapshot
+    const baseLabelBox = (await firstLabel.boundingBox()) as BoxSnapshot
+    const baseLabelColor = await firstLabel.evaluate((el) => getComputedStyle(el).color)
 
     // Scroll away to footer and back: must NOT replay number roll
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
@@ -77,12 +85,17 @@ test.describe('Hero stats rolling-digit numbers', () => {
     expect(await firstVisual.textContent()).toBe(expectedValue)
     expect(await firstValue.locator('.rolling-number-slot').count()).toBe(0)
 
-    // Hover on desktop replays the number roll smoothly with <=0.5px box stability
-    const cx = baseFirstBox.x + baseFirstBox.width / 2
-    const cy = baseFirstBox.y + baseFirstBox.height / 2
+    // Hovering directly on the label does NOT change label text, color, or bounding box,
+    // while keeping the number's desktop hover-replay working with <=0.5px box stability
+    const lx = baseLabelBox.x + baseLabelBox.width / 2
+    const ly = baseLabelBox.y + baseLabelBox.height / 2
     await page.mouse.move(10, 400)
-    await page.mouse.move(cx, cy)
+    await page.mouse.move(lx, ly)
     await page.waitForTimeout(220)
+
+    expect(await firstLabel.textContent()).toBe(expectedLabel)
+    expect(await firstLabel.evaluate((el) => getComputedStyle(el).color)).toBe(baseLabelColor)
+    expectBoxStable(await firstLabel.boundingBox(), baseLabelBox, 0.1)
 
     expect(await firstValue.locator('.rolling-number-slot').count()).toBeGreaterThan(0)
     expect(await firstVisual.textContent()).not.toBe(expectedValue)
@@ -95,7 +108,10 @@ test.describe('Hero stats rolling-digit numbers', () => {
     await page.waitForTimeout(1100)
     expect(await firstVisual.textContent()).toBe(expectedValue)
     expect(await firstValue.locator('.rolling-number-slot').count()).toBe(0)
+    expect(await firstLabel.textContent()).toBe(expectedLabel)
+    expect(await firstLabel.evaluate((el) => getComputedStyle(el).color)).toBe(baseLabelColor)
     expectBoxStable(await firstValue.boundingBox(), baseValBox)
+    expectBoxStable(await firstLabel.boundingBox(), baseLabelBox, 0.1)
 
     expect(errors).toEqual([])
   })

@@ -1,20 +1,12 @@
 'use client'
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from 'react'
+import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import RollingNumber, { type RollingNumberHandle } from '@/components/public/RollingNumber'
-import ScrambleText, { type ScrambleTextHandle } from '@/components/public/ScrambleText'
 import { ROLLING_NUMBER_CONFIG, hasNumericDigits } from '@/lib/rolling-number'
 import type { PublicHeroStat } from '@/lib/services/public-content'
 
-const LABEL_TOUCH_SCRAMBLE_DELAY_MS = 120
-const TOUCH_STAGGER_MS = ROLLING_NUMBER_CONFIG.heroStatRevealStaggerMs
+const REVEAL_STAGGER_MS = ROLLING_NUMBER_CONFIG.heroStatRevealStaggerMs
 const REVEAL_INTERSECTION_THRESHOLD = ROLLING_NUMBER_CONFIG.heroStatIntersectionThreshold
 
 interface HeroStatsProps {
@@ -27,7 +19,7 @@ interface HeroStatItemProps {
   registerObserverTarget: (
     index: number,
     el: HTMLDivElement | null,
-    trigger: (delayMs: number, isTouchOnly: boolean) => void
+    trigger: (delayMs: number) => void
   ) => void
   index: number
 }
@@ -35,9 +27,7 @@ interface HeroStatItemProps {
 function HeroStatItem({ stat, prefersReduced, registerObserverTarget, index }: HeroStatItemProps) {
   const itemRef = useRef<HTMLDivElement | null>(null)
   const valueRef = useRef<RollingNumberHandle | null>(null)
-  const labelRef = useRef<ScrambleTextHandle | null>(null)
   const hasInitialRollCompletedRef = useRef(!hasNumericDigits(stat.value))
-  const [hovered, setHovered] = useState(false)
 
   useEffect(() => {
     hasInitialRollCompletedRef.current = !hasNumericDigits(stat.value)
@@ -48,14 +38,11 @@ function HeroStatItem({ stat, prefersReduced, registerObserverTarget, index }: H
   }, [])
 
   const triggerReveal = useCallback(
-    (staggerMs = 0, isTouchOnly = false) => {
+    (staggerMs = 0) => {
       if (prefersReduced) {
         return
       }
       valueRef.current?.play(staggerMs)
-      if (isTouchOnly) {
-        labelRef.current?.play(staggerMs + LABEL_TOUCH_SCRAMBLE_DELAY_MS)
-      }
     },
     [prefersReduced]
   )
@@ -82,18 +69,9 @@ function HeroStatItem({ stat, prefersReduced, registerObserverTarget, index }: H
     ) {
       return
     }
-    setHovered(true)
-    labelRef.current?.play(0)
     if (hasInitialRollCompletedRef.current && !valueRef.current?.isPlaying()) {
       valueRef.current?.play(0)
     }
-  }
-
-  const handlePointerLeave = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') {
-      return
-    }
-    setHovered(false)
   }
 
   return (
@@ -101,9 +79,7 @@ function HeroStatItem({ stat, prefersReduced, registerObserverTarget, index }: H
       ref={itemRef}
       className="hero-stat-item"
       data-hero-stat-id={stat.id}
-      data-hovered={hovered && !prefersReduced ? 'true' : 'false'}
       onPointerEnter={handlePointerEnter}
-      onPointerLeave={handlePointerLeave}
     >
       <div
         className="display hero-stat-value"
@@ -123,9 +99,7 @@ function HeroStatItem({ stat, prefersReduced, registerObserverTarget, index }: H
           onRollComplete={handleNumberRollComplete}
         />
       </div>
-      <div className="hero-stat-label">
-        <ScrambleText ref={labelRef} text={stat.label} reducedMotion={prefersReduced} />
-      </div>
+      <div className="hero-stat-label">{stat.label}</div>
     </div>
   )
 }
@@ -133,19 +107,12 @@ function HeroStatItem({ stat, prefersReduced, registerObserverTarget, index }: H
 export default function HeroStats({ stats }: HeroStatsProps) {
   const prefersReduced = Boolean(useReducedMotion())
   const targetsRef = useRef(
-    new Map<
-      number,
-      { el: HTMLDivElement; trigger: (delayMs: number, isTouchOnly: boolean) => void }
-    >()
+    new Map<number, { el: HTMLDivElement; trigger: (delayMs: number) => void }>()
   )
   const triggeredIndicesRef = useRef(new Set<number>())
 
   const registerObserverTarget = useCallback(
-    (
-      index: number,
-      el: HTMLDivElement | null,
-      trigger: (delayMs: number, isTouchOnly: boolean) => void
-    ) => {
+    (index: number, el: HTMLDivElement | null, trigger: (delayMs: number) => void) => {
       if (el) {
         targetsRef.current.set(index, { el, trigger })
       } else {
@@ -162,9 +129,6 @@ export default function HeroStats({ stats }: HeroStatsProps) {
     if (typeof IntersectionObserver !== 'function') {
       return
     }
-
-    const isTouchOnly =
-      typeof window.matchMedia === 'function' && window.matchMedia('(hover: none)').matches
 
     const indexByEl = new Map<Element, number>()
     for (const [index, entry] of targetsRef.current.entries()) {
@@ -195,7 +159,7 @@ export default function HeroStats({ stats }: HeroStatsProps) {
           triggeredIndicesRef.current.add(item.index)
           observer.unobserve(item.el)
           const target = targetsRef.current.get(item.index)
-          target?.trigger(order * TOUCH_STAGGER_MS, isTouchOnly)
+          target?.trigger(order * REVEAL_STAGGER_MS)
         }
       },
       { threshold: REVEAL_INTERSECTION_THRESHOLD }

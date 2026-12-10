@@ -75,7 +75,7 @@ describe('RollingNumber and HeroStats integration', () => {
     expect(container.querySelector('.sr-only')).toHaveAttribute('aria-live', 'polite')
   })
 
-  it('renders HeroStats numbers without aria-live while preserving label ScrambleText structure', () => {
+  it('renders HeroStats numbers without aria-live and renders labels as plain static text', () => {
     const { container } = render(
       <HeroStats
         stats={[
@@ -94,5 +94,10 @@ describe('RollingNumber and HeroStats integration', () => {
     const valueSr = items[0]?.querySelector('.hero-stat-value .sr-only')
     expect(valueSr).toHaveTextContent('50+')
     expect(valueSr).not.toHaveAttribute('aria-live')
+
+    const labelEl = items[0]?.querySelector('.hero-stat-label')
+    expect(labelEl).toHaveTextContent('Projects Delivered')
+    expect(labelEl?.children).toHaveLength(0)
+    expect(labelEl?.querySelector('[aria-hidden], .sr-only')).toBeNull()
   })
 })
