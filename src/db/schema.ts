@@ -316,6 +316,12 @@ export const pricingPlans = pgTable(
     name: text('name').notNull(),
     price: text('price').notNull(),
     billingPeriod: text('billing_period').notNull(),
+    captionText: text('caption_text'),
+    priceAmount: doublePrecision('price_amount'),
+    altPriceText: text('alt_price_text'),
+    altPeriodText: text('alt_period_text'),
+    altCaptionText: text('alt_caption_text'),
+    altPriceAmount: doublePrecision('alt_price_amount'),
     description: text('description').notNull(),
     featured: boolean('featured').notNull().default(false),
     ctaLabel: text('cta_label').notNull().default('Get Started'),
@@ -327,6 +333,14 @@ export const pricingPlans = pgTable(
   (t) => [
     check('pricing_plans_status_check', sql`${t.status} IN ('draft', 'published')`),
     check('pricing_plans_sort_order_check', sql`${t.sortOrder} >= 0`),
+    check(
+      'pricing_plans_price_amount_check',
+      sql`${t.priceAmount} IS NULL OR ${t.priceAmount} >= 0`
+    ),
+    check(
+      'pricing_plans_alt_price_amount_check',
+      sql`${t.altPriceAmount} IS NULL OR ${t.altPriceAmount} >= 0`
+    ),
     index('pricing_plans_status_sort_idx').on(t.status, t.sortOrder),
   ]
 )
@@ -430,6 +444,8 @@ export const siteSettings = pgTable(
     productsSubtitle: text('products_subtitle').notNull().default(''),
     productsCtaLabel: text('products_cta_label').notNull().default('Start a Project'),
     productsCtaHref: text('products_cta_href').notNull().default('#contact'),
+    pricingOptionPrimaryLabel: text('pricing_option_primary_label'),
+    pricingOptionAltLabel: text('pricing_option_alt_label'),
     aboutEyebrow: text('about_eyebrow').notNull(),
     aboutTitle: text('about_title').notNull(),
     aboutText: text('about_text').notNull(),

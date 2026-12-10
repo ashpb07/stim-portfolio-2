@@ -34,7 +34,11 @@ $env:ADMIN_EMAIL="admin@yourdomain.com"
 $env:ADMIN_PASSWORD="<strong-12+-char-password>"
 
 # 1. Apply Drizzle SQL migrations (uses DATABASE_URL_UNPOOLED)
+# Includes latest additive nullable migration drizzle/0004_add_pricing_toggle_and_alt_prices.sql
 npm run db:migrate -- --confirm-production
+
+# Verify applied migrations on production afterwards if upgrading an existing DB:
+# only nullable columns on pricing_plans and site_settings are added (safe alongside zero-downtime deploys).
 
 # 2. Seed baseline site_settings, published services, and draft placeholders (idempotent)
 npm run db:seed -- --confirm-production
