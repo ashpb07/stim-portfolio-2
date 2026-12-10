@@ -146,8 +146,6 @@ export default async function HomePage({
         key="products"
         title={data.settings.productsTitle}
         subtitle={data.settings.productsSubtitle}
-        ctaLabel={data.settings.productsCtaLabel}
-        ctaHref={data.settings.productsCtaHref}
         items={data.productsCollage}
       />
     ),

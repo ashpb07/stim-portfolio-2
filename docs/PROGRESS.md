@@ -477,3 +477,16 @@ Dev Neon Branch: `ep-misty-field-bib3mfvi` (`ap-southeast-1`)
   - `npm run format:check`, `npm run typecheck`, `npm run lint` (`0` errors/warnings), `npx vitest run --fileParallelism=false` (`21/21` files, `102/102` passed), and `npm run build` (`12/12` routes).
   - Full Playwright run against production `next start` (`127.0.0.1:3199`): `17` passed (`admin`, `auth`, `hero-stats-rolling` `3/3`, `pricing-rolling` `2/2`, `projects-gallery` `3/3`, `home.spec.ts` `6/6` public/responsive/word-wrap specs); `home.spec.ts:485` failed on populated dev `process_steps` (`#process` count `1`), leaving serial tests `14–17` unrun.
   - At-rest `.hero-stats-row` pixel diff (`max channel diff > 5`): **`0.0%`** (`0` changed pixels at `1440px`, `768px`, and `360px`).
+
+---
+
+### Products We Offer Button Removal
+
+- **Removed Button & Unused Styles ([src/sections/ProductsCollage.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/sections/ProductsCollage.tsx), [src/app/page.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/app/page.tsx), [src/styles/globals.css](file:///c:/vscode/stim/stim-portfolio-2/src/styles/globals.css))**:
+  - Removed `<div className="products-cta-wrap">...</div>` (`Start a Project →` button), `ArrowRight` import, `sanitizeCtaHref`, and `ctaLabel` / `ctaHref` props from `ProductsCollage` and its caller in `src/app/page.tsx` while keeping `site_settings.products_cta_label` / `products_cta_href` intact in DB and admin settings.
+  - Deleted unused `.btn-primary-light`, `.btn-primary-light:hover`, and `.products-cta-wrap` rules from [src/styles/globals.css](file:///c:/vscode/stim/stim-portfolio-2/src/styles/globals.css) after confirming nothing else in the repo uses them.
+  - Preserved `.products-center-block` flex vertical centering inside the `100vh` sticky stage, `PRODUCTS_HEADING_OFFSET_PX` scroll transform, `2880px` desktop pin track height, and `-28px` boundary overlap into `#projects`. Navbar, menu overlay, and `#projects` closing links still reach `#contact`.
+- **Verified**:
+  - Updated [tests/unit/products-collage.test.tsx](file:///c:/vscode/stim/stim-portfolio-2/tests/unit/products-collage.test.tsx) (`5/5`) and [tests/e2e/home.spec.ts](file:///c:/vscode/stim/stim-portfolio-2/tests/e2e/home.spec.ts) to assert zero `"Start a Project"` links inside `#products` while keeping sticky pinning, release, and `360px` zero-overflow intact.
+  - `npm run format:check`, `npm run typecheck`, `npm run lint` (`0` errors/warnings), `npx vitest run --fileParallelism=false` (`21/21` files, `102/102` passed), and `npm run build` (`12/12` routes).
+  - Full Playwright run against production `next start` (`127.0.0.1:3199`): `17` passed (`admin`, `auth`, `hero-stats-rolling` `3/3`, `pricing-rolling` `2/2`, `projects-gallery` `3/3`, `home.spec.ts` `6/6` public/responsive/word-wrap specs); `home.spec.ts:505` failed on populated dev `process_steps` (`#process` count `1`), leaving serial tests `14–17` unrun.

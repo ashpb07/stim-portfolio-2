@@ -55,6 +55,25 @@ test.describe('Public pages & responsiveness', () => {
       }
     }
 
+    // If Products collage is published, confirm no Start a Project button and clean pin/release
+    if ((await page.locator('#products').count()) > 0) {
+      await expect(
+        page.locator('#products').getByRole('link', { name: /start a project/i })
+      ).toHaveCount(0)
+      await expect(page.locator('#products .products-cta-wrap')).toHaveCount(0)
+      const absTop = await page.locator('#products').evaluate((el) => {
+        return window.scrollY + el.getBoundingClientRect().top
+      })
+      await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), absTop + 120)
+      await page.waitForTimeout(200)
+      const stageTop = await page
+        .locator('#products .products-sticky-stage')
+        .evaluate((el) => el.getBoundingClientRect().top)
+      expect(Math.abs(stageTop)).toBeLessThanOrEqual(2)
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+      await page.waitForTimeout(100)
+    }
+
     // Verify smooth anchor navigation via navbar Start a Project (#contact) still scrolls cleanly via Lenis
     await page.locator('#site-header').getByRole('link', { name: 'Start a Project' }).click()
     await expect
@@ -65,6 +84,7 @@ test.describe('Public pages & responsiveness', () => {
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth
     )
     expect(overflow).toBe(false)
+
     expect(errors).toEqual([])
 
     await page.goto('/projects')
@@ -836,6 +856,8 @@ test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () 
       await expect(
         page.getByRole('heading', { level: 2, name: /products we offer/i })
       ).toBeVisible()
+      await expect(productsSection.getByRole('link', { name: /start a project/i })).toHaveCount(0)
+      await expect(productsSection.locator('.products-cta-wrap')).toHaveCount(0)
 
       const orderOkDesktop = await page.evaluate(() => {
         const process = document.getElementById('process')

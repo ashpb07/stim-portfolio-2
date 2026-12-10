@@ -113,17 +113,13 @@ describe('ProductsCollage animation mapping, responsive slots & validation', () 
       <ProductsCollage
         title="Products we offer"
         subtitle="Real software systems shipped across industries."
-        ctaLabel="Start a Project"
-        ctaHref="#contact"
         items={SAMPLE_COLLAGE_ITEMS}
       />
     )
 
     expect(screen.getByRole('heading', { level: 2, name: 'Products we offer' })).toBeVisible()
     expect(screen.getByText('Real software systems shipped across industries.')).toBeInTheDocument()
-
-    const ctaLink = screen.getByRole('link', { name: 'Start a Project' })
-    expect(ctaLink).toHaveAttribute('href', '#contact')
+    expect(screen.queryByRole('link', { name: /start a project/i })).toBeNull()
 
     const linkedCard = screen.getAllByRole('link', { name: 'Fintech Suite' })[0]
     expect(linkedCard).toHaveAttribute('href', '/projects/fintech-suite')

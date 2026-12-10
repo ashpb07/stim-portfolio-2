@@ -10,7 +10,6 @@ import {
   useTransform,
   type MotionValue,
 } from 'framer-motion'
-import { ArrowRight } from 'lucide-react'
 import SectionHeading from '@/components/public/SectionHeading'
 import { buildCloudinaryPortraitSrcSet } from '@/lib/media/transforms'
 import {
@@ -27,12 +26,6 @@ import {
   type ResolvedCollageSlot,
 } from '@/lib/products/collage-motion'
 import type { PublicProductCollageItem } from '@/lib/services/public-content'
-
-function sanitizeCtaHref(rawHref: string): string {
-  const trimmed = rawHref.trim()
-  if (/^(#|\/(?!\/)|https:\/\/)/.test(trimmed)) return trimmed
-  return '#contact'
-}
 
 interface CollagePhotoCardProps {
   item: PublicProductCollageItem
@@ -160,16 +153,12 @@ const DesktopCollageColumn = memo(function DesktopCollageColumn({
 interface ProductsCollageProps {
   title?: string
   subtitle?: string
-  ctaLabel?: string
-  ctaHref?: string
   items: PublicProductCollageItem[]
 }
 
 function ProductsCollageTrack({
   title = 'Products we offer',
   subtitle = '',
-  ctaLabel = 'Start a Project',
-  ctaHref = '#contact',
   items,
 }: ProductsCollageProps) {
   const trackRef = useRef<HTMLElement>(null)
@@ -329,8 +318,6 @@ function ProductsCollageTrack({
   const mobileBottomItems = useMemo(() => mobileItems.slice(4, 8), [mobileItems])
 
   const trimmedSubtitle = subtitle.trim()
-  const safeHref = sanitizeCtaHref(ctaHref)
-  const isInternalRoute = safeHref.startsWith('/')
 
   const stateMode = instantFlank ? 'reduced' : isMobile ? 'mobile' : 'sticky'
 
@@ -426,25 +413,6 @@ function ProductsCollageTrack({
             align="center"
             titleClassName="products-heading"
           />
-          <div className="products-cta-wrap">
-            {isInternalRoute ? (
-              <Link href={safeHref} className="btn-primary-light">
-                <span>{ctaLabel}</span>
-                <ArrowRight size={15} strokeWidth={2} aria-hidden="true" />
-              </Link>
-            ) : (
-              <a
-                href={safeHref}
-                className="btn-primary-light"
-                {...(safeHref.startsWith('https://')
-                  ? { target: '_blank', rel: 'noopener noreferrer' }
-                  : {})}
-              >
-                <span>{ctaLabel}</span>
-                <ArrowRight size={15} strokeWidth={2} aria-hidden="true" />
-              </a>
-            )}
-          </div>
         </motion.div>
 
         {/* Mobile (<768px) bottom two-column parallax cluster */}
