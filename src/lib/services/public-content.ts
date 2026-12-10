@@ -102,6 +102,12 @@ export interface PublicPricingPlan {
   name: string
   price: string
   billingPeriod: string
+  captionText: string | null
+  priceAmount: number | null
+  altPriceText: string | null
+  altPeriodText: string | null
+  altCaptionText: string | null
+  altPriceAmount: number | null
   description: string
   featured: boolean
   ctaLabel: string
@@ -165,6 +171,8 @@ export interface PublicSiteSettings {
   productsSubtitle: string
   productsCtaLabel: string
   productsCtaHref: string
+  pricingOptionPrimaryLabel: string | null
+  pricingOptionAltLabel: string | null
   aboutEyebrow: string
   aboutTitle: string
   aboutText: string
@@ -308,6 +316,8 @@ async function fetchSiteSettingsUncached(): Promise<PublicSiteSettings> {
     productsSubtitle: row.productsSubtitle,
     productsCtaLabel: row.productsCtaLabel,
     productsCtaHref: row.productsCtaHref,
+    pricingOptionPrimaryLabel: row.pricingOptionPrimaryLabel ?? null,
+    pricingOptionAltLabel: row.pricingOptionAltLabel ?? null,
     aboutEyebrow: row.aboutEyebrow,
     aboutTitle: row.aboutTitle,
     aboutText: row.aboutText,
@@ -496,6 +506,12 @@ async function fetchPublishedPricingUncached(): Promise<PublicPricingPlan[]> {
     name: plan.name,
     price: plan.price,
     billingPeriod: plan.billingPeriod,
+    captionText: plan.captionText ?? null,
+    priceAmount: plan.priceAmount ?? null,
+    altPriceText: plan.altPriceText ?? null,
+    altPeriodText: plan.altPeriodText ?? null,
+    altCaptionText: plan.altCaptionText ?? null,
+    altPriceAmount: plan.altPriceAmount ?? null,
     description: plan.description,
     featured: plan.featured,
     ctaLabel: plan.ctaLabel,

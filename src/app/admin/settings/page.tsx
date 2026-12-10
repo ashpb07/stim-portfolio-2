@@ -45,6 +45,8 @@ export default async function AdminSettingsPage() {
         productsSubtitle: s.productsSubtitle,
         productsCtaLabel: s.productsCtaLabel,
         productsCtaHref: s.productsCtaHref,
+        pricingOptionPrimaryLabel: s.pricingOptionPrimaryLabel ?? '',
+        pricingOptionAltLabel: s.pricingOptionAltLabel ?? '',
         aboutEyebrow: s.aboutEyebrow,
         aboutTitle: s.aboutTitle,
         aboutText: s.aboutText,

@@ -224,6 +224,8 @@ describe('Invitation URL resolution, sender domain diagnostics, and admin warnin
       productsSubtitle: '',
       productsCtaLabel: 'Start a Project',
       productsCtaHref: '#contact',
+      pricingOptionPrimaryLabel: '',
+      pricingOptionAltLabel: '',
       aboutEyebrow: 'About Us',
       aboutTitle: 'About Us',
       aboutText: 'About text',

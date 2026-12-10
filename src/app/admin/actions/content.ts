@@ -196,6 +196,12 @@ export async function savePricingPlanAction(input: unknown): Promise<ActionResul
             name: parsed.data.name,
             price: parsed.data.price,
             billingPeriod: parsed.data.billingPeriod,
+            captionText: parsed.data.captionText,
+            priceAmount: parsed.data.priceAmount,
+            altPriceText: parsed.data.altPriceText,
+            altPeriodText: parsed.data.altPeriodText,
+            altCaptionText: parsed.data.altCaptionText,
+            altPriceAmount: parsed.data.altPriceAmount,
             description: parsed.data.description,
             featured: parsed.data.featured,
             ctaLabel: parsed.data.ctaLabel,
@@ -214,6 +220,12 @@ export async function savePricingPlanAction(input: unknown): Promise<ActionResul
             name: parsed.data.name,
             price: parsed.data.price,
             billingPeriod: parsed.data.billingPeriod,
+            captionText: parsed.data.captionText,
+            priceAmount: parsed.data.priceAmount,
+            altPriceText: parsed.data.altPriceText,
+            altPeriodText: parsed.data.altPeriodText,
+            altCaptionText: parsed.data.altCaptionText,
+            altPriceAmount: parsed.data.altPriceAmount,
             description: parsed.data.description,
             featured: parsed.data.featured,
             ctaLabel: parsed.data.ctaLabel,
@@ -240,7 +252,11 @@ export async function savePricingPlanAction(input: unknown): Promise<ActionResul
       action: parsed.data.id ? 'pricing.update' : 'pricing.create',
       entityType: 'pricing_plan',
       entityId: targetId,
-      details: { slug: parsed.data.slug, status: parsed.data.status },
+      details: {
+        slug: parsed.data.slug,
+        status: parsed.data.status,
+        hasAltPrice: Boolean(parsed.data.altPriceText),
+      },
     })
 
     revalidatePublicContent([CACHE_TAGS.PRICING])

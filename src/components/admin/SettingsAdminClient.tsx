@@ -24,6 +24,8 @@ interface SettingsData {
   productsSubtitle: string
   productsCtaLabel: string
   productsCtaHref: string
+  pricingOptionPrimaryLabel: string
+  pricingOptionAltLabel: string
   aboutEyebrow: string
   aboutTitle: string
   aboutText: string
@@ -284,6 +286,56 @@ export default function SettingsAdminClient({
               placeholder="From kickoff to launch in structured sprints."
               value={form.processSubtitle}
               onChange={(e) => setForm({ ...form, processSubtitle: e.target.value })}
+              className="c-input"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Pricing Billing Toggle Labels */}
+      <section
+        className="glass-dark"
+        style={{ borderRadius: 16, padding: 22, display: 'grid', gap: 14 }}
+      >
+        <h2 className="display" style={{ fontSize: '1.3rem' }}>
+          Pricing Toggle Options
+        </h2>
+        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13 }}>
+          Leave empty to hide the toggle. Shown only when both labels are set and at least one
+          published plan has an alternate price.
+        </p>
+        <div className="contact-row">
+          <div>
+            <label
+              htmlFor="set-pr-opt1"
+              className="label"
+              style={{ display: 'block', marginBottom: 6 }}
+            >
+              Primary Option Label
+            </label>
+            <input
+              id="set-pr-opt1"
+              maxLength={40}
+              placeholder="Monthly"
+              value={form.pricingOptionPrimaryLabel}
+              onChange={(e) => setForm({ ...form, pricingOptionPrimaryLabel: e.target.value })}
+              className="c-input"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="set-pr-opt2"
+              className="label"
+              style={{ display: 'block', marginBottom: 6 }}
+            >
+              Alternate Option Label
+            </label>
+            <input
+              id="set-pr-opt2"
+              maxLength={40}
+              placeholder="Yearly"
+              value={form.pricingOptionAltLabel}
+              onChange={(e) => setForm({ ...form, pricingOptionAltLabel: e.target.value })}
               className="c-input"
             />
           </div>

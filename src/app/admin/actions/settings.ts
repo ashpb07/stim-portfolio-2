@@ -103,6 +103,8 @@ export async function updateSiteSettingsAction(input: unknown): Promise<ActionRe
         productsSubtitle: d.productsSubtitle,
         productsCtaLabel: d.productsCtaLabel,
         productsCtaHref: d.productsCtaHref,
+        pricingOptionPrimaryLabel: d.pricingOptionPrimaryLabel,
+        pricingOptionAltLabel: d.pricingOptionAltLabel,
         aboutEyebrow: d.aboutEyebrow,
         aboutTitle: d.aboutTitle,
         aboutText: d.aboutText,
@@ -126,7 +128,10 @@ export async function updateSiteSettingsAction(input: unknown): Promise<ActionRe
       action: 'settings.update',
       entityType: 'site_settings',
       entityId: '1',
-      details: { companyName: d.companyName },
+      details: {
+        companyName: d.companyName,
+        pricingToggleConfigured: Boolean(d.pricingOptionPrimaryLabel && d.pricingOptionAltLabel),
+      },
     })
 
     revalidatePublicContent([CACHE_TAGS.SETTINGS])

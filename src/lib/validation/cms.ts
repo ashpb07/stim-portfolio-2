@@ -35,6 +35,50 @@ export const serviceTagSchema = z
     'Tags must be plain text without HTML brackets or control characters.'
   )
 
+export function optionalPlainTextSchema(maxLen: number, label: string) {
+  return z
+    .union([z.string(), z.null(), z.undefined()])
+    .transform((val) => {
+      if (typeof val !== 'string') return null
+      const trimmed = val.trim()
+      return trimmed.length > 0 ? trimmed : null
+    })
+    .refine((val) => val === null || val.length <= maxLen, {
+      message: `${label} must be at most ${maxLen} characters.`,
+    })
+    .refine(
+      (val) => val === null || (!/[<>]/.test(val) && !/[\u0000-\u001f\u007f]/.test(val)),
+      `${label} must be plain text without HTML brackets or control characters.`
+    )
+}
+
+export const optionalPriceAmountSchema = z
+  .union([z.number(), z.string(), z.null(), z.undefined()])
+  .transform((val, ctx) => {
+    if (val === null || val === undefined) return null
+    if (typeof val === 'string') {
+      const trimmed = val.trim()
+      if (trimmed === '') return null
+      const parsed = Number(trimmed)
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Numeric price amount must be a non-negative number.',
+        })
+        return z.NEVER
+      }
+      return parsed
+    }
+    if (!Number.isFinite(val) || val < 0) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Numeric price amount must be a non-negative number.',
+      })
+      return z.NEVER
+    }
+    return val
+  })
+
 export const serviceTagsSchema = z
   .array(serviceTagSchema)
   .max(8, 'A service may have at most 8 tags.')
@@ -92,6 +136,12 @@ export const pricingPlanInputSchema = z.object({
   name: z.string().trim().min(2).max(80),
   price: z.string().trim().min(1).max(40),
   billingPeriod: z.string().trim().min(1).max(40),
+  captionText: optionalPlainTextSchema(80, 'Caption').default(null),
+  priceAmount: optionalPriceAmountSchema.default(null),
+  altPriceText: optionalPlainTextSchema(40, 'Alternate price').default(null),
+  altPeriodText: optionalPlainTextSchema(40, 'Alternate billing period').default(null),
+  altCaptionText: optionalPlainTextSchema(80, 'Alternate caption').default(null),
+  altPriceAmount: optionalPriceAmountSchema.default(null),
   description: z.string().trim().min(5).max(500),
   featured: z.boolean(),
   ctaLabel: z.string().trim().min(1).max(40),
@@ -224,6 +274,12 @@ export const siteSettingsInputSchema = z.object({
     .min(1, 'Products button label must be at least 1 character.')
     .max(40, 'Products button label must be at most 40 characters.'),
   productsCtaHref: ctaHrefSchema,
+  pricingOptionPrimaryLabel: optionalPlainTextSchema(40, 'Primary billing option label').default(
+    null
+  ),
+  pricingOptionAltLabel: optionalPlainTextSchema(40, 'Alternate billing option label').default(
+    null
+  ),
   aboutEyebrow: z.string().trim().min(2).max(80),
   aboutTitle: z.string().trim().min(2).max(80),
   aboutText: z.string().trim().min(10).max(3000),
