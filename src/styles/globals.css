@@ -1302,6 +1302,223 @@
     border-color: transparent;
   }
 
+  /* ── Pricing Billing Toggle & Rolling Digits ── */
+  .pricing-toggle-wrap {
+    display: flex;
+    justify-content: center;
+    margin-bottom: clamp(28px, 4vw, 44px);
+  }
+
+  .pricing-toggle-pill {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 4px;
+    border-radius: 980px;
+    background: var(--white);
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+    max-width: 100%;
+  }
+
+  .pricing-toggle-thumb {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: calc(50% - 4px);
+    height: calc(100% - 8px);
+    border-radius: 980px;
+    background: var(--black);
+    transform: translate3d(0, 0, 0);
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .pricing-toggle-pill[data-selected='alt'] .pricing-toggle-thumb {
+    transform: translate3d(100%, 0, 0);
+  }
+
+  .pricing-toggle-option {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 9px 18px;
+    border: none;
+    background: transparent;
+    border-radius: 980px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    cursor: pointer;
+    color: rgba(0, 0, 0, 0.62);
+    transition: color 240ms ease;
+  }
+
+  .pricing-toggle-option[data-active='true'] {
+    color: var(--white);
+  }
+
+  .pricing-toggle-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 980px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    background: color-mix(in srgb, var(--black) 8%, transparent);
+    color: var(--black);
+    transition:
+      background-color 240ms ease,
+      color 240ms ease;
+  }
+
+  .pricing-toggle-badge[data-active='true'] {
+    background: var(--white);
+    color: var(--black);
+  }
+
+  @media (max-width: 420px) {
+    .pricing-toggle-option {
+      padding: 8px 14px;
+      font-size: 12px;
+    }
+  }
+
+  .rolling-price-slot {
+    position: relative;
+    display: inline-block;
+    overflow: hidden;
+    vertical-align: top;
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%);
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      #000 12%,
+      #000 88%,
+      transparent 100%
+    );
+  }
+
+  .rolling-price-strip {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .rolling-price-digit-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+  }
+
+  /* ── Pricing CTA Button Hover (arrow swap + label shift + token fill) ── */
+  .pricing-cta-btn {
+    overflow: hidden;
+    transition:
+      background-color 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .pricing-cta-btn:hover {
+    transform: none;
+    opacity: 1;
+  }
+
+  .pricing-cta-btn--featured:focus-visible {
+    background-color: color-mix(in srgb, var(--white) 86%, var(--black));
+  }
+
+  .pricing-cta-btn--light:focus-visible {
+    background-color: color-mix(in srgb, var(--black) 6%, transparent);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .pricing-cta-btn--featured:hover {
+      background-color: color-mix(in srgb, var(--white) 86%, var(--black));
+    }
+
+    .pricing-cta-btn--light:hover {
+      background-color: color-mix(in srgb, var(--black) 6%, transparent);
+    }
+  }
+
+  @media (hover: none) {
+    .pricing-cta-btn:active {
+      opacity: 0.85;
+    }
+  }
+
+  .pricing-cta-inner {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .pricing-cta-label {
+    display: inline-block;
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .pricing-cta-arrow {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    transition:
+      transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .pricing-cta-arrow--out {
+    margin-left: 8px;
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+
+  .pricing-cta-arrow--in {
+    position: absolute;
+    left: -14px;
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0);
+  }
+
+  .pricing-cta-btn:focus-visible .pricing-cta-label {
+    transform: translate3d(8px, 0, 0);
+  }
+
+  .pricing-cta-btn:focus-visible .pricing-cta-arrow--out {
+    opacity: 0;
+    transform: translate3d(20px, 0, 0);
+  }
+
+  .pricing-cta-btn:focus-visible .pricing-cta-arrow--in {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .pricing-cta-btn:hover .pricing-cta-label {
+      transform: translate3d(8px, 0, 0);
+    }
+
+    .pricing-cta-btn:hover .pricing-cta-arrow--out {
+      opacity: 0;
+      transform: translate3d(20px, 0, 0);
+    }
+
+    .pricing-cta-btn:hover .pricing-cta-arrow--in {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
   /* ── Team cards ── */
   .team-card {
     border-radius: var(--r-xl);
@@ -2634,6 +2851,34 @@
     .hero-stat-item[data-hovered='true'] .hero-stat-label {
       color: rgba(255, 255, 255, 0.52);
       transition: none;
+    }
+    .pricing-toggle-thumb,
+    .pricing-toggle-option,
+    .pricing-toggle-badge {
+      transition: none;
+    }
+    .pricing-cta-btn {
+      transition: background-color 180ms ease;
+    }
+    .pricing-cta-label,
+    .pricing-cta-arrow {
+      transition: none;
+    }
+    .pricing-cta-btn:hover .pricing-cta-label,
+    .pricing-cta-btn:focus-visible .pricing-cta-label,
+    .pricing-cta-btn:hover .pricing-cta-arrow--out,
+    .pricing-cta-btn:focus-visible .pricing-cta-arrow--out,
+    .pricing-cta-btn:hover .pricing-cta-arrow--in,
+    .pricing-cta-btn:focus-visible .pricing-cta-arrow--in {
+      transform: none;
+    }
+    .pricing-cta-btn:hover .pricing-cta-arrow--out,
+    .pricing-cta-btn:focus-visible .pricing-cta-arrow--out {
+      opacity: 1;
+    }
+    .pricing-cta-btn:hover .pricing-cta-arrow--in,
+    .pricing-cta-btn:focus-visible .pricing-cta-arrow--in {
+      opacity: 0;
     }
     .projects-track-container {
       height: auto;

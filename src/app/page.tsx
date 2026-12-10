@@ -152,7 +152,14 @@ export default async function HomePage({
       />
     ),
     projects: <Projects key="projects" items={projectItems} />,
-    pricing: <Pricing key="pricing" plans={data.pricingPlans} />,
+    pricing: (
+      <Pricing
+        key="pricing"
+        plans={data.pricingPlans}
+        primaryOptionLabel={data.settings.pricingOptionPrimaryLabel}
+        altOptionLabel={data.settings.pricingOptionAltLabel}
+      />
+    ),
     team: <Team key="team" members={data.teamMembers} />,
     testimonials: <Testimonials key="testimonials" items={data.testimonials} />,
     contact: <Contact key="contact" formToken={contactToken} />,
