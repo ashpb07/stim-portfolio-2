@@ -1,17 +1,24 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
+import { z } from 'zod'
 import { db, invitations, session as sessionTable, user as userTable, type UserRole } from '@/db'
-import { createInvitation } from '@/lib/auth/invitations'
+import { createInvitation, resendInvitation, resolveInviteSiteUrl } from '@/lib/auth/invitations'
 import { assertNotLastAdmin, requirePermission, writeAuditLog } from '@/lib/auth/permissions'
-import { resolveSiteUrl } from '@/lib/seo/indexing'
+import { sanitizeEmailError } from '@/lib/email/resend'
 import { inviteUserSchema } from '@/lib/validation/cms'
 import type { ActionResult } from './content'
 
-export async function inviteUserAction(
-  input: unknown
-): Promise<ActionResult<{ inviteUrl: string; emailStatus: string; emailError: string | null }>> {
+const uuidSchema = z.string().uuid()
+
+export interface InviteActionData {
+  inviteUrl: string
+  emailStatus: 'sent' | 'failed' | 'skipped'
+  emailError: string | null
+}
+
+export async function inviteUserAction(input: unknown): Promise<ActionResult<InviteActionData>> {
   try {
     const actor = await requirePermission('users:manage')
     const parsed = inviteUserSchema.safeParse(input)
@@ -19,7 +26,7 @@ export async function inviteUserAction(
       return { ok: false, error: parsed.error.issues[0]?.message ?? 'Invalid invitation input.' }
     }
 
-    const siteUrl = process.env.BETTER_AUTH_URL?.trim() || resolveSiteUrl()
+    const siteUrl = resolveInviteSiteUrl()
 
     const { inviteUrl, emailResult } = await createInvitation({
       email: parsed.data.email,
@@ -34,7 +41,7 @@ export async function inviteUserAction(
       data: {
         inviteUrl,
         emailStatus: emailResult.status,
-        emailError: emailResult.error,
+        emailError: sanitizeEmailError(emailResult.error),
       },
     }
   } catch (err) {
@@ -42,13 +49,57 @@ export async function inviteUserAction(
   }
 }
 
+export async function resendInvitationAction(
+  invitationId: string
+): Promise<ActionResult<InviteActionData>> {
+  try {
+    const actor = await requirePermission('users:manage')
+    if (!uuidSchema.safeParse(invitationId).success) {
+      return { ok: false, error: 'Invalid invitation identifier.' }
+    }
+
+    const siteUrl = resolveInviteSiteUrl()
+    const { inviteUrl, emailResult } = await resendInvitation({
+      invitationId,
+      actor,
+      siteUrl,
+    })
+
+    revalidatePath('/admin/users')
+    return {
+      ok: true,
+      data: {
+        inviteUrl,
+        emailStatus: emailResult.status,
+        emailError: sanitizeEmailError(emailResult.error),
+      },
+    }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Failed to resend invite.' }
+  }
+}
+
 export async function revokeInvitationAction(invitationId: string): Promise<ActionResult> {
   try {
     const actor = await requirePermission('users:manage')
-    await db
+    if (!uuidSchema.safeParse(invitationId).success) {
+      return { ok: false, error: 'Invalid invitation identifier.' }
+    }
+    const updated = await db
       .update(invitations)
       .set({ revokedAt: new Date() })
-      .where(eq(invitations.id, invitationId))
+      .where(
+        and(
+          eq(invitations.id, invitationId),
+          isNull(invitations.acceptedAt),
+          isNull(invitations.revokedAt)
+        )
+      )
+      .returning({ id: invitations.id })
+
+    if (updated.length === 0) {
+      return { ok: false, error: 'Invitation was already accepted or revoked.' }
+    }
 
     await writeAuditLog({
       actor,

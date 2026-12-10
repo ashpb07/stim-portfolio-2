@@ -29,6 +29,13 @@
       "when": 1796241393482,
       "tag": "0003_add_products_collage",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796896032748,
+      "tag": "0004_add_pricing_toggle_and_alt_prices",
+      "breakpoints": true
     }
   ]
 }

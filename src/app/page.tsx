@@ -146,13 +146,18 @@ export default async function HomePage({
         key="products"
         title={data.settings.productsTitle}
         subtitle={data.settings.productsSubtitle}
-        ctaLabel={data.settings.productsCtaLabel}
-        ctaHref={data.settings.productsCtaHref}
         items={data.productsCollage}
       />
     ),
     projects: <Projects key="projects" items={projectItems} />,
-    pricing: <Pricing key="pricing" plans={data.pricingPlans} />,
+    pricing: (
+      <Pricing
+        key="pricing"
+        plans={data.pricingPlans}
+        primaryOptionLabel={data.settings.pricingOptionPrimaryLabel}
+        altOptionLabel={data.settings.pricingOptionAltLabel}
+      />
+    ),
     team: <Team key="team" members={data.teamMembers} />,
     testimonials: <Testimonials key="testimonials" items={data.testimonials} />,
     contact: <Contact key="contact" formToken={contactToken} />,
@@ -182,7 +187,6 @@ export default async function HomePage({
           eyebrow={data.settings.heroEyebrow}
           headline={data.settings.heroHeadline}
           stats={data.heroStats}
-          visibleSections={visibleSections}
         />
         <Marquee items={data.settings.marqueeItems} />
         {HOME_SECTION_SEQUENCE.map((item) => sectionRenderers[item.key])}

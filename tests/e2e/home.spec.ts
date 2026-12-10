@@ -24,12 +24,58 @@ test.describe('Public pages & responsiveness', () => {
     await expect(page.getByRole('heading', { name: /where tech meets creativity/i })).toBeVisible()
     await expect(page.getByRole('heading', { name: /^services$/i })).toBeVisible()
 
-    // Removed hero elements stay absent cleanly
+    // Removed hero elements stay absent cleanly (including removed hero CTA buttons)
     await expect(page.getByLabel(/stim solutions penguin mascot/i)).toHaveCount(0)
     await expect(page.locator('.ticker-wrap')).toHaveCount(0)
+    await expect(page.locator('#hero a, #hero button')).toHaveCount(0)
+    await expect(page.locator('#hero .hero-bracket-label')).toHaveCount(1)
 
-    // Verify smooth anchor navigation (#services or #projects) still scrolls cleanly via Lenis
-    await page.getByRole('link', { name: /explore services|view work/i }).click()
+    // Keyboard order: first link is Skip to main content; tabbing past navbar MENU reaches a real visible control
+    await page.keyboard.press('Tab')
+    const firstFocusedCls = await page.evaluate(() => document.activeElement?.className ?? '')
+    expect(firstFocusedCls).toContain('skip-link')
+    await expect(page.locator('.skip-link')).toBeFocused()
+
+    for (let step = 0; step < 12; step++) {
+      await page.keyboard.press('Tab')
+      const state = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null
+        if (!el) return null
+        const r = el.getBoundingClientRect()
+        return {
+          inHeader: Boolean(el.closest('#site-header')),
+          tag: el.tagName,
+          visible: r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden',
+        }
+      })
+      if (state && !state.inHeader) {
+        expect(state.tag === 'A' || state.tag === 'BUTTON').toBe(true)
+        expect(state.visible).toBe(true)
+        break
+      }
+    }
+
+    // If Products collage is published, confirm no Start a Project button and clean pin/release
+    if ((await page.locator('#products').count()) > 0) {
+      await expect(
+        page.locator('#products').getByRole('link', { name: /start a project/i })
+      ).toHaveCount(0)
+      await expect(page.locator('#products .products-cta-wrap')).toHaveCount(0)
+      const absTop = await page.locator('#products').evaluate((el) => {
+        return window.scrollY + el.getBoundingClientRect().top
+      })
+      await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), absTop + 120)
+      await page.waitForTimeout(200)
+      const stageTop = await page
+        .locator('#products .products-sticky-stage')
+        .evaluate((el) => el.getBoundingClientRect().top)
+      expect(Math.abs(stageTop)).toBeLessThanOrEqual(2)
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+      await page.waitForTimeout(100)
+    }
+
+    // Verify smooth anchor navigation via navbar Start a Project (#contact) still scrolls cleanly via Lenis
+    await page.locator('#site-header').getByRole('link', { name: 'Start a Project' }).click()
     await expect
       .poll(async () => page.evaluate(() => window.scrollY), { timeout: 3000 })
       .toBeGreaterThan(200)
@@ -38,6 +84,7 @@ test.describe('Public pages & responsiveness', () => {
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth
     )
     expect(overflow).toBe(false)
+
     expect(errors).toEqual([])
 
     await page.goto('/projects')
@@ -343,6 +390,11 @@ test.describe('Public pages & responsiveness', () => {
         )
         const baseWeight = Number(cs.fontWeight)
         const srText = el.querySelector('.sr-only')?.textContent?.trim() ?? ''
+        const aboutSec = document.getElementById('about')
+        const nextSec = aboutSec?.nextElementSibling
+        const aboutRect = aboutSec?.getBoundingClientRect()
+        const paraRect = el.getBoundingClientRect()
+        const nextRect = nextSec?.getBoundingClientRect()
 
         return {
           fontSizePx,
@@ -358,10 +410,17 @@ test.describe('Public pages & responsiveness', () => {
           baseWeight,
           srTextLength: srText.length,
           hasOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+          aboutHasControls: aboutSec ? aboutSec.querySelectorAll('a, button').length : -1,
+          bottomPadPx: aboutRect ? aboutRect.bottom - paraRect.bottom : -1,
+          nextGapPx: aboutRect && nextRect ? Math.abs(nextRect.top - aboutRect.bottom) : 0,
         }
       })
 
       expect(aboutMetrics).not.toBeNull()
+      expect(aboutMetrics!.aboutHasControls).toBe(0)
+      expect(aboutMetrics!.bottomPadPx).toBeGreaterThanOrEqual(80)
+      expect(aboutMetrics!.bottomPadPx).toBeLessThanOrEqual(165)
+      expect(aboutMetrics!.nextGapPx).toBeLessThanOrEqual(1)
       expect(aboutMetrics!.wordCount).toBeGreaterThan(10)
       expect(aboutMetrics!.wordSplitFailures).toEqual([])
       expect(aboutMetrics!.overflowWrap).toBe('normal')
@@ -382,6 +441,46 @@ test.describe('Public pages & responsiveness', () => {
         expect(aboutMetrics!.fontSizePx).toBeCloseTo(28, 0)
       }
     }
+
+    // Scroll About paragraph past reveal end ('end 0.3') and verify last word reaches full brightness
+    // before #about leaves the viewport, and navbar Start a Project reaches #contact
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+    await page.evaluate(() => document.fonts.ready)
+    await page.evaluate(() => {
+      const p = document.querySelector('#about .about-body-text')
+      if (!p) return
+      const rect = p.getBoundingClientRect()
+      const targetY = window.scrollY + rect.bottom - window.innerHeight * 0.25
+      window.scrollTo({ top: targetY, behavior: 'instant' })
+    })
+    await page.waitForTimeout(250)
+    const endRevealState = await page.evaluate(() => {
+      const about = document.getElementById('about')
+      const words = Array.from(
+        document.querySelectorAll<HTMLElement>('#about [data-reveal-word="true"]')
+      )
+      const lastWord = words[words.length - 1]
+      return {
+        lastWordOpacity: lastWord ? Number(getComputedStyle(lastWord).opacity) : 0,
+        aboutBottomInViewport: about ? about.getBoundingClientRect().bottom : 0,
+      }
+    })
+    expect(endRevealState.lastWordOpacity).toBeGreaterThanOrEqual(0.98)
+    expect(endRevealState.aboutBottomInViewport).toBeGreaterThan(0)
+
+    await page.locator('#site-header').getByRole('link', { name: 'Start a Project' }).click()
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(() =>
+            Math.abs(document.getElementById('contact')!.getBoundingClientRect().top)
+          ),
+        {
+          timeout: 4000,
+        }
+      )
+      .toBeLessThan(200)
 
     // Reduced-motion: About text renders at full opacity immediately
     await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -757,6 +856,8 @@ test.describe.serial('CMS-driven Collage & Timeline (#products & #process)', () 
       await expect(
         page.getByRole('heading', { level: 2, name: /products we offer/i })
       ).toBeVisible()
+      await expect(productsSection.getByRole('link', { name: /start a project/i })).toHaveCount(0)
+      await expect(productsSection.locator('.products-cta-wrap')).toHaveCount(0)
 
       const orderOkDesktop = await page.evaluate(() => {
         const process = document.getElementById('process')
@@ -1669,8 +1770,17 @@ test.describe('Hero BracketLabel & Process Timeline Visual Polish', () => {
 
       return {
         hasOldParagraph: heroText.includes('We craft exceptional digital experiences'),
+        hasRemovedHeroButtons: hero.querySelectorAll('a, button').length > 0,
         badgeCount: hero.querySelectorAll('.hero-badge').length,
         taglineParagraphCount: hero.querySelectorAll('.hero-tagline-text').length,
+        headlineToLabelGapPx: (() => {
+          const head = hero.querySelector<HTMLElement>('.hero-headline-wrap')
+          return head ? Math.abs(labelRect.top - head.getBoundingClientRect().bottom) : 0
+        })(),
+        labelToStatsGapPx: (() => {
+          const statsWrap = hero.querySelector<HTMLElement>('.hero-stat-item')?.parentElement
+          return statsWrap ? Math.abs(statsWrap.getBoundingClientRect().top - labelRect.bottom) : 56
+        })(),
         techMatches,
         creativeMatches,
         agencyMatches,
@@ -1704,8 +1814,13 @@ test.describe('Hero BracketLabel & Process Timeline Visual Polish', () => {
     })
     expect(heroMetrics1440).not.toBeNull()
     expect(heroMetrics1440?.hasOldParagraph).toBe(false)
+    expect(heroMetrics1440?.hasRemovedHeroButtons).toBe(false)
     expect(heroMetrics1440?.badgeCount).toBe(0)
     expect(heroMetrics1440?.taglineParagraphCount).toBe(0)
+    expect(heroMetrics1440?.headlineToLabelGapPx).toBeGreaterThanOrEqual(72)
+    expect(heroMetrics1440?.headlineToLabelGapPx).toBeLessThanOrEqual(80)
+    expect(heroMetrics1440?.labelToStatsGapPx).toBeGreaterThanOrEqual(52)
+    expect(heroMetrics1440?.labelToStatsGapPx).toBeLessThanOrEqual(60)
     expect(heroMetrics1440?.techMatches).toBe(1)
     expect(heroMetrics1440?.creativeMatches).toBe(1)
     expect(heroMetrics1440?.agencyMatches).toBe(1)

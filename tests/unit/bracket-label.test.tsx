@@ -58,20 +58,12 @@ describe('BracketLabel component and Hero integration', () => {
     expect(span?.textContent?.replace(/\s+/g, ' ').trim()).toBe('[ Build. Scale. Grow. ]')
   })
 
-  it('renders BracketLabel inside Hero without the removed pill badge or subheadline paragraph', () => {
+  it('renders BracketLabel inside Hero cleanly with zero hero CTA buttons or removed elements', () => {
     const { container } = render(
       <Hero
         eyebrow="Tech · Creative · Agency"
         headline={'Where Tech\nMeets Creativity'}
         stats={[]}
-        visibleSections={{
-          about: true,
-          process: true,
-          services: true,
-          products: false,
-          projects: true,
-          contact: true,
-        }}
       />
     )
 
@@ -80,6 +72,10 @@ describe('BracketLabel component and Hero integration', () => {
     expect(hero?.querySelector('.hero-badge')).toBeNull()
     expect(hero?.querySelector('.hero-tagline-text')).toBeNull()
     expect(screen.queryByText(/We craft exceptional digital experiences/i)).toBeNull()
+    expect(
+      screen.queryByRole('link', { name: /start a project|view work|explore services/i })
+    ).toBeNull()
+    expect(hero?.querySelectorAll('a, button')).toHaveLength(0)
 
     const heroLabel = hero?.querySelector('p.bracket-label.hero-bracket-label')
     expect(heroLabel).toBeInTheDocument()

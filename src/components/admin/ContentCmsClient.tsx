@@ -45,6 +45,12 @@ export interface PricingRow {
   name: string
   price: string
   billingPeriod: string
+  captionText: string | null
+  priceAmount: number | null
+  altPriceText: string | null
+  altPeriodText: string | null
+  altCaptionText: string | null
+  altPriceAmount: number | null
   description: string
   featured: boolean
   ctaLabel: string
@@ -364,6 +370,12 @@ export default function ContentCmsClient({
       name: priceForm.name,
       price: priceForm.price,
       billingPeriod: priceForm.billingPeriod,
+      captionText: priceForm.captionText,
+      priceAmount: priceForm.priceAmount,
+      altPriceText: priceForm.altPriceText,
+      altPeriodText: priceForm.altPeriodText,
+      altCaptionText: priceForm.altCaptionText,
+      altPriceAmount: priceForm.altPriceAmount,
       description: priceForm.description,
       featured: priceForm.featured,
       ctaLabel: priceForm.ctaLabel,
@@ -1024,6 +1036,12 @@ export default function ContentCmsClient({
                   name: '',
                   price: '',
                   billingPeriod: '/ project',
+                  captionText: null,
+                  priceAmount: null,
+                  altPriceText: null,
+                  altPeriodText: null,
+                  altCaptionText: null,
+                  altPriceAmount: null,
                   description: '',
                   featured: false,
                   ctaLabel: 'Get Started',
@@ -1085,6 +1103,95 @@ export default function ContentCmsClient({
                   onChange={(e) => setPriceForm({ ...priceForm, billingPeriod: e.target.value })}
                   className="c-input"
                 />
+              </div>
+              <div className="contact-row">
+                <input
+                  aria-label="Primary Caption"
+                  placeholder="Optional caption under price (e.g. Billed monthly)"
+                  maxLength={80}
+                  value={priceForm.captionText ?? ''}
+                  onChange={(e) =>
+                    setPriceForm({ ...priceForm, captionText: e.target.value || null })
+                  }
+                  className="c-input"
+                />
+                <input
+                  aria-label="Primary Numeric Amount"
+                  type="number"
+                  min={0}
+                  step="any"
+                  placeholder="Numeric price for % badge (optional)"
+                  value={priceForm.priceAmount ?? ''}
+                  onChange={(e) =>
+                    setPriceForm({
+                      ...priceForm,
+                      priceAmount: e.target.value === '' ? null : Number(e.target.value),
+                    })
+                  }
+                  className="c-input"
+                />
+              </div>
+              <div
+                style={{
+                  borderTop: '1px solid rgba(255,255,255,0.08)',
+                  paddingTop: 10,
+                  display: 'grid',
+                  gap: 10,
+                }}
+              >
+                <p style={{ color: 'rgba(255,255,255,0.58)', fontSize: 12 }}>
+                  Alternate billing option — leave empty to hide the toggle or keep primary pricing
+                  in both toggle states.
+                </p>
+                <div className="contact-row">
+                  <input
+                    aria-label="Alternate Price Text"
+                    placeholder="Alternate price (e.g. $1,199)"
+                    maxLength={40}
+                    value={priceForm.altPriceText ?? ''}
+                    onChange={(e) =>
+                      setPriceForm({ ...priceForm, altPriceText: e.target.value || null })
+                    }
+                    className="c-input"
+                  />
+                  <input
+                    aria-label="Alternate Billing Period"
+                    placeholder="Alternate period (e.g. / month)"
+                    maxLength={40}
+                    value={priceForm.altPeriodText ?? ''}
+                    onChange={(e) =>
+                      setPriceForm({ ...priceForm, altPeriodText: e.target.value || null })
+                    }
+                    className="c-input"
+                  />
+                </div>
+                <div className="contact-row">
+                  <input
+                    aria-label="Alternate Caption Text"
+                    placeholder="Alternate caption (e.g. $120 billed yearly)"
+                    maxLength={80}
+                    value={priceForm.altCaptionText ?? ''}
+                    onChange={(e) =>
+                      setPriceForm({ ...priceForm, altCaptionText: e.target.value || null })
+                    }
+                    className="c-input"
+                  />
+                  <input
+                    aria-label="Alternate Numeric Amount"
+                    type="number"
+                    min={0}
+                    step="any"
+                    placeholder="Alternate numeric price for % badge (optional)"
+                    value={priceForm.altPriceAmount ?? ''}
+                    onChange={(e) =>
+                      setPriceForm({
+                        ...priceForm,
+                        altPriceAmount: e.target.value === '' ? null : Number(e.target.value),
+                      })
+                    }
+                    className="c-input"
+                  />
+                </div>
               </div>
               <div className="contact-row">
                 <input

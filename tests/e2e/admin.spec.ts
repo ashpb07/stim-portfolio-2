@@ -40,6 +40,21 @@ test.describe('Admin dashboard navigation & responsiveness', () => {
       expect(overflow).toBe(false)
     }
 
+    // Verify Settings shows persistent resend.dev / free-mail warning and Send test email button
+    await page.goto('/admin/settings')
+    await expect(page.getByTestId('email-domain-warning')).toContainText(
+      'Email only reaches your own address until a domain is verified in Resend'
+    )
+    await expect(page.getByRole('button', { name: /send test email/i })).toBeVisible()
+
+    // Verify Users & Invitations refuses localhost invite URLs in production and displays delivery status
+    await page.goto('/admin/users')
+    await page.getByLabel('Email Address').fill('e2e-localhost-guard@example.com')
+    await page.getByRole('button', { name: /send invitation/i }).click()
+    await expect(
+      page.getByRole('alert').filter({ hasText: /Cannot create invitation/i })
+    ).toContainText(/localhost|127\.0\.0\.1/i)
+
     // Verify desktop sidebar collapse/expand toggle
     const collapseBtn = page.getByRole('button', { name: /collapse sidebar/i })
     await expect(collapseBtn).toBeVisible()

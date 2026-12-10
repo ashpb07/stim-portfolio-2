@@ -8,7 +8,8 @@ import type {
   MarqueeMediaItem,
   SocialLinks,
 } from '@/db/schema'
-import { updateSiteSettingsAction } from '@/app/admin/actions/settings'
+import { sendTestEmailAction, updateSiteSettingsAction } from '@/app/admin/actions/settings'
+import type { SenderEmailDiagnostics } from '@/lib/email/resend'
 import type { MediaOption } from './ProjectsAdminClient'
 
 interface SettingsData {
@@ -23,6 +24,8 @@ interface SettingsData {
   productsSubtitle: string
   productsCtaLabel: string
   productsCtaHref: string
+  pricingOptionPrimaryLabel: string
+  pricingOptionAltLabel: string
   aboutEyebrow: string
   aboutTitle: string
   aboutText: string
@@ -42,14 +45,45 @@ interface SettingsData {
 export default function SettingsAdminClient({
   initial,
   mediaOptions,
+  emailDiagnostics,
 }: {
   initial: SettingsData
   mediaOptions: MediaOption[]
+  emailDiagnostics: SenderEmailDiagnostics
 }) {
   const router = useRouter()
   const [form, setForm] = useState<SettingsData>(initial)
   const [busy, setBusy] = useState(false)
+  const [testBusy, setTestBusy] = useState(false)
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+  const [testFeedback, setTestFeedback] = useState<{
+    type: 'ok' | 'warn' | 'err'
+    text: string
+    detail?: string | null
+  } | null>(null)
+
+  const handleSendTestEmail = async () => {
+    setTestBusy(true)
+    setTestFeedback(null)
+    const res = await sendTestEmailAction()
+    setTestBusy(false)
+    if (!res.ok) {
+      setTestFeedback({ type: 'err', text: res.error })
+      return
+    }
+    if (res.data?.status === 'sent') {
+      setTestFeedback({
+        type: 'ok',
+        text: 'Test email sent to ADMIN_NOTIFICATION_EMAIL.',
+      })
+    } else {
+      setTestFeedback({
+        type: 'warn',
+        text: 'Test email was not sent',
+        detail: res.data?.error || 'Check Resend domain verification and EMAIL_FROM.',
+      })
+    }
+  }
 
   const imageOptions = mediaOptions.filter((m) => m.resourceType === 'image')
 
@@ -102,6 +136,29 @@ export default function SettingsAdminClient({
           {busy ? 'Saving…' : 'Save Settings'}
         </button>
       </div>
+
+      {emailDiagnostics.isUnverifiedOrFreeMail && (
+        <div
+          role="alert"
+          data-testid="email-domain-warning"
+          style={{
+            padding: '12px 16px',
+            borderRadius: 12,
+            background: 'rgba(245,158,11,0.12)',
+            border: '1px solid rgba(245,158,11,0.35)',
+            color: '#fcd34d',
+            fontSize: 13,
+            lineHeight: 1.6,
+          }}
+        >
+          <strong>Email only reaches your own address until a domain is verified in Resend</strong>
+          {emailDiagnostics.emailFromDomain ? (
+            <div style={{ marginTop: 4, fontSize: 12, opacity: 0.92 }}>
+              Current sender domain: <code>{emailDiagnostics.emailFromDomain}</code>
+            </div>
+          ) : null}
+        </div>
+      )}
 
       {feedback && (
         <p
@@ -229,6 +286,56 @@ export default function SettingsAdminClient({
               placeholder="From kickoff to launch in structured sprints."
               value={form.processSubtitle}
               onChange={(e) => setForm({ ...form, processSubtitle: e.target.value })}
+              className="c-input"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Pricing Billing Toggle Labels */}
+      <section
+        className="glass-dark"
+        style={{ borderRadius: 16, padding: 22, display: 'grid', gap: 14 }}
+      >
+        <h2 className="display" style={{ fontSize: '1.3rem' }}>
+          Pricing Toggle Options
+        </h2>
+        <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13 }}>
+          Leave empty to hide the toggle. Shown only when both labels are set and at least one
+          published plan has an alternate price.
+        </p>
+        <div className="contact-row">
+          <div>
+            <label
+              htmlFor="set-pr-opt1"
+              className="label"
+              style={{ display: 'block', marginBottom: 6 }}
+            >
+              Primary Option Label
+            </label>
+            <input
+              id="set-pr-opt1"
+              maxLength={40}
+              placeholder="Monthly"
+              value={form.pricingOptionPrimaryLabel}
+              onChange={(e) => setForm({ ...form, pricingOptionPrimaryLabel: e.target.value })}
+              className="c-input"
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="set-pr-opt2"
+              className="label"
+              style={{ display: 'block', marginBottom: 6 }}
+            >
+              Alternate Option Label
+            </label>
+            <input
+              id="set-pr-opt2"
+              maxLength={40}
+              placeholder="Yearly"
+              value={form.pricingOptionAltLabel}
+              onChange={(e) => setForm({ ...form, pricingOptionAltLabel: e.target.value })}
               className="c-input"
             />
           </div>
@@ -779,6 +886,73 @@ export default function SettingsAdminClient({
           {busy ? 'Saving…' : 'Save Settings'}
         </button>
       </div>
+
+      {/* Transactional Email Diagnostics */}
+      <section
+        className="glass-dark"
+        style={{ borderRadius: 16, padding: 20, display: 'grid', gap: 12 }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 12,
+          }}
+        >
+          <div>
+            <h2 className="display" style={{ fontSize: '1.25rem', marginBottom: 4 }}>
+              Transactional Email Diagnostics
+            </h2>
+            <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13 }}>
+              Sender domain: <code>{emailDiagnostics.emailFromDomain ?? 'not set'}</code> · Sends a
+              rate-limited test email to <code>ADMIN_NOTIFICATION_EMAIL</code> only.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={testBusy}
+            onClick={handleSendTestEmail}
+            className="btn-secondary"
+          >
+            {testBusy ? 'Sending…' : 'Send test email'}
+          </button>
+        </div>
+
+        {testFeedback && (
+          <div
+            role={testFeedback.type === 'ok' ? 'status' : 'alert'}
+            style={{
+              padding: '10px 14px',
+              borderRadius: 10,
+              fontSize: 13,
+              lineHeight: 1.5,
+              background:
+                testFeedback.type === 'err'
+                  ? 'rgba(239,68,68,0.12)'
+                  : testFeedback.type === 'warn'
+                    ? 'rgba(245,158,11,0.12)'
+                    : 'rgba(34,197,94,0.12)',
+              border:
+                testFeedback.type === 'warn'
+                  ? '1px solid rgba(245,158,11,0.35)'
+                  : '1px solid transparent',
+              color:
+                testFeedback.type === 'err'
+                  ? '#fca5a5'
+                  : testFeedback.type === 'warn'
+                    ? '#fcd34d'
+                    : '#86efac',
+            }}
+          >
+            <strong>{testFeedback.text}</strong>
+            {testFeedback.detail && (
+              <div style={{ marginTop: 4, fontSize: 12, opacity: 0.92 }}>{testFeedback.detail}</div>
+            )}
+          </div>
+        )}
+      </section>
     </form>
   )
 }

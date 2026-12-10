@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { desc, eq } from 'drizzle-orm'
 import { db, media, siteSettings } from '@/db'
 import { getOptionalSession, hasPermission } from '@/lib/auth/permissions'
+import { getSenderEmailDiagnostics } from '@/lib/email/resend'
 import SettingsAdminClient from '@/components/admin/SettingsAdminClient'
 
 export const dynamic = 'force-dynamic'
@@ -44,6 +45,8 @@ export default async function AdminSettingsPage() {
         productsSubtitle: s.productsSubtitle,
         productsCtaLabel: s.productsCtaLabel,
         productsCtaHref: s.productsCtaHref,
+        pricingOptionPrimaryLabel: s.pricingOptionPrimaryLabel ?? '',
+        pricingOptionAltLabel: s.pricingOptionAltLabel ?? '',
         aboutEyebrow: s.aboutEyebrow,
         aboutTitle: s.aboutTitle,
         aboutText: s.aboutText,
@@ -60,6 +63,7 @@ export default async function AdminSettingsPage() {
         ogImageMediaId: s.ogImageMediaId,
       }}
       mediaOptions={mediaRows}
+      emailDiagnostics={getSenderEmailDiagnostics()}
     />
   )
 }
