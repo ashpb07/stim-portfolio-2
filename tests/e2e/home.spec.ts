@@ -370,6 +370,11 @@ test.describe('Public pages & responsiveness', () => {
         )
         const baseWeight = Number(cs.fontWeight)
         const srText = el.querySelector('.sr-only')?.textContent?.trim() ?? ''
+        const aboutSec = document.getElementById('about')
+        const nextSec = aboutSec?.nextElementSibling
+        const aboutRect = aboutSec?.getBoundingClientRect()
+        const paraRect = el.getBoundingClientRect()
+        const nextRect = nextSec?.getBoundingClientRect()
 
         return {
           fontSizePx,
@@ -385,10 +390,17 @@ test.describe('Public pages & responsiveness', () => {
           baseWeight,
           srTextLength: srText.length,
           hasOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+          aboutHasControls: aboutSec ? aboutSec.querySelectorAll('a, button').length : -1,
+          bottomPadPx: aboutRect ? aboutRect.bottom - paraRect.bottom : -1,
+          nextGapPx: aboutRect && nextRect ? Math.abs(nextRect.top - aboutRect.bottom) : 0,
         }
       })
 
       expect(aboutMetrics).not.toBeNull()
+      expect(aboutMetrics!.aboutHasControls).toBe(0)
+      expect(aboutMetrics!.bottomPadPx).toBeGreaterThanOrEqual(80)
+      expect(aboutMetrics!.bottomPadPx).toBeLessThanOrEqual(165)
+      expect(aboutMetrics!.nextGapPx).toBeLessThanOrEqual(1)
       expect(aboutMetrics!.wordCount).toBeGreaterThan(10)
       expect(aboutMetrics!.wordSplitFailures).toEqual([])
       expect(aboutMetrics!.overflowWrap).toBe('normal')
@@ -409,6 +421,46 @@ test.describe('Public pages & responsiveness', () => {
         expect(aboutMetrics!.fontSizePx).toBeCloseTo(28, 0)
       }
     }
+
+    // Scroll About paragraph past reveal end ('end 0.3') and verify last word reaches full brightness
+    // before #about leaves the viewport, and navbar Start a Project reaches #contact
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+    await page.evaluate(() => document.fonts.ready)
+    await page.evaluate(() => {
+      const p = document.querySelector('#about .about-body-text')
+      if (!p) return
+      const rect = p.getBoundingClientRect()
+      const targetY = window.scrollY + rect.bottom - window.innerHeight * 0.25
+      window.scrollTo({ top: targetY, behavior: 'instant' })
+    })
+    await page.waitForTimeout(250)
+    const endRevealState = await page.evaluate(() => {
+      const about = document.getElementById('about')
+      const words = Array.from(
+        document.querySelectorAll<HTMLElement>('#about [data-reveal-word="true"]')
+      )
+      const lastWord = words[words.length - 1]
+      return {
+        lastWordOpacity: lastWord ? Number(getComputedStyle(lastWord).opacity) : 0,
+        aboutBottomInViewport: about ? about.getBoundingClientRect().bottom : 0,
+      }
+    })
+    expect(endRevealState.lastWordOpacity).toBeGreaterThanOrEqual(0.98)
+    expect(endRevealState.aboutBottomInViewport).toBeGreaterThan(0)
+
+    await page.locator('#site-header').getByRole('link', { name: 'Start a Project' }).click()
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(() =>
+            Math.abs(document.getElementById('contact')!.getBoundingClientRect().top)
+          ),
+        {
+          timeout: 4000,
+        }
+      )
+      .toBeLessThan(200)
 
     // Reduced-motion: About text renders at full opacity immediately
     await page.emulateMedia({ reducedMotion: 'reduce' })

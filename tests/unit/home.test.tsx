@@ -5,6 +5,7 @@ import Services from '@/sections/Services'
 import Projects from '@/sections/Projects'
 import Pricing from '@/sections/Pricing'
 import Team from '@/sections/Team'
+import About from '@/sections/About'
 import Navbar from '@/components/public/Navbar'
 import Footer from '@/components/public/Footer'
 import { buildPasswordResetEmail } from '@/lib/email/resend'
@@ -135,5 +136,21 @@ describe('Public sections and branding rendering', () => {
     const leadMail = buildLeadConfirmationEmail({ name: 'Sam', projectType: 'Web' })
     expect(leadMail.html).toContain('/brand/generated/logo-full.png')
     expect(leadMail.text).toContain('Stim Solutions — Build. Scale. Grow.')
+  })
+
+  it('renders About section without a Start a Project CTA button', () => {
+    const { container } = render(
+      <About
+        eyebrow="About Us"
+        title="About Us"
+        text="Stim Solutions crafts bold digital experiences."
+        decorativeImages={{ moon: null, p59: null, lego: null, grp: null }}
+      />
+    )
+    const about = container.querySelector('#about')
+    expect(about).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'About Us' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /start a project/i })).toBeNull()
+    expect(about?.querySelectorAll('a, button')).toHaveLength(0)
   })
 })

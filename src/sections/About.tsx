@@ -59,13 +59,12 @@ export default function About({ eyebrow, title, text, decorativeImages }: AboutP
       data-nav-theme="dark"
       style={{
         background: 'var(--black)',
-        minHeight: '100vh',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         position: 'relative',
         overflow: 'hidden',
-        padding: 'clamp(80px,10vw,140px) clamp(18px,5vw,52px)',
+        padding: 'clamp(96px,10vw,140px) clamp(18px,5vw,52px) clamp(138px,11vw,148px)',
       }}
     >
       {/* Ambient */}
@@ -178,15 +177,8 @@ export default function About({ eyebrow, title, text, decorativeImages }: AboutP
           style={{
             color: 'rgba(255,255,255,0.68)',
             fontWeight: 300,
-            marginBottom: 'clamp(44px,6vw,76px)',
           }}
         />
-
-        <FadeIn delay={0.2} y={16}>
-          <a href="#contact" className="btn-primary" style={{ fontSize: 15, padding: '14px 36px' }}>
-            Start a Project
-          </a>
-        </FadeIn>
       </div>
     </section>
   )
