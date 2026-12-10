@@ -148,6 +148,17 @@
     hyphens: manual;
   }
 
+  .hero-body {
+    padding: calc(var(--nav-height) + clamp(42px, 6.2vh, 72px)) clamp(18px, 4vw, 52px)
+      clamp(66px, 8.8vh, 98px);
+  }
+
+  @media (max-width: 639px) {
+    .hero-body {
+      padding: calc(var(--nav-height) + 74px) 18px 92px;
+    }
+  }
+
   /* ── Hero Stats Scramble ── */
   .hero-stat-item {
     text-align: center;

@@ -189,7 +189,6 @@ export default async function HomePage({
           eyebrow={data.settings.heroEyebrow}
           headline={data.settings.heroHeadline}
           stats={data.heroStats}
-          visibleSections={visibleSections}
         />
         <Marquee items={data.settings.marqueeItems} />
         {HOME_SECTION_SEQUENCE.map((item) => sectionRenderers[item.key])}

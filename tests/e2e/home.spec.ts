@@ -24,12 +24,39 @@ test.describe('Public pages & responsiveness', () => {
     await expect(page.getByRole('heading', { name: /where tech meets creativity/i })).toBeVisible()
     await expect(page.getByRole('heading', { name: /^services$/i })).toBeVisible()
 
-    // Removed hero elements stay absent cleanly
+    // Removed hero elements stay absent cleanly (including removed hero CTA buttons)
     await expect(page.getByLabel(/stim solutions penguin mascot/i)).toHaveCount(0)
     await expect(page.locator('.ticker-wrap')).toHaveCount(0)
+    await expect(page.locator('#hero a, #hero button')).toHaveCount(0)
+    await expect(page.locator('#hero .hero-bracket-label')).toHaveCount(1)
 
-    // Verify smooth anchor navigation (#services or #projects) still scrolls cleanly via Lenis
-    await page.getByRole('link', { name: /explore services|view work/i }).click()
+    // Keyboard order: first link is Skip to main content; tabbing past navbar MENU reaches a real visible control
+    await page.keyboard.press('Tab')
+    const firstFocusedCls = await page.evaluate(() => document.activeElement?.className ?? '')
+    expect(firstFocusedCls).toContain('skip-link')
+    await expect(page.locator('.skip-link')).toBeFocused()
+
+    for (let step = 0; step < 12; step++) {
+      await page.keyboard.press('Tab')
+      const state = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null
+        if (!el) return null
+        const r = el.getBoundingClientRect()
+        return {
+          inHeader: Boolean(el.closest('#site-header')),
+          tag: el.tagName,
+          visible: r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden',
+        }
+      })
+      if (state && !state.inHeader) {
+        expect(state.tag === 'A' || state.tag === 'BUTTON').toBe(true)
+        expect(state.visible).toBe(true)
+        break
+      }
+    }
+
+    // Verify smooth anchor navigation via navbar Start a Project (#contact) still scrolls cleanly via Lenis
+    await page.locator('#site-header').getByRole('link', { name: 'Start a Project' }).click()
     await expect
       .poll(async () => page.evaluate(() => window.scrollY), { timeout: 3000 })
       .toBeGreaterThan(200)
@@ -1669,8 +1696,17 @@ test.describe('Hero BracketLabel & Process Timeline Visual Polish', () => {
 
       return {
         hasOldParagraph: heroText.includes('We craft exceptional digital experiences'),
+        hasRemovedHeroButtons: hero.querySelectorAll('a, button').length > 0,
         badgeCount: hero.querySelectorAll('.hero-badge').length,
         taglineParagraphCount: hero.querySelectorAll('.hero-tagline-text').length,
+        headlineToLabelGapPx: (() => {
+          const head = hero.querySelector<HTMLElement>('.hero-headline-wrap')
+          return head ? Math.abs(labelRect.top - head.getBoundingClientRect().bottom) : 0
+        })(),
+        labelToStatsGapPx: (() => {
+          const statsWrap = hero.querySelector<HTMLElement>('.hero-stat-item')?.parentElement
+          return statsWrap ? Math.abs(statsWrap.getBoundingClientRect().top - labelRect.bottom) : 56
+        })(),
         techMatches,
         creativeMatches,
         agencyMatches,
@@ -1704,8 +1740,13 @@ test.describe('Hero BracketLabel & Process Timeline Visual Polish', () => {
     })
     expect(heroMetrics1440).not.toBeNull()
     expect(heroMetrics1440?.hasOldParagraph).toBe(false)
+    expect(heroMetrics1440?.hasRemovedHeroButtons).toBe(false)
     expect(heroMetrics1440?.badgeCount).toBe(0)
     expect(heroMetrics1440?.taglineParagraphCount).toBe(0)
+    expect(heroMetrics1440?.headlineToLabelGapPx).toBeGreaterThanOrEqual(72)
+    expect(heroMetrics1440?.headlineToLabelGapPx).toBeLessThanOrEqual(80)
+    expect(heroMetrics1440?.labelToStatsGapPx).toBeGreaterThanOrEqual(52)
+    expect(heroMetrics1440?.labelToStatsGapPx).toBeLessThanOrEqual(60)
     expect(heroMetrics1440?.techMatches).toBe(1)
     expect(heroMetrics1440?.creativeMatches).toBe(1)
     expect(heroMetrics1440?.agencyMatches).toBe(1)

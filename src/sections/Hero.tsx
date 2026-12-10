@@ -5,17 +5,15 @@ import { motion, useReducedMotion } from 'framer-motion'
 import BracketLabel from '@/components/public/BracketLabel'
 import FluidHeadline from '@/components/public/FluidHeadline'
 import HeroStats from '@/components/public/HeroStats'
-import type { VisibleSections } from '@/lib/navigation/site-nav'
 import type { PublicHeroStat } from '@/lib/services/public-content'
 
 interface HeroProps {
   eyebrow: string
   headline: string
   stats: PublicHeroStat[]
-  visibleSections: VisibleSections
 }
 
-export default function Hero({ eyebrow, headline, stats, visibleSections }: HeroProps) {
+export default function Hero({ eyebrow, headline, stats }: HeroProps) {
   const [ready, setReady] = useState(false)
   const prefersReduced = useReducedMotion()
 
@@ -70,20 +68,19 @@ export default function Hero({ eyebrow, headline, stats, visibleSections }: Hero
 
       {/* Body */}
       <div
+        className="hero-body"
         style={{
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          padding:
-            'calc(var(--nav-height) + clamp(24px,4vh,52px)) clamp(18px,4vw,52px) clamp(40px,5.5vh,68px)',
           position: 'relative',
           zIndex: 2,
           textAlign: 'center',
         }}
       >
         {/* Headline */}
-        <div style={{ overflow: 'hidden', marginBottom: 28 }}>
+        <div style={{ overflow: 'hidden', marginBottom: 76 }}>
           <motion.div
             initial={prefersReduced ? false : { y: 24 }}
             animate={ready || prefersReduced ? { y: 0 } : {}}
@@ -97,43 +94,20 @@ export default function Hero({ eyebrow, headline, stats, visibleSections }: Hero
           </motion.div>
         </div>
 
-        {/* Bracketed descriptor label */}
+        {/* Bracketed descriptor label (occupies the former CTA row slot) */}
         <motion.div
           className="hero-bracket-label-motion"
           initial={prefersReduced ? false : { opacity: 0, y: 8 }}
           animate={ready || prefersReduced ? { opacity: 1, y: 0 } : {}}
-          transition={prefersReduced ? { duration: 0 } : { duration: 0.5, delay: 0.45, ease }}
+          transition={prefersReduced ? { duration: 0 } : { duration: 0.5, delay: 0.58, ease }}
           style={{
-            marginBottom: 36,
+            marginBottom: stats.length > 0 ? 56 : 0,
             width: '100%',
             display: 'flex',
             justifyContent: 'center',
           }}
         >
           <BracketLabel text={eyebrow} className="hero-bracket-label" />
-        </motion.div>
-
-        {/* CTA buttons */}
-        <motion.div
-          {...up(0.58)}
-          style={{
-            display: 'flex',
-            gap: 14,
-            flexWrap: 'wrap',
-            justifyContent: 'center',
-            marginBottom: stats.length > 0 ? 56 : 0,
-          }}
-        >
-          <a href="#contact" className="btn-primary" style={{ fontSize: 15, padding: '14px 32px' }}>
-            Start a Project
-          </a>
-          <a
-            href={visibleSections.projects ? '#projects' : '#services'}
-            className="btn-secondary"
-            style={{ fontSize: 15, padding: '14px 32px' }}
-          >
-            {visibleSections.projects ? 'View Work →' : 'Explore Services →'}
-          </a>
         </motion.div>
 
         {/* Published Stats */}
