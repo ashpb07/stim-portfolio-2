@@ -8,12 +8,14 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { useReducedMotion } from 'framer-motion'
+import RollingNumber, { type RollingNumberHandle } from '@/components/public/RollingNumber'
 import ScrambleText, { type ScrambleTextHandle } from '@/components/public/ScrambleText'
+import { ROLLING_NUMBER_CONFIG, hasNumericDigits } from '@/lib/rolling-number'
 import type { PublicHeroStat } from '@/lib/services/public-content'
 
-const LABEL_DELAY_MS = 120
-const TOUCH_STAGGER_MS = 150
-const TOUCH_INTERSECTION_THRESHOLD = 0.6
+const LABEL_TOUCH_SCRAMBLE_DELAY_MS = 120
+const TOUCH_STAGGER_MS = ROLLING_NUMBER_CONFIG.heroStatRevealStaggerMs
+const REVEAL_INTERSECTION_THRESHOLD = ROLLING_NUMBER_CONFIG.heroStatIntersectionThreshold
 
 interface HeroStatsProps {
   stats: PublicHeroStat[]
@@ -25,53 +27,46 @@ interface HeroStatItemProps {
   registerObserverTarget: (
     index: number,
     el: HTMLDivElement | null,
-    trigger: (delayMs: number) => void
+    trigger: (delayMs: number, isTouchOnly: boolean) => void
   ) => void
   index: number
 }
 
 function HeroStatItem({ stat, prefersReduced, registerObserverTarget, index }: HeroStatItemProps) {
   const itemRef = useRef<HTMLDivElement | null>(null)
-  const valueRef = useRef<ScrambleTextHandle | null>(null)
+  const valueRef = useRef<RollingNumberHandle | null>(null)
   const labelRef = useRef<ScrambleTextHandle | null>(null)
-  const activePartsRef = useRef(0)
+  const hasInitialRollCompletedRef = useRef(!hasNumericDigits(stat.value))
   const [hovered, setHovered] = useState(false)
 
   useEffect(() => {
-    activePartsRef.current = 0
-  }, [stat.value, stat.label])
+    hasInitialRollCompletedRef.current = !hasNumericDigits(stat.value)
+  }, [stat.value])
 
-  const handlePartComplete = useCallback(() => {
-    activePartsRef.current = Math.max(0, activePartsRef.current - 1)
+  const handleNumberRollComplete = useCallback(() => {
+    hasInitialRollCompletedRef.current = true
   }, [])
 
-  const startScramble = useCallback(
-    (staggerMs = 0) => {
-      if (prefersReduced || activePartsRef.current > 0) {
+  const triggerReveal = useCallback(
+    (staggerMs = 0, isTouchOnly = false) => {
+      if (prefersReduced) {
         return
       }
-      let started = 0
-      const didStartValue = valueRef.current?.play(staggerMs) ?? false
-      if (didStartValue) {
-        started += 1
+      valueRef.current?.play(staggerMs)
+      if (isTouchOnly) {
+        labelRef.current?.play(staggerMs + LABEL_TOUCH_SCRAMBLE_DELAY_MS)
       }
-      const labelDelayMs = didStartValue ? staggerMs + LABEL_DELAY_MS : staggerMs
-      const didStartLabel = labelRef.current?.play(labelDelayMs) ?? false
-      if (didStartLabel) {
-        started += 1
-      }
-      activePartsRef.current = started
     },
     [prefersReduced]
   )
 
   useEffect(() => {
     const el = itemRef.current
-    registerObserverTarget(index, el, startScramble)
+    registerObserverTarget(index, el, triggerReveal)
     return () => {
-      registerObserverTarget(index, null, startScramble)
+      registerObserverTarget(index, null, triggerReveal)
     }
-  }, [index, registerObserverTarget, startScramble])
+  }, [index, registerObserverTarget, triggerReveal])
 
   const handlePointerEnter = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') {
@@ -88,7 +83,10 @@ function HeroStatItem({ stat, prefersReduced, registerObserverTarget, index }: H
       return
     }
     setHovered(true)
-    startScramble(0)
+    labelRef.current?.play(0)
+    if (hasInitialRollCompletedRef.current && !valueRef.current?.isPlaying()) {
+      valueRef.current?.play(0)
+    }
   }
 
   const handlePointerLeave = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -113,22 +111,20 @@ function HeroStatItem({ stat, prefersReduced, registerObserverTarget, index }: H
           fontSize: 'clamp(2rem,4vw,3rem)',
           color: 'rgba(255,255,255,0.9)',
           lineHeight: 1,
+          contain: 'layout',
         }}
       >
-        <ScrambleText
+        <RollingNumber
           ref={valueRef}
-          text={stat.value}
+          value={stat.value}
           reducedMotion={prefersReduced}
-          onComplete={handlePartComplete}
+          announceLive="off"
+          staticNonNumeric
+          onRollComplete={handleNumberRollComplete}
         />
       </div>
       <div className="hero-stat-label">
-        <ScrambleText
-          ref={labelRef}
-          text={stat.label}
-          reducedMotion={prefersReduced}
-          onComplete={handlePartComplete}
-        />
+        <ScrambleText ref={labelRef} text={stat.label} reducedMotion={prefersReduced} />
       </div>
     </div>
   )
@@ -137,12 +133,19 @@ function HeroStatItem({ stat, prefersReduced, registerObserverTarget, index }: H
 export default function HeroStats({ stats }: HeroStatsProps) {
   const prefersReduced = Boolean(useReducedMotion())
   const targetsRef = useRef(
-    new Map<number, { el: HTMLDivElement; trigger: (delayMs: number) => void }>()
+    new Map<
+      number,
+      { el: HTMLDivElement; trigger: (delayMs: number, isTouchOnly: boolean) => void }
+    >()
   )
   const triggeredIndicesRef = useRef(new Set<number>())
 
   const registerObserverTarget = useCallback(
-    (index: number, el: HTMLDivElement | null, trigger: (delayMs: number) => void) => {
+    (
+      index: number,
+      el: HTMLDivElement | null,
+      trigger: (delayMs: number, isTouchOnly: boolean) => void
+    ) => {
       if (el) {
         targetsRef.current.set(index, { el, trigger })
       } else {
@@ -156,13 +159,12 @@ export default function HeroStats({ stats }: HeroStatsProps) {
     if (prefersReduced || typeof window === 'undefined') {
       return
     }
-    if (
-      typeof window.matchMedia !== 'function' ||
-      !window.matchMedia('(hover: none)').matches ||
-      typeof IntersectionObserver !== 'function'
-    ) {
+    if (typeof IntersectionObserver !== 'function') {
       return
     }
+
+    const isTouchOnly =
+      typeof window.matchMedia === 'function' && window.matchMedia('(hover: none)').matches
 
     const indexByEl = new Map<Element, number>()
     for (const [index, entry] of targetsRef.current.entries()) {
@@ -176,7 +178,7 @@ export default function HeroStats({ stats }: HeroStatsProps) {
       (entries) => {
         const newlyVisible: Array<{ index: number; el: Element }> = []
         for (const entry of entries) {
-          if (!entry.isIntersecting || entry.intersectionRatio < TOUCH_INTERSECTION_THRESHOLD) {
+          if (!entry.isIntersecting || entry.intersectionRatio < REVEAL_INTERSECTION_THRESHOLD) {
             continue
           }
           const idx = indexByEl.get(entry.target)
@@ -193,10 +195,10 @@ export default function HeroStats({ stats }: HeroStatsProps) {
           triggeredIndicesRef.current.add(item.index)
           observer.unobserve(item.el)
           const target = targetsRef.current.get(item.index)
-          target?.trigger(order * TOUCH_STAGGER_MS)
+          target?.trigger(order * TOUCH_STAGGER_MS, isTouchOnly)
         }
       },
-      { threshold: TOUCH_INTERSECTION_THRESHOLD }
+      { threshold: REVEAL_INTERSECTION_THRESHOLD }
     )
 
     for (const [index, entry] of targetsRef.current.entries()) {
