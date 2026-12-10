@@ -1,13 +1,21 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react'
 import {
   DIGIT_REEL_VALUES,
-  PRICING_MOTION_CONFIG,
-  alignPriceSlots,
-  isNumericPriceText,
-  type PriceSlot,
-} from '@/lib/pricing/rolling'
+  ROLLING_NUMBER_CONFIG,
+  alignNumberSlots,
+  hasNumericDigits,
+  type NumberSlot,
+} from '@/lib/rolling-number'
 
 interface DigitWidthMap {
   digits: number[]
@@ -15,7 +23,7 @@ interface DigitWidthMap {
 }
 
 function measureFontMetrics(hostEl: HTMLElement): DigitWidthMap | null {
-  if (typeof document === 'undefined') return null
+  if (typeof document === 'undefined' || typeof window === 'undefined') return null
   const probe = document.createElement('span')
   probe.setAttribute('aria-hidden', 'true')
   probe.style.position = 'absolute'
@@ -36,15 +44,24 @@ function measureFontMetrics(hostEl: HTMLElement): DigitWidthMap | null {
 
   hostEl.appendChild(probe)
   const hostRect = hostEl.getBoundingClientRect()
+  const computedLineHeight = Number.parseFloat(window.getComputedStyle(hostEl).lineHeight)
   const digits = digitSpans.map((s) => s.getBoundingClientRect().width)
   const probeHeight = digitSpans[0]?.getBoundingClientRect().height ?? 0
   hostEl.removeChild(probe)
 
   const valid = digits.some((w) => w > 0)
   if (!valid) return null
+
+  const rowHeight =
+    Number.isFinite(computedLineHeight) && computedLineHeight > 0
+      ? computedLineHeight
+      : hostRect.height > 0
+        ? hostRect.height
+        : probeHeight
+
   return {
     digits,
-    rowHeight: hostRect.height > 0 ? hostRect.height : probeHeight,
+    rowHeight,
   }
 }
 
@@ -131,28 +148,22 @@ export function RollingTextLine({
       return undefined
     }
 
-    for (const anim of animsRef.current) {
-      anim.cancel()
-    }
-    animsRef.current = []
-
-    const travelOut = -transition.dir * 100
-    const travelIn = transition.dir * 100
-    const duration = PRICING_MOTION_CONFIG.captionRollDurationMs
+    const offsetPct = 110 * transition.dir
     const easing = 'cubic-bezier(0.22, 1, 0.36, 1)'
+    const duration = ROLLING_NUMBER_CONFIG.captionRollDurationMs
 
     const outAnim = oldEl.animate(
       [
-        { transform: 'translate3d(0, 0, 0)', opacity: 1 },
-        { transform: `translate3d(0, ${travelOut}%, 0)`, opacity: 0 },
+        { transform: 'translate3d(0, 0%, 0)', opacity: 1 },
+        { transform: `translate3d(0, ${-offsetPct}%, 0)`, opacity: 0 },
       ],
       { duration, easing, fill: 'both' }
     )
 
     const inAnim = newEl.animate(
       [
-        { transform: `translate3d(0, ${travelIn}%, 0)`, opacity: 0 },
-        { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+        { transform: `translate3d(0, ${offsetPct}%, 0)`, opacity: 0 },
+        { transform: 'translate3d(0, 0%, 0)', opacity: 1 },
       ],
       { duration, easing, fill: 'both' }
     )
@@ -224,7 +235,12 @@ export function RollingTextLine({
   )
 }
 
-export interface RollingPriceProps {
+export interface RollingNumberHandle {
+  play: (delayMs?: number) => boolean
+  isPlaying: () => boolean
+}
+
+export interface RollingNumberProps {
   value: string
   className?: string
   style?: CSSProperties
@@ -232,26 +248,35 @@ export interface RollingPriceProps {
   reducedMotion?: boolean
   triggerReveal?: boolean
   revealDelayMs?: number
+  announceLive?: 'polite' | 'off'
+  staticNonNumeric?: boolean
+  onRollComplete?: () => void
 }
 
 interface ActiveRollState {
   runId: number
   targetText: string
-  slots: PriceSlot[]
+  slots: NumberSlot[]
   metrics: DigitWidthMap
   midFlightStarts: Map<string, number>
   enteredReady: boolean
 }
 
-export default function RollingPrice({
-  value,
-  className,
-  style,
-  direction = 1,
-  reducedMotion = false,
-  triggerReveal = false,
-  revealDelayMs = 0,
-}: RollingPriceProps) {
+const RollingNumber = forwardRef<RollingNumberHandle, RollingNumberProps>(function RollingNumber(
+  {
+    value,
+    className,
+    style,
+    direction = 1,
+    reducedMotion = false,
+    triggerReveal = false,
+    revealDelayMs = 0,
+    announceLive = 'polite',
+    staticNonNumeric = false,
+    onRollComplete,
+  },
+  ref
+) {
   const hostRef = useRef<HTMLSpanElement | null>(null)
   const reelRefs = useRef(new Map<string, HTMLSpanElement>())
   const animsRef = useRef<Animation[]>([])
@@ -259,6 +284,11 @@ export default function RollingPrice({
   const prevValueRef = useRef<string>(value)
   const hasRevealedRef = useRef(false)
   const revealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pendingDelayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const onRollCompleteRef = useRef(onRollComplete)
+  useEffect(() => {
+    onRollCompleteRef.current = onRollComplete
+  }, [onRollComplete])
 
   const [activeRoll, setActiveRoll] = useState<ActiveRollState | null>(null)
   const effectiveRoll = reducedMotion ? null : activeRoll
@@ -269,8 +299,8 @@ export default function RollingPrice({
   }, [activeRoll])
 
   const startDigitRollRef = useRef<
-    (prevText: string | null, nextText: string, mode: 'toggle' | 'reveal') => void
-  >(() => {})
+    (prevText: string | null, nextText: string, mode: 'toggle' | 'reveal') => boolean
+  >(() => false)
 
   useEffect(() => {
     startDigitRollRef.current = (prevText, nextText, mode) => {
@@ -280,11 +310,11 @@ export default function RollingPrice({
         !hostEl ||
         typeof Element === 'undefined' ||
         typeof hostEl.animate !== 'function' ||
-        !isNumericPriceText(nextText) ||
-        (prevText !== null && !isNumericPriceText(prevText))
+        !hasNumericDigits(nextText) ||
+        (prevText !== null && !hasNumericDigits(prevText))
       ) {
         setActiveRoll(null)
-        return
+        return false
       }
 
       const currentActive = activeRollRef.current
@@ -310,16 +340,16 @@ export default function RollingPrice({
       const metrics = currentActive?.metrics ?? measureFontMetrics(hostEl)
       if (!metrics || metrics.rowHeight <= 0) {
         setActiveRoll(null)
-        return
+        return false
       }
 
-      const slots = alignPriceSlots(prevText, nextText, mode)
+      const slots = alignNumberSlots(prevText, nextText, mode)
       const hasMotion = slots.some(
         (s) => (s.kind === 'digit' && (s.shouldRoll || s.isEntering)) || s.kind === 'exiting-digit'
       )
       if (!hasMotion) {
         setActiveRoll(null)
-        return
+        return false
       }
 
       runIdRef.current += 1
@@ -331,8 +361,36 @@ export default function RollingPrice({
         midFlightStarts,
         enteredReady: false,
       })
+      return true
     }
   })
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      isPlaying: () => activeRollRef.current !== null || pendingDelayTimerRef.current !== null,
+      play: (delayMs = 0) => {
+        if (
+          reducedMotion ||
+          !hasNumericDigits(value) ||
+          activeRollRef.current !== null ||
+          pendingDelayTimerRef.current !== null
+        ) {
+          return false
+        }
+        hasRevealedRef.current = true
+        if (delayMs > 0) {
+          pendingDelayTimerRef.current = setTimeout(() => {
+            pendingDelayTimerRef.current = null
+            startDigitRollRef.current(null, value, 'reveal')
+          }, delayMs)
+          return true
+        }
+        return startDigitRollRef.current(null, value, 'reveal')
+      },
+    }),
+    [reducedMotion, value]
+  )
 
   // Trigger toggle roll when `value` changes
   useEffect(() => {
@@ -344,14 +402,18 @@ export default function RollingPrice({
       clearTimeout(revealTimerRef.current)
       revealTimerRef.current = null
     }
+    if (pendingDelayTimerRef.current) {
+      clearTimeout(pendingDelayTimerRef.current)
+      pendingDelayTimerRef.current = null
+    }
     startDigitRollRef.current(prev, value, 'toggle')
   }, [value])
 
-  // Trigger one-time scroll reveal when toggle is not used
+  // Trigger one-time scroll reveal when configured via triggerReveal
   useEffect(() => {
     if (!triggerReveal || hasRevealedRef.current || reducedMotion) return
     hasRevealedRef.current = true
-    if (!isNumericPriceText(value)) return
+    if (!hasNumericDigits(value)) return
 
     if (revealDelayMs > 0) {
       revealTimerRef.current = setTimeout(() => {
@@ -373,6 +435,14 @@ export default function RollingPrice({
   // Cancel running animations cleanly if reducedMotion switches on
   useEffect(() => {
     if (reducedMotion) {
+      if (revealTimerRef.current) {
+        clearTimeout(revealTimerRef.current)
+        revealTimerRef.current = null
+      }
+      if (pendingDelayTimerRef.current) {
+        clearTimeout(pendingDelayTimerRef.current)
+        pendingDelayTimerRef.current = null
+      }
       for (const a of animsRef.current) a.cancel()
       animsRef.current = []
     }
@@ -381,6 +451,7 @@ export default function RollingPrice({
   useEffect(() => {
     return () => {
       if (revealTimerRef.current) clearTimeout(revealTimerRef.current)
+      if (pendingDelayTimerRef.current) clearTimeout(pendingDelayTimerRef.current)
       for (const a of animsRef.current) a.cancel()
       animsRef.current = []
     }
@@ -422,7 +493,7 @@ export default function RollingPrice({
 
       const overshootIndex = Math.max(
         0,
-        Math.min(29, targetIndex + Math.sign(travel) * PRICING_MOTION_CONFIG.overshootDigits)
+        Math.min(29, targetIndex + Math.sign(travel) * ROLLING_NUMBER_CONFIG.overshootDigits)
       )
 
       reelEl.style.willChange = 'transform'
@@ -444,8 +515,8 @@ export default function RollingPrice({
           },
         ],
         {
-          duration: PRICING_MOTION_CONFIG.digitRollDurationMs,
-          delay: slot.rollOrderFromRight * PRICING_MOTION_CONFIG.digitStaggerMs,
+          duration: ROLLING_NUMBER_CONFIG.digitRollDurationMs,
+          delay: slot.rollOrderFromRight * ROLLING_NUMBER_CONFIG.digitStaggerMs,
           fill: 'both',
         }
       )
@@ -472,6 +543,7 @@ export default function RollingPrice({
       }
       animsRef.current = []
       setActiveRoll(null)
+      onRollCompleteRef.current?.()
     }
 
     if (anims.length > 0) {
@@ -483,7 +555,7 @@ export default function RollingPrice({
           // cancelled on rapid toggle or unmount
         })
     } else {
-      widthFinishTimer = setTimeout(settleAfterFinish, PRICING_MOTION_CONFIG.widthTransitionMs + 30)
+      widthFinishTimer = setTimeout(settleAfterFinish, ROLLING_NUMBER_CONFIG.widthTransitionMs + 30)
     }
 
     return () => {
@@ -506,28 +578,30 @@ export default function RollingPrice({
     }
   }
 
+  const isNonNumeric = !hasNumericDigits(value)
+
   return (
     <>
-      <span className="sr-only" aria-live="polite">
+      <span className="sr-only" aria-live={announceLive === 'polite' ? 'polite' : undefined}>
         {value}
       </span>
 
       {effectiveRoll ? (
         <span
           ref={hostRef}
-          className={className ? `${className} rolling-price-visual` : 'rolling-price-visual'}
+          className={className ? `${className} rolling-number-visual` : 'rolling-number-visual'}
           aria-hidden="true"
           style={{
             ...style,
             position: 'relative',
             display: 'inline-flex',
             alignItems: 'baseline',
+            verticalAlign: 'top',
             height: `${effectiveRoll.metrics.rowHeight.toFixed(2)}px`,
             lineHeight: `${effectiveRoll.metrics.rowHeight.toFixed(2)}px`,
           }}
         >
           <span
-            aria-hidden="true"
             style={{
               display: 'block',
               width: 0,
@@ -561,17 +635,17 @@ export default function RollingPrice({
               return (
                 <span
                   key={slot.key}
-                  className="rolling-price-slot"
+                  className="rolling-number-slot"
                   style={{
                     alignSelf: 'center',
                     width: effectiveRoll.enteredReady ? '0px' : `${prevW.toFixed(2)}px`,
                     opacity: effectiveRoll.enteredReady ? 0 : 1,
                     height: `${effectiveRoll.metrics.rowHeight.toFixed(2)}px`,
-                    transition: `width ${PRICING_MOTION_CONFIG.widthTransitionMs}ms cubic-bezier(0.22, 1, 0.36, 1), opacity ${PRICING_MOTION_CONFIG.widthTransitionMs * 0.75}ms ease`,
+                    transition: `width ${ROLLING_NUMBER_CONFIG.widthTransitionMs}ms cubic-bezier(0.22, 1, 0.36, 1), opacity ${ROLLING_NUMBER_CONFIG.widthTransitionMs * 0.75}ms ease`,
                   }}
                 >
                   <span
-                    className="rolling-price-digit-item"
+                    className="rolling-number-digit-item"
                     style={{
                       height: `${effectiveRoll.metrics.rowHeight.toFixed(2)}px`,
                       lineHeight: `${effectiveRoll.metrics.rowHeight.toFixed(2)}px`,
@@ -601,22 +675,22 @@ export default function RollingPrice({
             return (
               <span
                 key={slot.key}
-                className="rolling-price-slot"
+                className="rolling-number-slot"
                 style={{
                   alignSelf: 'center',
                   width: `${slotWidth.toFixed(2)}px`,
                   opacity: slot.isEntering && !effectiveRoll.enteredReady ? 0 : 1,
                   height: `${effectiveRoll.metrics.rowHeight.toFixed(2)}px`,
                   transition: needsWidthTransition
-                    ? `width ${PRICING_MOTION_CONFIG.widthTransitionMs}ms cubic-bezier(0.22, 1, 0.36, 1), opacity ${PRICING_MOTION_CONFIG.widthTransitionMs * 0.75}ms ease`
+                    ? `width ${ROLLING_NUMBER_CONFIG.widthTransitionMs}ms cubic-bezier(0.22, 1, 0.36, 1), opacity ${ROLLING_NUMBER_CONFIG.widthTransitionMs * 0.75}ms ease`
                     : undefined,
                 }}
               >
-                <span ref={setReelNode(slot.key)} className="rolling-price-strip">
+                <span ref={setReelNode(slot.key)} className="rolling-number-strip">
                   {DIGIT_REEL_VALUES.map((numeral, idx) => (
                     <span
                       key={idx}
-                      className="rolling-price-digit-item"
+                      className="rolling-number-digit-item"
                       style={{
                         height: `${strideH}px`,
                         lineHeight: `${strideH}px`,
@@ -630,7 +704,7 @@ export default function RollingPrice({
             )
           })}
         </span>
-      ) : !isNumericPriceText(value) ? (
+      ) : isNonNumeric && !staticNonNumeric ? (
         <span ref={hostRef} style={{ display: 'inline' }}>
           <RollingTextLine
             text={value}
@@ -648,4 +722,6 @@ export default function RollingPrice({
       )}
     </>
   )
-}
+})
+
+export default RollingNumber

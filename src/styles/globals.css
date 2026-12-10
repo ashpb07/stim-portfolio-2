@@ -1402,28 +1402,31 @@
     }
   }
 
-  .rolling-price-slot {
+  .rolling-number-slot {
     position: relative;
     display: inline-block;
+    box-sizing: content-box;
+    padding: 0.08em 0.06em;
+    margin: -0.08em -0.06em;
     overflow: hidden;
     vertical-align: top;
-    mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
     -webkit-mask-image: linear-gradient(
       to bottom,
       transparent 0%,
-      #000 12%,
-      #000 88%,
+      #000 18%,
+      #000 82%,
       transparent 100%
     );
   }
 
-  .rolling-price-strip {
+  .rolling-number-strip {
     display: flex;
     flex-direction: column;
     align-items: center;
   }
 
-  .rolling-price-digit-item {
+  .rolling-number-digit-item {
     display: flex;
     align-items: center;
     justify-content: center;

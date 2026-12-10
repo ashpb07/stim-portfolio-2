@@ -5,7 +5,7 @@ import { useReducedMotion } from 'framer-motion'
 import FadeIn from '@/components/public/FadeIn'
 import PricingToggle, { type BillingOption } from '@/components/public/PricingToggle'
 import PricingButton from '@/components/public/PricingButton'
-import RollingPrice, { RollingTextLine } from '@/components/public/RollingPrice'
+import RollingNumber, { RollingTextLine } from '@/components/public/RollingNumber'
 import { PRICING_MOTION_CONFIG } from '@/lib/pricing/rolling'
 import type { PublicPricingPlan } from '@/lib/services/public-content'
 
@@ -221,7 +221,7 @@ export default function PricingSectionClient({
                     contain: 'layout paint',
                   }}
                 >
-                  <RollingPrice
+                  <RollingNumber
                     value={activePrice}
                     direction={rollDirection}
                     reducedMotion={prefersReduced}

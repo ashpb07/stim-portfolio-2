@@ -50,7 +50,7 @@ test.describe('Pricing rolling digits, toggle, and button hover', () => {
 
     await firstCard.scrollIntoViewIfNeeded()
     await page.waitForTimeout(250)
-    expect(await firstCard.locator('.rolling-price-slot').count()).toBeGreaterThan(0)
+    expect(await firstCard.locator('.rolling-number-slot').count()).toBeGreaterThan(0)
     expect(await visualPrice.textContent()).not.toBe('$1,499')
 
     await page.waitForTimeout(1200)
@@ -62,7 +62,7 @@ test.describe('Pricing rolling digits, toggle, and button hover', () => {
     await firstCard.scrollIntoViewIfNeeded()
     await page.waitForTimeout(120)
     expect(await visualPrice.textContent()).toBe('$1,499')
-    expect(firstCard.locator('.rolling-price-slot')).toHaveCount(0)
+    expect(firstCard.locator('.rolling-number-slot')).toHaveCount(0)
 
     // Button hover & keyboard focus triggers background fill and arrow swap
     const cta = firstCard.locator('.pricing-cta-btn')
@@ -194,7 +194,7 @@ test.describe('Pricing rolling digits, toggle, and button hover', () => {
       const midText = await numVisual.textContent()
       expect(midText).not.toBe('$15')
       expect(midText).not.toBe('$10')
-      expect(await numVisual.locator('.rolling-price-slot').count()).toBeGreaterThan(0)
+      expect(await numVisual.locator('.rolling-number-slot').count()).toBeGreaterThan(0)
 
       const cardBoxMid = await numCard.boundingBox()
       expect(
@@ -231,7 +231,7 @@ test.describe('Pricing rolling digits, toggle, and button hover', () => {
       await monthlyRadio.click()
       await page.waitForTimeout(1200)
       expect(await numVisual.textContent()).toBe('$15')
-      expect(await numVisual.locator('.rolling-price-slot').count()).toBe(0)
+      expect(await numVisual.locator('.rolling-number-slot').count()).toBe(0)
 
       // 4. Mobile 360px overflow + centered toggle check
       await page.setViewportSize({ width: 360, height: 800 })
@@ -259,7 +259,7 @@ test.describe('Pricing rolling digits, toggle, and button hover', () => {
         .click()
       await rmPage.waitForTimeout(60)
       expect(await rmNumCard.locator('.pricing-price-value').textContent()).toBe('$10')
-      expect(await rmNumCard.locator('.rolling-price-slot').count()).toBe(0)
+      expect(await rmNumCard.locator('.rolling-number-slot').count()).toBe(0)
 
       const rmCta = rmNumCard.locator('.pricing-cta-btn')
       const rmBgBefore = await rmCta.evaluate((el) => getComputedStyle(el).backgroundColor)
