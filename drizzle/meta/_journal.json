@@ -36,6 +36,13 @@
       "when": 1796896032748,
       "tag": "0004_add_pricing_toggle_and_alt_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797315531040,
+      "tag": "0005_add_section_visibility",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "site_settings" ADD COLUMN "section_visibility" jsonb DEFAULT '{}'::jsonb NOT NULL;
