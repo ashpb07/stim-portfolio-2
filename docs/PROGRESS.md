@@ -493,6 +493,24 @@ Dev Neon Branch: `ep-misty-field-bib3mfvi` (`ap-southeast-1`)
 
 ---
 
+### Admin Section Visibility Switch (`Projects` Section)
+
+- **Schema, Migration & Registry ([src/db/schema.ts](file:///c:/vscode/stim/stim-portfolio-2/src/db/schema.ts), [drizzle/0005_add_section_visibility.sql](file:///c:/vscode/stim/stim-portfolio-2/drizzle/0005_add_section_visibility.sql), [src/lib/sections/visibility.ts](file:///c:/vscode/stim/stim-portfolio-2/src/lib/sections/visibility.ts), [docs/SCHEMA.md](file:///c:/vscode/stim/stim-portfolio-2/docs/SCHEMA.md), [docs/DEPLOY.md](file:///c:/vscode/stim/stim-portfolio-2/docs/DEPLOY.md))**:
+  - Added `section_visibility jsonb NOT NULL DEFAULT '{}'` to `site_settings` (`drizzle/0005_add_section_visibility.sql`), applied to dev Neon (`ep-misty-field-bib3mfvi`) only, leaving `src/db/seed.ts` untouched (never overwrites edits).
+  - Added typed registry `TOGGLEABLE_SECTIONS` in `src/lib/sections/visibility.ts` (`projects` entry with `defaultVisible: true`), `parseSectionVisibility`, `isSectionVisible`, and `resolveSectionVisibility` (missing/null keys resolve to visible without hiding missing-column DB errors).
+  - Documented exact production rollout order in `docs/DEPLOY.md` (run `npm run db:migrate -- --confirm-production` first, then deploy).
+- **Admin UI & Server Action ([src/app/admin/actions/settings.ts](file:///c:/vscode/stim/stim-portfolio-2/src/app/admin/actions/settings.ts), [src/components/admin/SettingsAdminClient.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/components/admin/SettingsAdminClient.tsx), [src/app/admin/settings/page.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/app/admin/settings/page.tsx), [src/app/admin/projects/page.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/app/admin/projects/page.tsx), [src/components/admin/ProjectsAdminClient.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/components/admin/ProjectsAdminClient.tsx))**:
+  - Added admin-only (`settings:write`) `updateSectionVisibilityAction` updating `site_settings.section_visibility` transactionally, writing `section.visibility_changed` audit logs (`{ sectionId, oldValue, newValue }`), and immediately revalidating `/`, `/projects`, `/projects/[slug]`, `/sitemap.xml`, `/admin/settings`, and `/admin/projects` (`revalidateTag(..., { expire: 0 })`).
+  - Added the `"Sections"` card to `/admin/settings` with confirmation dialog when turning off and success toast, plus the persistent notice in `/admin/projects` with a link to `/admin/settings#sections`.
+- **Public Site & Collage Preservation ([src/lib/services/public-content.ts](file:///c:/vscode/stim/stim-portfolio-2/src/lib/services/public-content.ts), [src/app/page.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/app/page.tsx), [src/sections/ProductsCollage.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/sections/ProductsCollage.tsx), [src/app/projects/page.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/app/projects/page.tsx), [src/app/projects/[slug]/page.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/app/projects/[slug]/page.tsx), [src/app/sitemap.ts](file:///c:/vscode/stim/stim-portfolio-2/src/app/sitemap.ts))**:
+  - When `projects` is off, `#projects`, menu/footer `Projects` links, and `/projects` routes are hidden/404 (`notFound()` + `noindex`), sitemap omits `/projects` and `/projects/[slug]`, and `ProductsCollage` keeps reading published collage-flagged `project_media` rows while rendering cards as non-links (`linkToProjects={false}`).
+- **Verified**:
+  - `npm run format:check`, `npm run typecheck`, `npm run lint` (`0` errors/warnings), `npx vitest run --fileParallelism=false --testTimeout=15000` (`24/24` files, `114/114` passed including [tests/unit/section-visibility.test.tsx](file:///c:/vscode/stim/stim-portfolio-2/tests/unit/section-visibility.test.tsx) and [tests/integration/section-visibility.test.ts](file:///c:/vscode/stim/stim-portfolio-2/tests/integration/section-visibility.test.ts)), and `npm run build`.
+  - Playwright against `next start`: [tests/e2e/section-visibility.spec.ts](file:///c:/vscode/stim/stim-portfolio-2/tests/e2e/section-visibility.spec.ts) (`1/1` passed at `1440px` and `360px` with zero console errors, zero horizontal overflow, zero boundary gap, and `#products` pinning/images verified); full `npx playwright test --workers=1` (`20` passed; pre-existing `home.spec.ts:505` failed on populated dev `process_steps` leaving serial tests `14–17` unrun).
+  - Verified `1440px` and `360px` screenshots of the admin Sections card (on/off), `/admin/projects` notice, and `/` with Projects off & on.
+
+---
+
 ### Our Work in Motion (Marquee) Loading & Media Library Fix
 
 - **Diagnosed Root Causes**:
