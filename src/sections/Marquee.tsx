@@ -1,40 +1,119 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import FadeIn from '@/components/public/FadeIn'
-import MediaRenderer from '@/components/public/MediaRenderer'
+import {
+  getCloudinaryAnimatedVideoUrl,
+  getCloudinaryPosterUrl,
+  isCloudinaryGifUrl,
+  optimizeCloudinaryUrl,
+} from '@/lib/media/urls'
 import type { PublicMarqueeItem } from '@/lib/services/public-content'
 
 interface MarqueeProps {
   items: PublicMarqueeItem[]
 }
 
-function Tile({ item, shouldLoad }: { item: PublicMarqueeItem; shouldLoad: boolean }) {
+function Tile({
+  item,
+  shouldLoad,
+  prefersReduced,
+  onError,
+}: {
+  item: PublicMarqueeItem
+  shouldLoad: boolean
+  prefersReduced: boolean
+  onError: (id: string) => void
+}) {
+  const [loaded, setLoaded] = useState(false)
+  const imgRef = useRef<HTMLImageElement>(null)
+  const { asset } = item
+  const resolvedAlt = asset.altText || ''
+  const isVideoLike = asset.resourceType === 'video' || isCloudinaryGifUrl(asset.url)
+
+  useEffect(() => {
+    const el = imgRef.current
+    if (el && el.complete && el.naturalWidth > 0) {
+      setLoaded(true)
+    }
+  }, [shouldLoad, asset.url])
+
   if (!shouldLoad) {
+    return <div aria-hidden="true" className="mq-tile-frame" data-marquee-tile={item.id} />
+  }
+
+  if (isVideoLike) {
+    const posterSrc = asset.posterUrl
+      ? optimizeCloudinaryUrl(asset.posterUrl, { width: 420 })
+      : getCloudinaryPosterUrl(asset.url, 420)
+
+    if (prefersReduced) {
+      const staticSrc = posterSrc ?? optimizeCloudinaryUrl(asset.url, { width: 420 })
+      return (
+        <div className="mq-tile-frame" data-marquee-tile={item.id}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            ref={imgRef}
+            src={staticSrc}
+            alt={resolvedAlt}
+            width={asset.width ?? 420}
+            height={asset.height ?? 270}
+            loading="eager"
+            decoding="async"
+            className="mq-tile"
+            style={{ opacity: loaded ? 1 : 0, transition: 'opacity 220ms ease' }}
+            onLoad={() => setLoaded(true)}
+            onError={() => onError(item.id)}
+          />
+        </div>
+      )
+    }
+
+    const videoSrc =
+      asset.resourceType === 'video'
+        ? optimizeCloudinaryUrl(asset.url, { width: 420 })
+        : getCloudinaryAnimatedVideoUrl(asset.url, 420)
+
     return (
-      <div
-        aria-hidden="true"
-        className="mq-tile"
-        style={{
-          width: 'clamp(280px,28vw,420px)',
-          height: 'clamp(180px,18vw,270px)',
-          background: '#111114',
-          border: '1px solid rgba(255,255,255,0.06)',
-        }}
-      />
+      <div className="mq-tile-frame" data-marquee-tile={item.id}>
+        <video
+          src={videoSrc}
+          poster={posterSrc}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          aria-label={resolvedAlt || 'Showcase video'}
+          className="mq-tile"
+          style={{ opacity: loaded ? 1 : 0, transition: 'opacity 220ms ease' }}
+          onLoadedData={() => setLoaded(true)}
+          onError={() => onError(item.id)}
+        />
+      </div>
     )
   }
 
+  const imageSrc = optimizeCloudinaryUrl(asset.url, { width: 420 })
+
   return (
-    <MediaRenderer
-      asset={item.asset}
-      alt={item.asset.altText || ''}
-      width={420}
-      height={270}
-      className="mq-tile"
-      style={{ width: 'clamp(280px,28vw,420px)', height: 'clamp(180px,18vw,270px)' }}
-    />
+    <div className="mq-tile-frame" data-marquee-tile={item.id}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        ref={imgRef}
+        src={imageSrc}
+        alt={resolvedAlt}
+        width={asset.width ?? 420}
+        height={asset.height ?? 270}
+        loading="eager"
+        decoding="async"
+        className="mq-tile"
+        style={{ opacity: loaded ? 1 : 0, transition: 'opacity 220ms ease' }}
+        onLoad={() => setLoaded(true)}
+        onError={() => onError(item.id)}
+      />
+    </div>
   )
 }
 
@@ -43,12 +122,27 @@ export default function Marquee({ items }: MarqueeProps) {
   const row1Ref = useRef<HTMLDivElement>(null)
   const row2Ref = useRef<HTMLDivElement>(null)
   const metricsRef = useRef({ top: 0, innerHeight: 900 })
-  const [inView, setInView] = useState(false)
-  const prefersReduced = useReducedMotion()
+  const [inView, setInView] = useState(() => typeof IntersectionObserver === 'undefined')
+  const [failedIds, setFailedIds] = useState<Set<string>>(() => new Set())
+  const prefersReduced = Boolean(useReducedMotion())
+
+  const handleTileError = useCallback((id: string) => {
+    setFailedIds((prev) => {
+      if (prev.has(id)) return prev
+      const next = new Set(prev)
+      next.add(id)
+      return next
+    })
+  }, [])
+
+  const activeItems = useMemo(
+    () => items.filter((item) => !failedIds.has(item.id)),
+    [items, failedIds]
+  )
 
   useEffect(() => {
     const el = ref.current
-    if (!el || typeof IntersectionObserver === 'undefined') {
+    if (!el || inView || typeof IntersectionObserver === 'undefined') {
       return
     }
     const observer = new IntersectionObserver(
@@ -58,11 +152,11 @@ export default function Marquee({ items }: MarqueeProps) {
           observer.disconnect()
         }
       },
-      { threshold: 0.35 }
+      { rootMargin: '400px 0px', threshold: 0 }
     )
     observer.observe(el)
     return () => observer.disconnect()
-  }, [])
+  }, [inView])
 
   // Precompute section position on resize and update row transforms directly on compositor without scroll setState
   useEffect(() => {
@@ -96,16 +190,16 @@ export default function Marquee({ items }: MarqueeProps) {
       window.removeEventListener('resize', measure)
       window.removeEventListener('scroll', updateRows)
     }
-  }, [prefersReduced])
+  }, [prefersReduced, activeItems.length])
 
-  if (items.length === 0) {
+  if (activeItems.length === 0) {
     return null
   }
 
-  const row1 = items.filter((item) => item.row === 1)
-  const row2 = items.filter((item) => item.row === 2)
+  const row1 = activeItems.filter((item) => item.row === 1)
+  const row2 = activeItems.filter((item) => item.row === 2)
 
-  // Only duplicate marquee tiles once visible to reduce initial network payload and main-thread GIF decode
+  // Only duplicate marquee tiles once visible to reduce initial network payload and main-thread decode
   const row1Loop = inView ? [...row1, ...row1] : row1
   const row2Loop = inView ? [...row2, ...row2] : row2
 
@@ -113,6 +207,7 @@ export default function Marquee({ items }: MarqueeProps) {
     <section
       ref={ref}
       data-nav-theme="dark"
+      aria-label="Our Work in Motion"
       style={{
         background: 'var(--black)',
         padding: 'clamp(60px,8vw,120px) 0 40px',
@@ -138,7 +233,13 @@ export default function Marquee({ items }: MarqueeProps) {
             }}
           >
             {row1Loop.map((item, i) => (
-              <Tile key={`r1-${item.id}-${i}`} item={item} shouldLoad={inView} />
+              <Tile
+                key={`r1-${item.id}-${i}`}
+                item={item}
+                shouldLoad={inView}
+                prefersReduced={prefersReduced}
+                onError={handleTileError}
+              />
             ))}
           </div>
         </div>
@@ -157,7 +258,13 @@ export default function Marquee({ items }: MarqueeProps) {
             }}
           >
             {row2Loop.map((item, i) => (
-              <Tile key={`r2-${item.id}-${i}`} item={item} shouldLoad={inView} />
+              <Tile
+                key={`r2-${item.id}-${i}`}
+                item={item}
+                shouldLoad={inView}
+                prefersReduced={prefersReduced}
+                onError={handleTileError}
+              />
             ))}
           </div>
         </div>

@@ -29,10 +29,12 @@ import type { PublicProductCollageItem } from '@/lib/services/public-content'
 
 interface CollagePhotoCardProps {
   item: PublicProductCollageItem
+  linkToProjects: boolean
 }
 
 const CollagePhotoCardContent = memo(function CollagePhotoCardContent({
   item,
+  linkToProjects,
 }: CollagePhotoCardProps) {
   const { src, srcSet, isCloudinary } = useMemo(
     () => buildCloudinaryPortraitSrcSet(item.url, 360),
@@ -64,7 +66,7 @@ const CollagePhotoCardContent = memo(function CollagePhotoCardContent({
     </>
   )
 
-  if (item.projectSlug) {
+  if (item.projectSlug && linkToProjects) {
     return (
       <Link
         href={`/projects/${item.projectSlug}`}
@@ -79,7 +81,13 @@ const CollagePhotoCardContent = memo(function CollagePhotoCardContent({
   return <div className="products-card-frame">{media}</div>
 })
 
-const DesktopSlotCard = memo(function DesktopSlotCard({ slot }: { slot: ResolvedCollageSlot }) {
+const DesktopSlotCard = memo(function DesktopSlotCard({
+  slot,
+  linkToProjects,
+}: {
+  slot: ResolvedCollageSlot
+  linkToProjects: boolean
+}) {
   if (!slot.item) {
     return (
       <div className="products-card-wrap">
@@ -90,7 +98,7 @@ const DesktopSlotCard = memo(function DesktopSlotCard({ slot }: { slot: Resolved
 
   return (
     <div className="products-card-wrap products-photo-card">
-      <CollagePhotoCardContent item={slot.item} />
+      <CollagePhotoCardContent item={slot.item} linkToProjects={linkToProjects} />
     </div>
   )
 })
@@ -101,12 +109,14 @@ const DesktopCollageColumn = memo(function DesktopCollageColumn({
   smoothProgress,
   centerOpacity,
   instantFlank,
+  linkToProjects,
 }: {
   colSpec: CollageColumnSpec
   slots: ResolvedCollageSlot[]
   smoothProgress: MotionValue<number>
   centerOpacity: MotionValue<number>
   instantFlank: boolean
+  linkToProjects: boolean
 }) {
   const colSpan = Math.max(0.01, colSpec.progressEnd - colSpec.progressStart)
 
@@ -144,7 +154,7 @@ const DesktopCollageColumn = memo(function DesktopCollageColumn({
       }
     >
       {slots.map((slot) => (
-        <DesktopSlotCard key={slot.id} slot={slot} />
+        <DesktopSlotCard key={slot.id} slot={slot} linkToProjects={linkToProjects} />
       ))}
     </motion.div>
   )
@@ -154,12 +164,14 @@ interface ProductsCollageProps {
   title?: string
   subtitle?: string
   items: PublicProductCollageItem[]
+  linkToProjects?: boolean
 }
 
 function ProductsCollageTrack({
   title = 'Products we offer',
   subtitle = '',
   items,
+  linkToProjects = true,
 }: ProductsCollageProps) {
   const trackRef = useRef<HTMLElement>(null)
   const mobileGridRef = useRef<HTMLDivElement>(null)
@@ -353,6 +365,7 @@ function ProductsCollageTrack({
               smoothProgress={desktopProgress}
               centerOpacity={centerOpacity}
               instantFlank={instantFlank}
+              linkToProjects={linkToProjects}
             />
           ))}
         </div>
@@ -369,7 +382,10 @@ function ProductsCollageTrack({
                   key={mobileTopItems[idx]!.id}
                   className="products-card-wrap products-photo-card"
                 >
-                  <CollagePhotoCardContent item={mobileTopItems[idx]!} />
+                  <CollagePhotoCardContent
+                    item={mobileTopItems[idx]!}
+                    linkToProjects={linkToProjects}
+                  />
                 </div>
               ) : (
                 <div key={`m-top-l-${idx}`} className="products-card-wrap">
@@ -388,7 +404,10 @@ function ProductsCollageTrack({
                   key={mobileTopItems[idx]!.id}
                   className="products-card-wrap products-photo-card"
                 >
-                  <CollagePhotoCardContent item={mobileTopItems[idx]!} />
+                  <CollagePhotoCardContent
+                    item={mobileTopItems[idx]!}
+                    linkToProjects={linkToProjects}
+                  />
                 </div>
               ) : (
                 <div key={`m-top-r-${idx}`} className="products-card-wrap">
@@ -427,7 +446,10 @@ function ProductsCollageTrack({
                   key={mobileBottomItems[idx]!.id}
                   className="products-card-wrap products-photo-card"
                 >
-                  <CollagePhotoCardContent item={mobileBottomItems[idx]!} />
+                  <CollagePhotoCardContent
+                    item={mobileBottomItems[idx]!}
+                    linkToProjects={linkToProjects}
+                  />
                 </div>
               ) : (
                 <div key={`m-bot-l-${idx}`} className="products-card-wrap">
@@ -446,7 +468,10 @@ function ProductsCollageTrack({
                   key={mobileBottomItems[idx]!.id}
                   className="products-card-wrap products-photo-card"
                 >
-                  <CollagePhotoCardContent item={mobileBottomItems[idx]!} />
+                  <CollagePhotoCardContent
+                    item={mobileBottomItems[idx]!}
+                    linkToProjects={linkToProjects}
+                  />
                 </div>
               ) : (
                 <div key={`m-bot-r-${idx}`} className="products-card-wrap">

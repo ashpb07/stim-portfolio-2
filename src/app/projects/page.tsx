@@ -1,21 +1,53 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
 import Navbar from '@/components/public/Navbar'
 import Footer from '@/components/public/Footer'
 import MediaRenderer from '@/components/public/MediaRenderer'
 import { formatProjectCardNumber } from '@/lib/projects/gallery-motion'
-import { getPublicHomeData, getPublishedProjects } from '@/lib/services/public-content'
+import { isSectionVisible } from '@/lib/sections/visibility'
+import {
+  getPublicHomeData,
+  getPublicSiteSettings,
+  getPublishedProjects,
+} from '@/lib/services/public-content'
+import { isDatabaseConfigured } from '@/db'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
-  title: 'Projects — Stim Solutions',
-  description: 'Selected case studies and digital products crafted by Stim Solutions.',
-  alternates: { canonical: '/projects' },
+export async function generateMetadata(): Promise<Metadata> {
+  if (isDatabaseConfigured()) {
+    try {
+      const settings = await getPublicSiteSettings()
+      if (!isSectionVisible(settings.sectionVisibility, 'projects')) {
+        notFound()
+      }
+    } catch (err) {
+      if (
+        err &&
+        typeof err === 'object' &&
+        'digest' in err &&
+        String((err as { digest?: unknown }).digest).includes('NEXT_HTTP_ERROR_FALLBACK;404')
+      ) {
+        throw err
+      }
+      // Fall through to default metadata if settings lookup fails
+    }
+  }
+
+  return {
+    title: 'Projects — Stim Solutions',
+    description: 'Selected case studies and digital products crafted by Stim Solutions.',
+    alternates: { canonical: '/projects' },
+  }
 }
 
 export default async function ProjectsIndexPage() {
   const [projects, homeData] = await Promise.all([getPublishedProjects(), getPublicHomeData()])
+
+  if (!isSectionVisible(homeData.settings.sectionVisibility, 'projects')) {
+    notFound()
+  }
 
   const visibleSections = {
     about: true,

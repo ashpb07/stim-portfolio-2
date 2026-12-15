@@ -7,10 +7,11 @@ import MediaRenderer from '@/components/public/MediaRenderer'
 import {
   getProjectForPreview,
   getPublicHomeData,
+  getPublicSiteSettings,
   getPublishedProjectBySlug,
 } from '@/lib/services/public-content'
-import { getOptionalSession } from '@/lib/auth/permissions'
-import { hasPermission } from '@/lib/auth/permissions'
+import { isSectionVisible } from '@/lib/sections/visibility'
+import { getOptionalSession, hasPermission } from '@/lib/auth/permissions'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,6 +24,13 @@ export async function generateMetadata({
   params,
   searchParams,
 }: ProjectDetailProps): Promise<Metadata> {
+  const settings = await getPublicSiteSettings().catch(() => null)
+  const projectsEnabled = settings ? isSectionVisible(settings.sectionVisibility, 'projects') : true
+
+  if (!projectsEnabled) {
+    notFound()
+  }
+
   const { slug } = await params
   const { preview } = await searchParams
   const project = await getPublishedProjectBySlug(slug)
@@ -58,6 +66,12 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
     canPreview ? getProjectForPreview(slug) : getPublishedProjectBySlug(slug),
   ])
 
+  const projectsSectionEnabled = isSectionVisible(homeData.settings.sectionVisibility, 'projects')
+
+  if (!projectsSectionEnabled && !canPreview) {
+    notFound()
+  }
+
   if (!project) {
     notFound()
   }
@@ -71,7 +85,7 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
     process: homeData.processSteps.length > 0,
     services: homeData.services.length > 0,
     products: homeData.productsCollage.length > 0,
-    projects: homeData.projects.length > 0,
+    projects: projectsSectionEnabled && homeData.projects.length > 0,
     pricing: homeData.pricingPlans.length > 0,
     team: homeData.teamMembers.length > 0,
     testimonials: homeData.testimonials.length > 0,

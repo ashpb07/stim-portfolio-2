@@ -3,7 +3,6 @@ import { neonConfig, Pool } from '@neondatabase/serverless'
 import { drizzle } from 'drizzle-orm/neon-serverless'
 import { count } from 'drizzle-orm'
 import ws from 'ws'
-import { GIFS_ROW1, GIFS_ROW2 } from '../data/gifs'
 import { PLANS } from '../data/pricing'
 import { PROJECTS } from '../data/projects'
 import { SERVICES } from '../data/services'
@@ -36,22 +35,7 @@ export async function runSeed(databaseUrl?: string) {
   try {
     await db.transaction(async (tx) => {
       // 1. Site settings singleton (never overwrites existing settings)
-      const marqueeMedia: schema.MarqueeMediaItem[] = [
-        ...GIFS_ROW1.map((urlItem, index) => ({
-          id: `r1-${index + 1}`,
-          row: 1 as const,
-          mediaId: null,
-          fallbackUrl: urlItem,
-          alt: `Portfolio showcase reel ${index + 1}`,
-        })),
-        ...GIFS_ROW2.map((urlItem, index) => ({
-          id: `r2-${index + 1}`,
-          row: 2 as const,
-          mediaId: null,
-          fallbackUrl: urlItem,
-          alt: `Portfolio showcase reel ${GIFS_ROW1.length + index + 1}`,
-        })),
-      ]
+      const marqueeMedia: schema.MarqueeMediaItem[] = []
 
       const decorativeImages: schema.DecorativeImagesConfig = {
         moon: {

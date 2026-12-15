@@ -2,7 +2,8 @@
 
 import { revalidatePath } from 'next/cache'
 import { eq } from 'drizzle-orm'
-import { db, siteSettings } from '@/db'
+import { z } from 'zod'
+import { db, siteSettings, TOGGLEABLE_SECTION_IDS, type SectionVisibilityConfig } from '@/db'
 import { requirePermission, writeAuditLog } from '@/lib/auth/permissions'
 import {
   buildEmailBrandHeader,
@@ -11,9 +12,86 @@ import {
   sendTrackedEmail,
 } from '@/lib/email/resend'
 import { checkRateLimit } from '@/lib/rate-limit'
+import { isSectionVisible, parseSectionVisibility } from '@/lib/sections/visibility'
 import { CACHE_TAGS, revalidatePublicContent } from '@/lib/services/public-content'
 import { siteSettingsInputSchema } from '@/lib/validation/cms'
 import type { ActionResult } from './content'
+
+const sectionVisibilityToggleSchema = z.object({
+  sectionId: z.enum(TOGGLEABLE_SECTION_IDS),
+  visible: z.boolean(),
+})
+
+export async function updateSectionVisibilityAction(
+  input: unknown
+): Promise<ActionResult<{ sectionVisibility: SectionVisibilityConfig }>> {
+  try {
+    const actor = await requirePermission('settings:write')
+    const parsed = sectionVisibilityToggleSchema.safeParse(input)
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: parsed.error.issues[0]?.message ?? 'Invalid section visibility payload.',
+      }
+    }
+
+    const { sectionId, visible } = parsed.data
+
+    const { oldValue, nextVisibility } = await db.transaction(async (tx) => {
+      const rows = await tx
+        .select({ sectionVisibility: siteSettings.sectionVisibility })
+        .from(siteSettings)
+        .where(eq(siteSettings.id, 1))
+        .limit(1)
+        .for('update')
+
+      const row = rows[0]
+      if (!row) {
+        throw new Error('Site settings have not been seeded yet.')
+      }
+
+      const current = parseSectionVisibility(row.sectionVisibility)
+      const prevValue = isSectionVisible(current, sectionId)
+      const updated: SectionVisibilityConfig = {
+        ...current,
+        [sectionId]: visible,
+      }
+
+      await tx
+        .update(siteSettings)
+        .set({
+          sectionVisibility: updated,
+          updatedAt: new Date(),
+        })
+        .where(eq(siteSettings.id, 1))
+
+      return { oldValue: prevValue, nextVisibility: updated }
+    })
+
+    await writeAuditLog({
+      actor,
+      action: 'section.visibility_changed',
+      entityType: 'site_settings',
+      entityId: '1',
+      details: {
+        sectionId,
+        oldValue,
+        newValue: visible,
+      },
+    })
+
+    revalidatePublicContent([CACHE_TAGS.SETTINGS, CACHE_TAGS.PROJECTS])
+    revalidatePath('/admin/settings')
+    revalidatePath('/admin/projects')
+
+    return { ok: true, data: { sectionVisibility: nextVisibility } }
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Failed to update section visibility.',
+    }
+  }
+}
 
 export async function sendTestEmailAction(): Promise<
   ActionResult<{ status: 'sent' | 'failed' | 'skipped'; error: string | null }>

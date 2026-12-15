@@ -32,6 +32,10 @@ export const PROCESS_STEP_ICONS = [
 ] as const
 export type ProcessStepIcon = (typeof PROCESS_STEP_ICONS)[number]
 
+export const TOGGLEABLE_SECTION_IDS = ['projects'] as const
+export type ToggleableSectionId = (typeof TOGGLEABLE_SECTION_IDS)[number]
+export type SectionVisibilityConfig = Partial<Record<ToggleableSectionId, boolean>>
+
 export interface SocialLinks {
   x?: string
   linkedin?: string
@@ -458,6 +462,10 @@ export const siteSettings = pgTable(
     marqueeMedia: jsonb('marquee_media').$type<MarqueeMediaItem[]>().notNull().default([]),
     decorativeImages: jsonb('decorative_images')
       .$type<DecorativeImagesConfig>()
+      .notNull()
+      .default({}),
+    sectionVisibility: jsonb('section_visibility')
+      .$type<SectionVisibilityConfig>()
       .notNull()
       .default({}),
     seoTitle: text('seo_title').notNull(),

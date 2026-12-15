@@ -15,7 +15,7 @@ const cspDirectives = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: ${cloudinaryOrigin} https://motionsites.ai https://shrug-person-78902957.figma.site https://images.higgs.ai`,
+  `img-src 'self' data: blob: ${cloudinaryOrigin} https://shrug-person-78902957.figma.site https://images.higgs.ai`,
   `media-src 'self' blob: ${cloudinaryOrigin}`,
   `connect-src 'self' https://api.cloudinary.com ${cloudinaryOrigin}`,
   "font-src 'self' data:",
@@ -53,10 +53,6 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: 'res.cloudinary.com',
         pathname: `/${cloudName}/**`,
-      },
-      {
-        protocol: 'https',
-        hostname: 'motionsites.ai',
       },
       {
         protocol: 'https',

@@ -16,6 +16,7 @@ import Footer from '@/components/public/Footer'
 import { HOME_SECTION_SEQUENCE, type HomeSectionKey } from '@/lib/navigation/site-nav'
 import { getPublicHomeData, getPublicSiteSettings } from '@/lib/services/public-content'
 import { createContactFormToken } from '@/lib/leads/form-token'
+import { isSectionVisible } from '@/lib/sections/visibility'
 import { resolveSiteUrl } from '@/lib/seo/indexing'
 import { isDatabaseConfigured } from '@/db'
 
@@ -81,8 +82,10 @@ export default async function HomePage({
 } = {}) {
   const data = await getPublicHomeData()
 
-  let projectItems = data.projects
-  if (process.env.NODE_ENV === 'development' && searchParams) {
+  const projectsSectionEnabled = isSectionVisible(data.settings.sectionVisibility, 'projects')
+
+  let projectItems = projectsSectionEnabled ? data.projects : []
+  if (projectsSectionEnabled && process.env.NODE_ENV === 'development' && searchParams) {
     const resolvedSearch = await searchParams
     if (resolvedSearch?.previewProjects === '1') {
       const { resolveDevPreviewProjects } = await import('@/lib/projects/dev-preview')
@@ -101,7 +104,7 @@ export default async function HomePage({
     process: data.processSteps.length > 0,
     services: data.services.length > 0,
     products: data.productsCollage.length > 0,
-    projects: projectItems.length > 0,
+    projects: projectsSectionEnabled && projectItems.length > 0,
     pricing: data.pricingPlans.length > 0,
     team: data.teamMembers.length > 0,
     testimonials: data.testimonials.length > 0,
@@ -147,9 +150,10 @@ export default async function HomePage({
         title={data.settings.productsTitle}
         subtitle={data.settings.productsSubtitle}
         items={data.productsCollage}
+        linkToProjects={projectsSectionEnabled}
       />
     ),
-    projects: <Projects key="projects" items={projectItems} />,
+    projects: projectsSectionEnabled ? <Projects key="projects" items={projectItems} /> : null,
     pricing: (
       <Pricing
         key="pricing"

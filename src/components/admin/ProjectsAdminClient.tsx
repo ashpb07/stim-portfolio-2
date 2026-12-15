@@ -49,6 +49,7 @@ export interface MediaOption {
 interface ProjectsAdminClientProps {
   projects: AdminProjectRow[]
   mediaOptions: MediaOption[]
+  projectsSectionVisible?: boolean
 }
 
 function slugify(value: string): string {
@@ -58,7 +59,11 @@ function slugify(value: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
-export default function ProjectsAdminClient({ projects, mediaOptions }: ProjectsAdminClientProps) {
+export default function ProjectsAdminClient({
+  projects,
+  mediaOptions,
+  projectsSectionVisible = true,
+}: ProjectsAdminClientProps) {
   const router = useRouter()
   const [editingId, setEditingId] = useState<string | 'new' | null>(null)
   const [title, setTitle] = useState('')
@@ -251,6 +256,43 @@ export default function ProjectsAdminClient({ projects, mediaOptions }: Projects
           + New Project
         </button>
       </div>
+
+      {!projectsSectionVisible && (
+        <div
+          role="status"
+          data-testid="projects-hidden-notice"
+          style={{
+            padding: '12px 16px',
+            borderRadius: 12,
+            background: 'rgba(245,158,11,0.12)',
+            border: '1px solid rgba(245,158,11,0.35)',
+            color: '#fcd34d',
+            fontSize: 13,
+            lineHeight: 1.6,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 10,
+          }}
+        >
+          <span>
+            The Projects section is hidden on the website. Collage projects still appear in Products
+            we offer.
+          </span>
+          <Link
+            href="/admin/settings#sections"
+            style={{
+              color: '#fff',
+              fontWeight: 600,
+              textDecoration: 'underline',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            Open Sections switch
+          </Link>
+        </div>
+      )}
 
       {feedback && (
         <p
