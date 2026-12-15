@@ -164,7 +164,9 @@ export default async function HomePage({
     ),
     team: <Team key="team" members={data.teamMembers} />,
     testimonials: <Testimonials key="testimonials" items={data.testimonials} />,
-    contact: <Contact key="contact" formToken={contactToken} />,
+    contact: (
+      <Contact key="contact" formToken={contactToken} contactEmail={data.settings.contactEmail} />
+    ),
   }
 
   return (

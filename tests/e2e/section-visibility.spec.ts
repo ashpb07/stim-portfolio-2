@@ -115,7 +115,10 @@ test.describe('Section visibility toggle (Projects off / on)', () => {
       // Check Menu & Footer have Projects link when ON
       await page.getByRole('button', { name: /open navigation menu/i }).click()
       await expect(page.getByRole('dialog').locator('a[href="#projects"]')).toBeVisible()
-      await page.getByRole('dialog').getByRole('button', { name: /close navigation menu/i }).click()
+      await page
+        .getByRole('dialog')
+        .getByRole('button', { name: /close navigation menu/i })
+        .click()
       await expect(page.locator('footer a[href="#projects"]')).toBeVisible()
 
       // 2. Turn Projects OFF in /admin/settings with confirmation
@@ -156,7 +159,10 @@ test.describe('Section visibility toggle (Projects off / on)', () => {
         // Menu overlay has no #projects
         await page.getByRole('button', { name: /open navigation menu/i }).click()
         await expect(page.getByRole('dialog').locator('a[href="#projects"]')).toHaveCount(0)
-        await page.getByRole('dialog').getByRole('button', { name: /close navigation menu/i }).click()
+        await page
+          .getByRole('dialog')
+          .getByRole('button', { name: /close navigation menu/i })
+          .click()
 
         // Footer has no #projects
         await expect(page.locator('footer a[href="#projects"]')).toHaveCount(0)

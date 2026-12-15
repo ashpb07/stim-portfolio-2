@@ -70,7 +70,7 @@ export const HOME_SECTION_SEQUENCE: readonly HomeSectionNavItem[] = [
     navTheme: 'dark',
     defaultVisible: false,
   },
-  { key: 'contact', label: 'Contact', hash: '#contact', navTheme: 'light', defaultVisible: true },
+  { key: 'contact', label: 'Contact', hash: '#contact', navTheme: 'dark', defaultVisible: true },
 ] as const
 
 export const DEFAULT_VISIBLE_SECTIONS: VisibleSections = {
