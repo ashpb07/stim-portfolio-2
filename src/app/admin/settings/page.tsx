@@ -3,6 +3,7 @@ import { desc, eq } from 'drizzle-orm'
 import { db, media, siteSettings } from '@/db'
 import { getOptionalSession, hasPermission } from '@/lib/auth/permissions'
 import { getSenderEmailDiagnostics } from '@/lib/email/resend'
+import { parseSectionVisibility } from '@/lib/sections/visibility'
 import SettingsAdminClient from '@/components/admin/SettingsAdminClient'
 
 export const dynamic = 'force-dynamic'
@@ -58,6 +59,7 @@ export default async function AdminSettingsPage() {
         footerLinks: s.footerLinks ?? [],
         marqueeMedia: s.marqueeMedia ?? [],
         decorativeImages: s.decorativeImages ?? {},
+        sectionVisibility: parseSectionVisibility(s.sectionVisibility),
         seoTitle: s.seoTitle,
         seoDescription: s.seoDescription,
         ogImageMediaId: s.ogImageMediaId,

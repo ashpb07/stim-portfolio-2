@@ -1,7 +1,8 @@
 import { redirect } from 'next/navigation'
-import { asc, desc, inArray } from 'drizzle-orm'
-import { db, media, projectMedia, projects } from '@/db'
+import { asc, desc, eq, inArray } from 'drizzle-orm'
+import { db, media, projectMedia, projects, siteSettings } from '@/db'
 import { getOptionalSession, hasPermission } from '@/lib/auth/permissions'
+import { isSectionVisible, parseSectionVisibility } from '@/lib/sections/visibility'
 import ProjectsAdminClient, {
   type AdminProjectMediaRow,
   type AdminProjectRow,
@@ -14,7 +15,7 @@ export default async function AdminProjectsPage() {
   if (!actor) redirect('/login')
   if (!hasPermission(actor.user.role, 'content:read')) redirect('/admin')
 
-  const [projectRows, mediaRows] = await Promise.all([
+  const [projectRows, mediaRows, settingsRows] = await Promise.all([
     db.select().from(projects).orderBy(asc(projects.sortOrder), asc(projects.createdAt)),
     db
       .select({
@@ -26,7 +27,17 @@ export default async function AdminProjectsPage() {
       })
       .from(media)
       .orderBy(desc(media.createdAt)),
+    db
+      .select({ sectionVisibility: siteSettings.sectionVisibility })
+      .from(siteSettings)
+      .where(eq(siteSettings.id, 1))
+      .limit(1),
   ])
+
+  const projectsSectionVisible = isSectionVisible(
+    parseSectionVisibility(settingsRows[0]?.sectionVisibility),
+    'projects'
+  )
 
   const projectIds = projectRows.map((p) => p.id)
   const pmRows =
@@ -70,5 +81,11 @@ export default async function AdminProjectsPage() {
     mediaAttachments: attachmentsByProject.get(p.id) ?? [],
   }))
 
-  return <ProjectsAdminClient projects={formattedProjects} mediaOptions={mediaRows} />
+  return (
+    <ProjectsAdminClient
+      projects={formattedProjects}
+      mediaOptions={mediaRows}
+      projectsSectionVisible={projectsSectionVisible}
+    />
+  )
 }

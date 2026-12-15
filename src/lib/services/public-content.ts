@@ -714,14 +714,14 @@ export const getPublicHomeData = unstable_cache(
 export function revalidatePublicContent(tags: string[] = [CACHE_TAGS.ALL], slug?: string): void {
   const uniqueTags = Array.from(new Set([CACHE_TAGS.ALL, ...tags]))
   for (const tag of uniqueTags) {
-    revalidateTag(tag, 'max')
+    revalidateTag(tag, { expire: 0 })
   }
   revalidatePath('/')
   revalidatePath('/projects')
   revalidatePath('/projects/[slug]', 'page')
   revalidatePath('/sitemap.xml')
   if (slug) {
-    revalidateTag(`project:${slug}`, 'max')
+    revalidateTag(`project:${slug}`, { expire: 0 })
     revalidatePath(`/projects/${slug}`)
   }
 }
