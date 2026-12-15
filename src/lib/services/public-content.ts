@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { revalidatePath, revalidateTag, unstable_cache } from 'next/cache'
 import { ensureHttpsCloudinaryUrl } from '@/lib/media/urls'
+import { parseSectionVisibility, type SectionVisibilityConfig } from '@/lib/sections/visibility'
 import {
   db,
   heroStats,
@@ -189,6 +190,7 @@ export interface PublicSiteSettings {
     lego: ResolvedMediaAsset | null
     grp: ResolvedMediaAsset | null
   }
+  sectionVisibility: SectionVisibilityConfig
   seoTitle: string
   seoDescription: string
   ogImageUrl: string | null
@@ -278,16 +280,17 @@ async function fetchSiteSettingsUncached(): Promise<PublicSiteSettings> {
 
   const marqueeItems: PublicMarqueeItem[] = marqueeCfg
     .map((item) => {
-      const asset = toResolvedAsset(
-        item.mediaId ? mediaMap.get(item.mediaId) : undefined,
-        item.fallbackUrl,
-        item.alt ?? ''
-      )
+      const mediaRow = item.mediaId ? mediaMap.get(item.mediaId) : undefined
+      // Do not hotlink legacy third-party motionsites.ai URLs
+      const safeFallback =
+        item.fallbackUrl && !item.fallbackUrl.includes('motionsites.ai') ? item.fallbackUrl : null
+      const asset = toResolvedAsset(mediaRow, safeFallback, item.alt ?? '')
       if (!asset) return null
+      const resolvedAlt = item.alt?.trim() || asset.altText
       return {
         id: item.id,
         row: item.row,
-        asset,
+        asset: { ...asset, altText: resolvedAlt },
       }
     })
     .filter((item): item is PublicMarqueeItem => item !== null)
@@ -334,6 +337,7 @@ async function fetchSiteSettingsUncached(): Promise<PublicSiteSettings> {
       lego: resolveDec('lego'),
       grp: resolveDec('grp'),
     },
+    sectionVisibility: parseSectionVisibility(row.sectionVisibility),
     seoTitle: row.seoTitle,
     seoDescription: row.seoDescription,
     ogImageUrl: ogMedia?.secureUrl ? ensureHttpsCloudinaryUrl(ogMedia.secureUrl) : null,
@@ -627,7 +631,7 @@ async function fetchPublishedProductsCollageUncached(): Promise<PublicProductCol
 
 export const getPublicSiteSettings = unstable_cache(
   fetchSiteSettingsUncached,
-  ['public-site-settings-v2'],
+  ['public-site-settings-v3'],
   { tags: [CACHE_TAGS.ALL, CACHE_TAGS.SETTINGS], revalidate: 3600 }
 )
 
@@ -690,7 +694,7 @@ export const getPublicHomeData = unstable_cache(
       testimonials: testimonialList,
     }
   },
-  ['public-home-data-v4'],
+  ['public-home-data-v5'],
   {
     tags: [
       CACHE_TAGS.ALL,
@@ -714,6 +718,7 @@ export function revalidatePublicContent(tags: string[] = [CACHE_TAGS.ALL], slug?
   }
   revalidatePath('/')
   revalidatePath('/projects')
+  revalidatePath('/projects/[slug]', 'page')
   revalidatePath('/sitemap.xml')
   if (slug) {
     revalidateTag(`project:${slug}`, 'max')

@@ -6,10 +6,21 @@ import type {
   DecorativeImagesConfig,
   FooterLinkItem,
   MarqueeMediaItem,
+  SectionVisibilityConfig,
   SocialLinks,
+  ToggleableSectionId,
 } from '@/db/schema'
-import { sendTestEmailAction, updateSiteSettingsAction } from '@/app/admin/actions/settings'
+import {
+  sendTestEmailAction,
+  updateSectionVisibilityAction,
+  updateSiteSettingsAction,
+} from '@/app/admin/actions/settings'
 import type { SenderEmailDiagnostics } from '@/lib/email/resend'
+import {
+  isSectionVisible,
+  TOGGLEABLE_SECTIONS,
+  type ToggleableSectionDefinition,
+} from '@/lib/sections/visibility'
 import type { MediaOption } from './ProjectsAdminClient'
 
 interface SettingsData {
@@ -37,6 +48,7 @@ interface SettingsData {
   footerLinks: FooterLinkItem[]
   marqueeMedia: MarqueeMediaItem[]
   decorativeImages: DecorativeImagesConfig
+  sectionVisibility?: SectionVisibilityConfig
   seoTitle: string
   seoDescription: string
   ogImageMediaId: string | null
@@ -53,6 +65,16 @@ export default function SettingsAdminClient({
 }) {
   const router = useRouter()
   const [form, setForm] = useState<SettingsData>(initial)
+  const [sectionVisibility, setSectionVisibility] = useState<SectionVisibilityConfig>(
+    initial.sectionVisibility ?? {}
+  )
+  const [sectionBusyId, setSectionBusyId] = useState<ToggleableSectionId | null>(null)
+  const [confirmHideSection, setConfirmHideSection] = useState<ToggleableSectionDefinition | null>(
+    null
+  )
+  const [sectionToast, setSectionToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(
+    null
+  )
   const [busy, setBusy] = useState(false)
   const [testBusy, setTestBusy] = useState(false)
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
@@ -82,6 +104,37 @@ export default function SettingsAdminClient({
         text: 'Test email was not sent',
         detail: res.data?.error || 'Check Resend domain verification and EMAIL_FROM.',
       })
+    }
+  }
+
+  const applySectionVisibility = async (def: ToggleableSectionDefinition, visible: boolean) => {
+    setSectionBusyId(def.id)
+    setSectionToast(null)
+    const res = await updateSectionVisibilityAction({ sectionId: def.id, visible })
+    setSectionBusyId(null)
+    if (!res.ok) {
+      setSectionToast({ type: 'err', text: res.error })
+      return
+    }
+    if (res.data?.sectionVisibility) {
+      setSectionVisibility(res.data.sectionVisibility)
+    } else {
+      setSectionVisibility((prev) => ({ ...prev, [def.id]: visible }))
+    }
+    setConfirmHideSection(null)
+    setSectionToast({
+      type: 'ok',
+      text: `${def.label} is now ${visible ? 'visible' : 'hidden'} on the website.`,
+    })
+    router.refresh()
+  }
+
+  const handleSectionSwitchClick = (def: ToggleableSectionDefinition) => {
+    const currentlyVisible = isSectionVisible(sectionVisibility, def.id)
+    if (currentlyVisible) {
+      setConfirmHideSection(def)
+    } else {
+      void applySectionVisibility(def, true)
     }
   }
 
@@ -174,6 +227,183 @@ export default function SettingsAdminClient({
           {feedback.text}
         </p>
       )}
+
+      {/* Sections Visibility */}
+      <section
+        id="sections"
+        data-testid="sections-visibility-card"
+        className="glass-dark"
+        style={{ borderRadius: 16, padding: 22, display: 'grid', gap: 14 }}
+      >
+        <div>
+          <h2 className="display" style={{ fontSize: '1.3rem', marginBottom: 4 }}>
+            Sections
+          </h2>
+          <p style={{ color: 'rgba(255,255,255,0.58)', fontSize: 13 }}>
+            Control which public sections and routes are visible on the website.
+          </p>
+        </div>
+
+        {sectionToast && (
+          <p
+            role={sectionToast.type === 'err' ? 'alert' : 'status'}
+            data-testid="section-visibility-toast"
+            style={{
+              padding: '10px 14px',
+              borderRadius: 10,
+              fontSize: 13,
+              background:
+                sectionToast.type === 'err' ? 'rgba(239,68,68,0.12)' : 'rgba(34,197,94,0.12)',
+              color: sectionToast.type === 'err' ? '#fca5a5' : '#86efac',
+            }}
+          >
+            {sectionToast.text}
+          </p>
+        )}
+
+        <div style={{ display: 'grid', gap: 12 }}>
+          {TOGGLEABLE_SECTIONS.map((def) => {
+            const visible = isSectionVisible(sectionVisibility, def.id)
+            const isBusy = sectionBusyId === def.id
+            return (
+              <div
+                key={def.id}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  gap: 16,
+                  padding: '14px 16px',
+                  borderRadius: 12,
+                  background: 'rgba(255,255,255,0.03)',
+                  border: '1px solid rgba(255,255,255,0.08)',
+                }}
+              >
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: 15, fontWeight: 600, color: '#fff', marginBottom: 4 }}>
+                    {def.label}
+                  </div>
+                  <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.62)', lineHeight: 1.55 }}>
+                    {def.description}
+                  </p>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+                  <span
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 500,
+                      color: visible ? '#86efac' : '#fcd34d',
+                    }}
+                  >
+                    {visible ? 'On' : 'Off'}
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={visible}
+                    aria-label={def.label}
+                    data-testid={`section-switch-${def.id}`}
+                    disabled={isBusy}
+                    onClick={() => handleSectionSwitchClick(def)}
+                    style={{
+                      position: 'relative',
+                      width: 46,
+                      height: 26,
+                      borderRadius: 999,
+                      border: '1px solid rgba(255,255,255,0.2)',
+                      background: visible ? 'var(--accent)' : 'rgba(255,255,255,0.14)',
+                      cursor: isBusy ? 'not-allowed' : 'pointer',
+                      opacity: isBusy ? 0.6 : 1,
+                      transition: 'background 0.2s ease',
+                      padding: 0,
+                      flexShrink: 0,
+                    }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        position: 'absolute',
+                        top: 2,
+                        left: visible ? 22 : 2,
+                        width: 20,
+                        height: 20,
+                        borderRadius: '50%',
+                        background: '#ffffff',
+                        transition: 'left 0.2s ease',
+                      }}
+                    />
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+
+        {confirmHideSection && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Confirm hiding ${confirmHideSection.label}`}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(0,0,0,0.75)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 16,
+              zIndex: 100,
+            }}
+          >
+            <div
+              className="glass-dark"
+              style={{ maxWidth: 440, width: '100%', borderRadius: 20, padding: 24 }}
+            >
+              <h3 className="display" style={{ fontSize: '1.25rem', marginBottom: 10 }}>
+                Hide {confirmHideSection.label}?
+              </h3>
+              <p
+                style={{
+                  color: 'rgba(255,255,255,0.72)',
+                  fontSize: 14,
+                  lineHeight: 1.6,
+                  marginBottom: 18,
+                }}
+              >
+                {confirmHideSection.description}
+              </p>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                <button
+                  type="button"
+                  onClick={() => setConfirmHideSection(null)}
+                  className="btn-secondary"
+                  style={{ padding: '8px 14px', fontSize: 13 }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  data-testid="confirm-hide-section-btn"
+                  disabled={sectionBusyId === confirmHideSection.id}
+                  onClick={() => void applySectionVisibility(confirmHideSection, false)}
+                  style={{
+                    padding: '8px 16px',
+                    borderRadius: 999,
+                    border: 'none',
+                    background: '#dc2626',
+                    color: '#fff',
+                    fontSize: 13,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {sectionBusyId === confirmHideSection.id ? 'Updating…' : 'Turn Off'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
 
       {/* Company & Hero */}
       <section
@@ -705,124 +935,212 @@ export default function SettingsAdminClient({
               Marquee Showcase Media
             </h2>
             <p style={{ color: 'rgba(255,255,255,0.55)', fontSize: 13 }}>
-              Replace any marquee tile with an uploaded Cloudinary image or video while keeping
-              existing assets until replaced.
+              Choose images or videos from your Cloudinary Media Library, set their row, order, and
+              alt text. Leave empty to hide the &ldquo;Our Work in Motion&rdquo; section.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() =>
-              setForm({
-                ...form,
-                marqueeMedia: [
-                  ...form.marqueeMedia,
-                  { id: `custom-${Date.now()}`, row: 1, mediaId: null, fallbackUrl: '', alt: '' },
-                ],
-              })
-            }
-            className="btn-secondary"
-            style={{ padding: '6px 12px', fontSize: 12 }}
-          >
-            + Add Tile
-          </button>
-        </div>
-
-        <div
-          style={{ display: 'grid', gap: 8, maxHeight: 360, overflowY: 'auto', paddingRight: 4 }}
-        >
-          {form.marqueeMedia.map((item, idx) => (
-            <div
-              key={item.id}
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '85px 1fr 1fr auto',
-                gap: 8,
-                alignItems: 'center',
-              }}
-            >
-              <select
-                aria-label={`Marquee tile ${idx + 1} row`}
-                value={item.row}
-                onChange={(e) => {
-                  const row = Number(e.target.value) === 2 ? (2 as const) : (1 as const)
-                  setForm({
-                    ...form,
-                    marqueeMedia: form.marqueeMedia.map((m, i) => (i === idx ? { ...m, row } : m)),
-                  })
-                }}
-                className="c-input"
-              >
-                <option value={1} style={{ color: '#000' }}>
-                  Row 1
-                </option>
-                <option value={2} style={{ color: '#000' }}>
-                  Row 2
-                </option>
-              </select>
-
-              <select
-                aria-label={`Marquee tile ${idx + 1} library media`}
-                value={item.mediaId ?? ''}
-                onChange={(e) => {
-                  const mediaId = e.target.value || null
-                  setForm({
-                    ...form,
-                    marqueeMedia: form.marqueeMedia.map((m, i) =>
-                      i === idx ? { ...m, mediaId } : m
-                    ),
-                  })
-                }}
-                className="c-input"
-              >
-                <option value="" style={{ color: '#000' }}>
-                  -- Use current fallback asset --
-                </option>
-                {mediaOptions
-                  .filter((m) => m.resourceType !== 'raw')
-                  .map((m) => (
-                    <option key={m.id} value={m.id} style={{ color: '#000' }}>
-                      {m.publicId} ({m.resourceType})
-                    </option>
-                  ))}
-              </select>
-
-              <input
-                aria-label={`Marquee tile ${idx + 1} fallback URL`}
-                value={item.fallbackUrl ?? ''}
-                placeholder="Fallback URL"
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    marqueeMedia: form.marqueeMedia.map((m, i) =>
-                      i === idx ? { ...m, fallbackUrl: e.target.value || null } : m
-                    ),
-                  })
-                }
-                className="c-input"
-              />
-
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {form.marqueeMedia.length > 0 && (
               <button
                 type="button"
                 onClick={() =>
                   setForm({
                     ...form,
-                    marqueeMedia: form.marqueeMedia.filter((_, i) => i !== idx),
+                    marqueeMedia: [],
                   })
                 }
+                className="btn-secondary"
                 style={{
-                  padding: '6px 10px',
-                  borderRadius: 8,
-                  border: '1px solid rgba(239,68,68,0.4)',
-                  background: 'transparent',
-                  color: '#fca5a5',
+                  padding: '6px 12px',
                   fontSize: 12,
-                  cursor: 'pointer',
+                  borderColor: 'rgba(239,68,68,0.4)',
+                  color: '#fca5a5',
                 }}
               >
-                Remove
+                Clear All
               </button>
-            </div>
-          ))}
+            )}
+            <button
+              type="button"
+              onClick={() =>
+                setForm({
+                  ...form,
+                  marqueeMedia: [
+                    ...form.marqueeMedia,
+                    { id: `custom-${Date.now()}`, row: 1, mediaId: null, fallbackUrl: '', alt: '' },
+                  ],
+                })
+              }
+              className="btn-secondary"
+              style={{ padding: '6px 12px', fontSize: 12 }}
+            >
+              + Add Tile
+            </button>
+          </div>
+        </div>
+
+        <div
+          style={{ display: 'grid', gap: 10, maxHeight: 420, overflowY: 'auto', paddingRight: 4 }}
+        >
+          {form.marqueeMedia.length === 0 ? (
+            <p style={{ color: 'rgba(255,255,255,0.45)', fontSize: 13, margin: 0 }}>
+              No marquee tiles configured. The &ldquo;Our Work in Motion&rdquo; section is hidden on
+              the home page until you add Media Library items.
+            </p>
+          ) : (
+            form.marqueeMedia.map((item, idx) => {
+              const isLegacyExternal =
+                !item.mediaId && Boolean(item.fallbackUrl?.includes('motionsites.ai'))
+              return (
+                <div
+                  key={item.id}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '85px 1.2fr 1fr auto auto auto',
+                    gap: 8,
+                    alignItems: 'center',
+                  }}
+                >
+                  <select
+                    aria-label={`Marquee tile ${idx + 1} row`}
+                    value={item.row}
+                    onChange={(e) => {
+                      const row = Number(e.target.value) === 2 ? (2 as const) : (1 as const)
+                      setForm({
+                        ...form,
+                        marqueeMedia: form.marqueeMedia.map((m, i) =>
+                          i === idx ? { ...m, row } : m
+                        ),
+                      })
+                    }}
+                    className="c-input"
+                  >
+                    <option value={1} style={{ color: '#000' }}>
+                      Row 1
+                    </option>
+                    <option value={2} style={{ color: '#000' }}>
+                      Row 2
+                    </option>
+                  </select>
+
+                  <div style={{ display: 'grid', gap: 4 }}>
+                    <select
+                      aria-label={`Marquee tile ${idx + 1} library media`}
+                      value={item.mediaId ?? ''}
+                      onChange={(e) => {
+                        const mediaId = e.target.value || null
+                        setForm({
+                          ...form,
+                          marqueeMedia: form.marqueeMedia.map((m, i) =>
+                            i === idx
+                              ? { ...m, mediaId, fallbackUrl: mediaId ? null : m.fallbackUrl }
+                              : m
+                          ),
+                        })
+                      }}
+                      className="c-input"
+                    >
+                      <option value="" style={{ color: '#000' }}>
+                        -- Select Media Library asset --
+                      </option>
+                      {mediaOptions
+                        .filter((m) => m.resourceType !== 'raw')
+                        .map((m) => (
+                          <option key={m.id} value={m.id} style={{ color: '#000' }}>
+                            {m.publicId} ({m.resourceType})
+                          </option>
+                        ))}
+                    </select>
+                    {isLegacyExternal && (
+                      <span style={{ fontSize: 11, color: '#fbbf24' }}>
+                        Legacy third-party URL disabled — select a Media Library asset or remove.
+                      </span>
+                    )}
+                  </div>
+
+                  <input
+                    aria-label={`Marquee tile ${idx + 1} alt text`}
+                    value={item.alt ?? ''}
+                    placeholder="Alt text (describe the work)"
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        marqueeMedia: form.marqueeMedia.map((m, i) =>
+                          i === idx ? { ...m, alt: e.target.value } : m
+                        ),
+                      })
+                    }
+                    className="c-input"
+                  />
+
+                  <button
+                    type="button"
+                    aria-label={`Move marquee tile ${idx + 1} up`}
+                    disabled={idx === 0}
+                    onClick={() => {
+                      if (idx === 0) return
+                      const next = [...form.marqueeMedia]
+                      const prev = next[idx - 1]!
+                      next[idx - 1] = next[idx]!
+                      next[idx] = prev
+                      setForm({ ...form, marqueeMedia: next })
+                    }}
+                    className="btn-secondary"
+                    style={{
+                      padding: '6px 9px',
+                      fontSize: 12,
+                      opacity: idx === 0 ? 0.35 : 1,
+                    }}
+                  >
+                    ↑
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-label={`Move marquee tile ${idx + 1} down`}
+                    disabled={idx === form.marqueeMedia.length - 1}
+                    onClick={() => {
+                      if (idx >= form.marqueeMedia.length - 1) return
+                      const next = [...form.marqueeMedia]
+                      const after = next[idx + 1]!
+                      next[idx + 1] = next[idx]!
+                      next[idx] = after
+                      setForm({ ...form, marqueeMedia: next })
+                    }}
+                    className="btn-secondary"
+                    style={{
+                      padding: '6px 9px',
+                      fontSize: 12,
+                      opacity: idx === form.marqueeMedia.length - 1 ? 0.35 : 1,
+                    }}
+                  >
+                    ↓
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setForm({
+                        ...form,
+                        marqueeMedia: form.marqueeMedia.filter((_, i) => i !== idx),
+                      })
+                    }
+                    style={{
+                      padding: '6px 10px',
+                      borderRadius: 8,
+                      border: '1px solid rgba(239,68,68,0.4)',
+                      background: 'transparent',
+                      color: '#fca5a5',
+                      fontSize: 12,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Remove
+                  </button>
+                </div>
+              )
+            })
+          )}
         </div>
       </section>
 

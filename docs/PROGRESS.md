@@ -490,3 +490,21 @@ Dev Neon Branch: `ep-misty-field-bib3mfvi` (`ap-southeast-1`)
   - Updated [tests/unit/products-collage.test.tsx](file:///c:/vscode/stim/stim-portfolio-2/tests/unit/products-collage.test.tsx) (`5/5`) and [tests/e2e/home.spec.ts](file:///c:/vscode/stim/stim-portfolio-2/tests/e2e/home.spec.ts) to assert zero `"Start a Project"` links inside `#products` while keeping sticky pinning, release, and `360px` zero-overflow intact.
   - `npm run format:check`, `npm run typecheck`, `npm run lint` (`0` errors/warnings), `npx vitest run --fileParallelism=false` (`21/21` files, `102/102` passed), and `npm run build` (`12/12` routes).
   - Full Playwright run against production `next start` (`127.0.0.1:3199`): `17` passed (`admin`, `auth`, `hero-stats-rolling` `3/3`, `pricing-rolling` `2/2`, `projects-gallery` `3/3`, `home.spec.ts` `6/6` public/responsive/word-wrap specs); `home.spec.ts:505` failed on populated dev `process_steps` (`#process` count `1`), leaving serial tests `14–17` unrun.
+
+---
+
+### Our Work in Motion (Marquee) Loading & Media Library Fix
+
+- **Diagnosed Root Causes**:
+  - `site_settings.marquee_media` in dev DB (seeded from `src/db/seed.ts` / `data/gifs.ts`) contained `21` legacy hotlinks on `https://motionsites.ai/assets/*.gif`. Direct requests to `motionsites.ai` returned `HTTP 404` (`Content-Type: text/html; charset=utf-8`), causing Chromium `net::ERR_BLOCKED_BY_ORB` (`naturalWidth: 0` broken icons) for the first `4` tiles per row (`8` total).
+  - The remaining `34` tiles (`idx 4..41` at `x >= 1672px` after loop duplication) used `loading="lazy"` inside horizontally translated `translate3d` tracks and never initiated network requests.
+  - `.mq-tile` lacked a sized placeholder frame and `onError` removal handler.
+- **Implemented Fixes**:
+  - Removed dead `https://motionsites.ai` host from CSP `img-src` and `images.remotePatterns` in [next.config.ts](file:///c:/vscode/stim/stim-portfolio-2/next.config.ts) (kept `https://res.cloudinary.com/<cloudName>/`, `https://images.higgs.ai`, and `https://shrug-person-78902957.figma.site`).
+  - Stopped seeding dead `motionsites.ai` hotlinks in [src/db/seed.ts](file:///c:/vscode/stim/stim-portfolio-2/src/db/seed.ts) (`marqueeMedia: []`) and filtered legacy `motionsites.ai` fallback URLs in [src/lib/services/public-content.ts](file:///c:/vscode/stim/stim-portfolio-2/src/lib/services/public-content.ts) so no third-party `motionsites.ai` files are hotlinked.
+  - Added Cloudinary animated GIF-to-MP4 (`f_mp4,q_auto,w_420,c_limit`) and `so_0` poster URL helpers in [src/lib/media/urls.ts](file:///c:/vscode/stim/stim-portfolio-2/src/lib/media/urls.ts).
+  - Updated [src/sections/Marquee.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/sections/Marquee.tsx) and [src/styles/globals.css](file:///c:/vscode/stim/stim-portfolio-2/src/styles/globals.css): `.mq-tile-frame` (`aspect-ratio: 14 / 9`, neutral `#111114` placeholder), `IntersectionObserver` (`rootMargin: '400px 0px'`), `loading="eager"` for visible/looping tiles, `onError` removal across both loop copies without layout gaps, muted `playsInline` `loop` `<video>` with poster & `prefers-reduced-motion` static first frame, and automatic full-section hide (`return null`) when empty or all tiles fail.
+  - Enhanced [src/components/admin/SettingsAdminClient.tsx](file:///c:/vscode/stim/stim-portfolio-2/src/components/admin/SettingsAdminClient.tsx) with Media Library selection, row assignment, Up/Down ordering controls, alt text input, Clear All, and legacy external URL warning.
+- **Verified**:
+  - Added [tests/unit/marquee.test.tsx](file:///c:/vscode/stim/stim-portfolio-2/tests/unit/marquee.test.tsx) (`5/5` passed) and [tests/e2e/marquee.spec.ts](file:///c:/vscode/stim/stim-portfolio-2/tests/e2e/marquee.spec.ts) (`2/2` passed at `1440px` and `360px` on `npm start`).
+  - Verified on `npm run build` + `npm start` (`127.0.0.1:3199`): empty state hides section with `0px` gap; populated Cloudinary + deliberately broken `/non-existent-marquee-tile.png` test removes the broken tile cleanly (`0` remaining, `8/8` loaded `naturalWidth > 0`, `0` CSP errors, `0` horizontal overflow at `1440px` and `360px`).
