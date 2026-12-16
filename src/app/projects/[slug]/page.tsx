@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import Navbar from '@/components/public/Navbar'
 import Footer from '@/components/public/Footer'
 import MediaRenderer from '@/components/public/MediaRenderer'
+import StartProjectTrigger from '@/components/public/StartProjectTrigger'
 import {
   getProjectForPreview,
   getPublicHomeData,
@@ -103,6 +104,7 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
         contactEmail={homeData.settings.contactEmail}
         socialLinks={homeData.settings.socialLinks}
         visibleSections={visibleSections}
+        serviceTitles={homeData.services.map((s) => s.name)}
         basePath="/"
         initialTheme="dark"
       />
@@ -290,9 +292,9 @@ export default async function ProjectDetailPage({ params, searchParams }: Projec
               Tell us about your goals and timeline.
             </p>
           </div>
-          <Link href="/#contact" className="btn-primary">
+          <StartProjectTrigger href="/#contact" className="btn-primary">
             Start a Project →
-          </Link>
+          </StartProjectTrigger>
         </div>
       </main>
 

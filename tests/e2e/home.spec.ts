@@ -74,8 +74,16 @@ test.describe('Public pages & responsiveness', () => {
       await page.waitForTimeout(100)
     }
 
-    // Verify smooth anchor navigation via navbar Start a Project (#contact) still scrolls cleanly via Lenis
+    // Clicking navbar Start a Project opens the Start a Project dialog instead of scrolling
     await page.locator('#site-header').getByRole('link', { name: 'Start a Project' }).click()
+    const startDialog = page.getByRole('dialog', { name: 'Start a Project' })
+    await expect(startDialog).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(startDialog).toHaveCount(0)
+
+    // Verify smooth anchor navigation via overlay navigation Contact (#contact) still scrolls cleanly
+    await page.getByRole('button', { name: /open navigation menu/i }).click()
+    await page.locator('nav[aria-label="Overlay navigation"] a[href="#contact"]').click()
     await expect
       .poll(async () => page.evaluate(() => window.scrollY), { timeout: 3000 })
       .toBeGreaterThan(200)
@@ -469,7 +477,9 @@ test.describe('Public pages & responsiveness', () => {
     expect(endRevealState.lastWordOpacity).toBeGreaterThanOrEqual(0.98)
     expect(endRevealState.aboutBottomInViewport).toBeGreaterThan(0)
 
-    await page.locator('#site-header').getByRole('link', { name: 'Start a Project' }).click()
+    // Verify overlay navigation Contact link still reaches #contact cleanly
+    await page.getByRole('button', { name: /open navigation menu/i }).click()
+    await page.locator('nav[aria-label="Overlay navigation"] a[href="#contact"]').click()
     await expect
       .poll(
         async () =>

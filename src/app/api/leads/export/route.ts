@@ -38,6 +38,7 @@ export async function GET(request: NextRequest) {
       or(
         ilike(leads.name, `%${q}%`),
         ilike(leads.email, `%${q}%`),
+        ilike(leads.company, `%${q}%`),
         ilike(leads.projectType, `%${q}%`),
         ilike(leads.message, `%${q}%`)
       )

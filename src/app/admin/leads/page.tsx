@@ -36,6 +36,7 @@ export default async function AdminLeadsPage({
       or(
         ilike(leads.name, `%${queryFilter}%`),
         ilike(leads.email, `%${queryFilter}%`),
+        ilike(leads.company, `%${queryFilter}%`),
         ilike(leads.projectType, `%${queryFilter}%`),
         ilike(leads.message, `%${queryFilter}%`)
       )
@@ -116,6 +117,7 @@ export default async function AdminLeadsPage({
         id: l.id,
         name: l.name,
         email: l.email,
+        company: l.company ?? null,
         projectType: l.projectType,
         message: l.message,
         status: l.status,

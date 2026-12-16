@@ -13,10 +13,17 @@ export const contactSubmissionSchema = z.object({
     .trim()
     .email('Please enter a valid email address.')
     .max(160, 'Email is too long.'),
+  company: z
+    .string()
+    .trim()
+    .max(120, 'Company name must be 120 characters or fewer.')
+    .optional()
+    .nullable()
+    .transform((val) => (val && val.length > 0 ? val : null)),
   projectType: z
     .string()
     .trim()
-    .max(120, 'Project type must be 120 characters or fewer.')
+    .max(240, 'Project type must be 240 characters or fewer.')
     .optional()
     .default(''),
   message: z

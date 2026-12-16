@@ -186,6 +186,7 @@ export default async function HomePage({
         contactEmail={data.settings.contactEmail}
         socialLinks={data.settings.socialLinks}
         visibleSections={visibleSections}
+        serviceTitles={data.services.map((s) => s.name)}
         initialTheme="dark"
       />
       <main id="main-content">

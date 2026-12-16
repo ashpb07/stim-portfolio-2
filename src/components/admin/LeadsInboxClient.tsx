@@ -33,6 +33,7 @@ export interface LeadInboxItem {
   id: string
   name: string
   email: string
+  company?: string | null
   projectType: string
   message: string
   status: LeadStatus
@@ -176,7 +177,7 @@ export default function LeadsInboxClient({
             id="lead-q"
             name="q"
             defaultValue={queryFilter}
-            placeholder="Name, email, message…"
+            placeholder="Name, email, company, message…"
             className="c-input"
           />
         </div>
@@ -264,6 +265,20 @@ export default function LeadsInboxClient({
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                     <strong style={{ fontSize: 16 }}>{lead.name}</strong>
                     <span style={{ color: 'var(--accent-2)', fontSize: 13 }}>{lead.email}</span>
+                    {lead.company && (
+                      <span
+                        data-testid="lead-company"
+                        style={{
+                          fontSize: 12,
+                          color: 'rgba(255,255,255,0.72)',
+                          padding: '2px 8px',
+                          borderRadius: 6,
+                          border: '1px solid rgba(255,255,255,0.14)',
+                        }}
+                      >
+                        {lead.company}
+                      </span>
+                    )}
                     {lead.projectType && (
                       <span
                         style={{

@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import Link from 'next/link'
 import CornerBrackets from './CornerBrackets'
+import StartProjectTrigger from './StartProjectTrigger'
 import { useLenisControl } from './MotionProvider'
 import type { NavLinkEntry, OverlaySocialLink } from '@/lib/navigation/site-nav'
 
@@ -224,23 +224,13 @@ export default function NavbarMenu({
 
         <div className="nav-overlay-footer">
           <div className="nav-overlay-cta-wrap">
-            {basePath === '' ? (
-              <a
-                href="#contact"
-                className="nav-overlay-start-link"
-                onClick={(e) => handleLinkClick(e, '#contact')}
-              >
-                Start a Project
-              </a>
-            ) : (
-              <Link
-                href="/#contact"
-                className="nav-overlay-start-link"
-                onClick={() => closeMenu(false)}
-              >
-                Start a Project
-              </Link>
-            )}
+            <StartProjectTrigger
+              href={basePath === '' ? '#contact' : '/#contact'}
+              className="nav-overlay-start-link"
+              onBeforeOpen={() => closeMenu(false)}
+            >
+              Start a Project
+            </StartProjectTrigger>
           </div>
 
           {hasContactDetails && (

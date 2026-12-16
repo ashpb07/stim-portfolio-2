@@ -34,8 +34,9 @@ $env:ADMIN_EMAIL="admin@yourdomain.com"
 $env:ADMIN_PASSWORD="<strong-12+-char-password>"
 
 # 1. Apply Drizzle SQL migrations FIRST, BEFORE deploying the new application code
-# (uses DATABASE_URL_UNPOOLED; includes drizzle/0005_add_section_visibility.sql).
-# IMPORTANT: site_settings.section_visibility is selected by the home page query,
+# (uses DATABASE_URL_UNPOOLED; includes drizzle/0005_add_section_visibility.sql and
+# drizzle/0006_add_lead_company.sql).
+# IMPORTANT: site_settings.section_visibility and leads.company are queried by the app,
 # so you MUST run this migration on production from your computer first, THEN deploy.
 npm run db:migrate -- --confirm-production
 

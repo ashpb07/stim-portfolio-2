@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'framer-motion'
 import FadeIn from '@/components/public/FadeIn'
 import SectionHeading from '@/components/public/SectionHeading'
+import StartProjectTrigger from '@/components/public/StartProjectTrigger'
 import { buildCloudinaryPortraitSrcSet } from '@/lib/media/transforms'
 import {
   PROJECTS_CARD_DIMENSIONS,
@@ -423,12 +424,12 @@ function ProjectsGallery({ items }: ProjectsProps) {
               →
             </span>
           </Link>
-          <a href="#contact" className="projects-closing-link">
+          <StartProjectTrigger href="#contact" className="projects-closing-link">
             <span className="projects-closing-link-label">Start a Project</span>
             <span className="projects-closing-link-arrow" aria-hidden="true">
               →
             </span>
-          </a>
+          </StartProjectTrigger>
         </div>
       </div>
     </section>
