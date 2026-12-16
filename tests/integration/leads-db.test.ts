@@ -33,7 +33,7 @@ describe.skipIf(!hasDb)(
       await db.delete(rateLimits).where(like(rateLimits.key, 'contact:submit:%'))
     })
 
-    it('saves lead first even when email transport fails, and records delivery failures', async () => {
+    it('saves lead first even when email transport fails, persists company & chips, and records delivery failures', async () => {
       const { setCustomEmailSenderForTests } = await import('@/lib/email/resend')
       setCustomEmailSenderForTests(async () => ({
         id: null,
@@ -55,7 +55,8 @@ describe.skipIf(!hasDb)(
         body: JSON.stringify({
           name: 'Test Lead User',
           email: testEmail,
-          projectType: 'Web Design',
+          company: 'Acme Studio <Test>',
+          projectType: 'Web Design & Development, Branding & Identity',
           message: 'Testing that leads persist even when Resend rejects a recipient.',
           website: '',
           formToken: validToken,
@@ -76,6 +77,8 @@ describe.skipIf(!hasDb)(
       const savedLead = await db.select().from(leads).where(eq(leads.id, json.leadId)).limit(1)
       expect(savedLead).toHaveLength(1)
       expect(savedLead[0]?.email).toBe(testEmail)
+      expect(savedLead[0]?.company).toBe('Acme Studio <Test>')
+      expect(savedLead[0]?.projectType).toBe('Web Design & Development, Branding & Identity')
 
       const deliveries = await db
         .select()

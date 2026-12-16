@@ -43,6 +43,13 @@
       "when": 1797315531040,
       "tag": "0005_add_section_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797442049764,
+      "tag": "0006_add_lead_company",
+      "breakpoints": true
     }
   ]
 }

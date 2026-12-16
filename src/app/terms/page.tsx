@@ -2,6 +2,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import Navbar from '@/components/public/Navbar'
 import Footer from '@/components/public/Footer'
+import { isDatabaseConfigured } from '@/db'
+import { getPublicHomeData } from '@/lib/services/public-content'
 
 export const metadata: Metadata = {
   title: 'Terms of Service (Draft) — Stim Solutions',
@@ -9,13 +11,25 @@ export const metadata: Metadata = {
   alternates: { canonical: '/terms' },
 }
 
-export default function TermsOfServicePage() {
+export default async function TermsOfServicePage() {
+  let serviceTitles: string[] = []
+  let tagline = 'Build. Scale. Grow.'
+  if (isDatabaseConfigured()) {
+    try {
+      const homeData = await getPublicHomeData()
+      serviceTitles = homeData.services.map((s) => s.name)
+      tagline = homeData.settings.tagline
+    } catch {
+      // Fallback safely when DB is unavailable
+    }
+  }
+
   return (
     <div
       data-nav-theme="dark"
       style={{ background: 'var(--black)', minHeight: '100vh', color: 'var(--white)' }}
     >
-      <Navbar basePath="/" initialTheme="dark" />
+      <Navbar basePath="/" initialTheme="dark" serviceTitles={serviceTitles} tagline={tagline} />
       <main
         id="main-content"
         style={{

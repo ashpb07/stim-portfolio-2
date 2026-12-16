@@ -11,11 +11,14 @@ export function buildLeadAdminNotificationEmail(lead: {
   id: string
   name: string
   email: string
+  company?: string | null
   projectType: string
   message: string
 }) {
   const safeName = escapeHtml(lead.name)
   const safeEmail = escapeHtml(lead.email)
+  const trimmedCompany = lead.company?.trim() || ''
+  const safeCompany = trimmedCompany ? escapeHtml(trimmedCompany) : ''
   const safeType = escapeHtml(lead.projectType || 'Not specified')
   const safeMsg = escapeHtml(lead.message).replaceAll('\n', '<br />')
   const subject = sanitizeEmailHeader(`New Stim Solutions enquiry from ${lead.name}`)
@@ -29,6 +32,7 @@ export function buildLeadAdminNotificationEmail(lead: {
         <h2 style="margin: 0 0 14px;">New Project Enquiry</h2>
         <p><strong>Name:</strong> ${safeName}</p>
         <p><strong>Email:</strong> ${safeEmail}</p>
+        ${safeCompany ? `<p><strong>Company:</strong> ${safeCompany}</p>` : ''}
         <p><strong>Project Type:</strong> ${safeType}</p>
         <p><strong>Message:</strong></p>
         <div style="background: #f5f5f7; padding: 14px; border-radius: 10px; line-height: 1.6;">${safeMsg}</div>
@@ -37,13 +41,20 @@ export function buildLeadAdminNotificationEmail(lead: {
         </p>
       </div>
     `,
-    text: `Stim Solutions — Build. Scale. Grow.\nNew Project Enquiry\n\nName: ${lead.name}\nEmail: ${lead.email}\nProject Type: ${lead.projectType || 'Not specified'}\n\nMessage:\n${lead.message}\n\nLead ID: ${lead.id}`,
+    text: `Stim Solutions — Build. Scale. Grow.\nNew Project Enquiry\n\nName: ${lead.name}\nEmail: ${lead.email}${trimmedCompany ? `\nCompany: ${trimmedCompany}` : ''}\nProject Type: ${lead.projectType || 'Not specified'}\n\nMessage:\n${lead.message}\n\nLead ID: ${lead.id}`,
   }
 }
 
-export function buildLeadConfirmationEmail(lead: { name: string; projectType: string }) {
+export function buildLeadConfirmationEmail(lead: {
+  name: string
+  projectType: string
+  company?: string | null
+}) {
   const safeName = escapeHtml(lead.name)
   const safeType = escapeHtml(lead.projectType || 'your project')
+  const trimmedCompany = lead.company?.trim() || ''
+  const safeCompanyHtml = trimmedCompany ? ` (${escapeHtml(trimmedCompany)})` : ''
+  const companyText = trimmedCompany ? ` (${trimmedCompany})` : ''
   const header = buildEmailBrandHeader()
   return {
     subject: 'We received your enquiry — Stim Solutions',
@@ -52,20 +63,21 @@ export function buildLeadConfirmationEmail(lead: { name: string; projectType: st
         ${header}
         <h2 style="margin: 0 0 12px;">Thank you, ${safeName}</h2>
         <p style="line-height: 1.6;">
-          We have received your message regarding <strong>${safeType}</strong>. Our team will review your details and respond within 24 hours.
+          We have received your message regarding <strong>${safeType}</strong>${safeCompanyHtml}. Our team will review your details and respond within 24 hours.
         </p>
         <p style="font-size: 12px; color: #666; margin-top: 24px; border-top: 1px solid #eee; padding-top: 12px;">
           Stim Solutions — Build. Scale. Grow.
         </p>
       </div>
     `,
-    text: `Stim Solutions — Build. Scale. Grow.\n\nHi ${lead.name},\n\nThank you for contacting Stim Solutions regarding ${lead.projectType || 'your project'}. We have received your message and will get back to you within 24 hours.\n\n— Stim Solutions`,
+    text: `Stim Solutions — Build. Scale. Grow.\n\nHi ${lead.name},\n\nThank you for contacting Stim Solutions regarding ${lead.projectType || 'your project'}${companyText}. We have received your message and will get back to you within 24 hours.\n\n— Stim Solutions`,
   }
 }
 
 export async function createLeadAndNotify(input: {
   name: string
   email: string
+  company?: string | null
   projectType: string
   message: string
   ipHash: string | null
@@ -77,6 +89,7 @@ export async function createLeadAndNotify(input: {
     .values({
       name: input.name,
       email: input.email,
+      company: input.company?.trim() || null,
       projectType: input.projectType,
       message: input.message,
       status: 'new',

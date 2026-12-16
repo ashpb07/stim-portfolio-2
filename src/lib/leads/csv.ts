@@ -16,13 +16,23 @@ export function buildLeadsCsv(
     id: string
     name: string
     email: string
+    company?: string | null
     projectType: string
     message: string
     status: string
     createdAt: Date
   }>
 ): string {
-  const header = ['ID', 'Name', 'Email', 'Project Type', 'Status', 'Message', 'Submitted At']
+  const header = [
+    'ID',
+    'Name',
+    'Email',
+    'Company',
+    'Project Type',
+    'Status',
+    'Message',
+    'Submitted At',
+  ]
     .map(escapeCsvCell)
     .join(',')
 
@@ -31,6 +41,7 @@ export function buildLeadsCsv(
       row.id,
       row.name,
       row.email,
+      row.company ?? '',
       row.projectType,
       row.status,
       row.message,

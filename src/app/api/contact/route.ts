@@ -63,6 +63,7 @@ export async function POST(request: NextRequest) {
     const result = await createLeadAndNotify({
       name: parsed.data.name,
       email: parsed.data.email,
+      company: parsed.data.company ?? null,
       projectType: parsed.data.projectType,
       message: parsed.data.message,
       ipHash: hashRateLimitIdentifier(ip),

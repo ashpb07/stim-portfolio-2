@@ -509,6 +509,7 @@ export const leads = pgTable(
     id: uuid('id').defaultRandom().primaryKey(),
     name: text('name').notNull(),
     email: text('email').notNull(),
+    company: text('company'),
     projectType: text('project_type').notNull().default(''),
     message: text('message').notNull(),
     status: text('status').$type<LeadStatus>().notNull().default('new'),

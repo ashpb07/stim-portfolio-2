@@ -4,6 +4,8 @@ import BracketLabel from './BracketLabel'
 import CornerBrackets from './CornerBrackets'
 import NavbarMenu from './NavbarMenu'
 import NavThemeObserver from './NavThemeObserver'
+import StartProjectHost from './StartProjectHost'
+import StartProjectTrigger from './StartProjectTrigger'
 import {
   buildSectionNavLinks,
   DEFAULT_VISIBLE_SECTIONS,
@@ -21,6 +23,7 @@ export interface NavbarProps {
   contactEmail?: string
   socialLinks?: SocialLinks
   visibleSections?: VisibleSections
+  serviceTitles?: string[]
   basePath?: '' | '/'
   initialTheme?: NavTheme
 }
@@ -39,6 +42,7 @@ export default function Navbar({
   contactEmail,
   socialLinks,
   visibleSections = DEFAULT_VISIBLE_SECTIONS,
+  serviceTitles = [],
   basePath = '',
   initialTheme = 'dark',
 }: NavbarProps) {
@@ -115,14 +119,14 @@ export default function Navbar({
 
           <div className="nav-actions">
             <CornerBrackets>
-              <a
+              <StartProjectTrigger
                 href={`${basePath}#contact`}
                 className="nav-start-btn"
-                aria-label="Start a Project"
+                ariaLabel="Start a Project"
               >
                 <span>Start</span>
                 <span className="nav-start-rest">{'\u00A0'}a Project</span>
-              </a>
+              </StartProjectTrigger>
             </CornerBrackets>
 
             <NavbarMenu
@@ -137,6 +141,7 @@ export default function Navbar({
       </header>
 
       <NavThemeObserver headerId={HEADER_ID} defaultTheme={initialTheme} />
+      <StartProjectHost serviceTitles={serviceTitles} tagline={tagline} />
     </>
   )
 }

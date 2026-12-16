@@ -1,7 +1,11 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
+import Image from 'next/image'
+import BracketLabel from '@/components/public/BracketLabel'
 import FadeIn from '@/components/public/FadeIn'
+import PricingButton from '@/components/public/PricingButton'
+import SectionHeading from '@/components/public/SectionHeading'
 import { contactSubmissionSchema } from '@/lib/validation/leads'
 
 const FIELDS = [
@@ -19,9 +23,13 @@ interface ContactFormState {
 
 interface ContactProps {
   formToken?: string
+  contactEmail?: string | null
 }
 
-export default function Contact({ formToken: initialToken = '' }: ContactProps) {
+export default function Contact({
+  formToken: initialToken = '',
+  contactEmail = null,
+}: ContactProps) {
   const [form, setForm] = useState<ContactFormState>({
     name: '',
     email: '',
@@ -32,6 +40,8 @@ export default function Contact({ formToken: initialToken = '' }: ContactProps) 
   const [formToken, setFormToken] = useState(initialToken)
   const [submitting, setSubmitting] = useState(false)
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+
+  const trimmedEmail = typeof contactEmail === 'string' ? contactEmail.trim() : ''
 
   const set =
     (k: keyof ContactFormState) =>
@@ -119,192 +129,159 @@ export default function Contact({ formToken: initialToken = '' }: ContactProps) 
   return (
     <section
       id="contact"
-      data-nav-theme="light"
-      style={{
-        background: 'var(--off-white)',
-        padding: 'clamp(60px,8vw,120px) clamp(20px,5vw,52px)',
-      }}
+      data-nav-theme="dark"
+      aria-labelledby="contact-heading"
+      className="contact-section"
     >
-      <div style={{ maxWidth: 820, margin: '0 auto' }}>
-        <FadeIn>
-          <span className="label label-light" style={{ display: 'inline-block', marginBottom: 16 }}>
-            Let&apos;s Talk
-          </span>
-          <h2
-            className="display"
-            style={{
-              color: 'var(--black)',
-              fontSize: 'clamp(3.5rem,10vw,120px)',
-              textTransform: 'uppercase',
-              marginBottom: 'clamp(16px,2.5vw,28px)',
-            }}
-          >
-            Contact
-          </h2>
-        </FadeIn>
+      <div className="contact-container">
+        <div className="contact-grid">
+          <div className="contact-left">
+            <FadeIn y={12} delay={0}>
+              <SectionHeading
+                id="contact-heading"
+                title="Contact"
+                tone="dark"
+                className="contact-heading"
+              />
+            </FadeIn>
 
-        <FadeIn delay={0.1}>
-          <p
-            style={{
-              fontWeight: 300,
-              fontSize: 'clamp(0.9rem,1.3vw,1.05rem)',
-              lineHeight: 1.7,
-              color: 'rgba(0,0,0,0.62)',
-              maxWidth: 480,
-              marginBottom: 'clamp(36px,5vw,60px)',
-            }}
-          >
-            Have a project in mind? Tell us about it and we&apos;ll get back to you within 24 hours.
-          </p>
-        </FadeIn>
-
-        <FadeIn delay={0.15}>
-          <div
-            style={{
-              background: 'var(--black)',
-              borderRadius: 'clamp(20px,2.5vw,32px)',
-              padding: 'clamp(28px,4vw,52px)',
-            }}
-          >
-            <form
-              onSubmit={handleSubmit}
-              noValidate
-              style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
-            >
-              {/* Honeypot field hidden from human users */}
-              <div
-                aria-hidden="true"
-                style={{
-                  position: 'absolute',
-                  left: '-9999px',
-                  width: 1,
-                  height: 1,
-                  overflow: 'hidden',
-                }}
-              >
-                <label htmlFor="contact-website">Website</label>
-                <input
-                  id="contact-website"
-                  name="website"
-                  type="text"
-                  tabIndex={-1}
-                  autoComplete="off"
-                  value={form.website}
-                  onChange={set('website')}
-                />
-              </div>
-
-              <div className="contact-row">
-                {FIELDS.map(({ label, key, type, ph, id }) => (
-                  <div key={key}>
-                    <label
-                      htmlFor={id}
-                      style={{
-                        color: 'rgba(255,255,255,0.55)',
-                        fontSize: 11,
-                        fontWeight: 500,
-                        letterSpacing: '0.1em',
-                        textTransform: 'uppercase',
-                        display: 'block',
-                        marginBottom: 7,
-                      }}
-                    >
-                      {label}
-                    </label>
-                    <input
-                      id={id}
-                      name={key}
-                      type={type}
-                      required
-                      placeholder={ph}
-                      value={form[key]}
-                      onChange={set(key)}
-                      className="c-input"
+            {trimmedEmail.length > 0 && (
+              <FadeIn y={12} delay={0.08}>
+                <a
+                  href={`mailto:${trimmedEmail}`}
+                  className="contact-chip"
+                  data-testid="contact-email-chip"
+                >
+                  <span className="contact-chip-avatar" aria-hidden="true">
+                    <Image
+                      src="/brand/generated/icon-64.png"
+                      alt=""
+                      width={28}
+                      height={28}
+                      unoptimized
+                      className="contact-chip-icon"
                     />
-                  </div>
-                ))}
-              </div>
-
-              <div>
-                <label
-                  htmlFor="contact-type"
-                  style={{
-                    color: 'rgba(255,255,255,0.55)',
-                    fontSize: 11,
-                    fontWeight: 500,
-                    letterSpacing: '0.1em',
-                    textTransform: 'uppercase',
-                    display: 'block',
-                    marginBottom: 7,
-                  }}
-                >
-                  Project Type
-                </label>
-                <input
-                  id="contact-type"
-                  name="projectType"
-                  type="text"
-                  placeholder="Web Design, Mobile App, Branding…"
-                  value={form.projectType}
-                  onChange={set('projectType')}
-                  className="c-input"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="contact-msg"
-                  style={{
-                    color: 'rgba(255,255,255,0.55)',
-                    fontSize: 11,
-                    fontWeight: 500,
-                    letterSpacing: '0.1em',
-                    textTransform: 'uppercase',
-                    display: 'block',
-                    marginBottom: 7,
-                  }}
-                >
-                  Message
-                </label>
-                <textarea
-                  id="contact-msg"
-                  name="message"
-                  required
-                  placeholder="Tell us about your project, goals, and timeline…"
-                  value={form.message}
-                  onChange={set('message')}
-                  rows={5}
-                  className="c-input"
-                />
-              </div>
-
-              {notice && (
-                <p
-                  role={notice.type === 'err' ? 'alert' : 'status'}
-                  style={{
-                    color: notice.type === 'err' ? '#fca5a5' : '#86efac',
-                    fontSize: 13,
-                    fontWeight: 400,
-                    paddingTop: 4,
-                  }}
-                >
-                  {notice.text}
-                </p>
-              )}
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: 8 }}>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="btn-primary"
-                  style={{ fontSize: 14, padding: '13px 32px' }}
-                >
-                  {submitting ? 'Sending…' : 'Send Message →'}
-                </button>
-              </div>
-            </form>
+                  </span>
+                  <span className="contact-chip-text">{trimmedEmail}</span>
+                </a>
+              </FadeIn>
+            )}
           </div>
-        </FadeIn>
+
+          <div className="contact-right">
+            <FadeIn y={12} delay={0.08}>
+              <BracketLabel text="Let's Talk" className="contact-bracket-label" />
+              <p className="contact-intro">
+                Have a project in mind? Tell us about it and we&apos;ll get back to you within 24
+                hours.
+              </p>
+            </FadeIn>
+
+            <FadeIn y={12} delay={0.16}>
+              <form onSubmit={handleSubmit} noValidate className="contact-form">
+                {/* Honeypot field hidden from human users */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    left: '-9999px',
+                    width: 1,
+                    height: 1,
+                    overflow: 'hidden',
+                  }}
+                >
+                  <label htmlFor="contact-website">Website</label>
+                  <input
+                    id="contact-website"
+                    name="website"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={form.website}
+                    onChange={set('website')}
+                  />
+                </div>
+
+                <div className="contact-form-row">
+                  {FIELDS.map(({ label, key, type, ph, id }) => (
+                    <div key={key} className="contact-field">
+                      <label htmlFor={id} className="contact-field-label">
+                        {label}
+                      </label>
+                      <input
+                        id={id}
+                        name={key}
+                        type={type}
+                        required
+                        placeholder={ph}
+                        value={form[key]}
+                        onChange={set(key)}
+                        className="contact-form-input"
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <div className="contact-field">
+                  <label htmlFor="contact-type" className="contact-field-label">
+                    Project Type
+                  </label>
+                  <input
+                    id="contact-type"
+                    name="projectType"
+                    type="text"
+                    placeholder="Web Design, Mobile App, Branding…"
+                    value={form.projectType}
+                    onChange={set('projectType')}
+                    className="contact-form-input"
+                  />
+                </div>
+
+                <div className="contact-field">
+                  <label htmlFor="contact-msg" className="contact-field-label">
+                    Message
+                  </label>
+                  <textarea
+                    id="contact-msg"
+                    name="message"
+                    required
+                    placeholder="Tell us about your project, goals, and timeline…"
+                    value={form.message}
+                    onChange={set('message')}
+                    rows={4}
+                    className="contact-form-input"
+                  />
+                </div>
+
+                {notice && (
+                  <p
+                    role={notice.type === 'err' ? 'alert' : 'status'}
+                    aria-live="polite"
+                    aria-atomic="true"
+                    className={
+                      notice.type === 'err'
+                        ? 'contact-notice contact-notice--err'
+                        : 'contact-notice contact-notice--ok'
+                    }
+                  >
+                    {notice.text}
+                  </p>
+                )}
+
+                <div className="contact-submit-row">
+                  <PricingButton
+                    as="button"
+                    type="submit"
+                    disabled={submitting}
+                    variant="dark-outline"
+                    arrowDirection="diagonal"
+                    label={submitting ? 'Sending…' : 'Send Message'}
+                  />
+                </div>
+              </form>
+            </FadeIn>
+          </div>
+        </div>
       </div>
     </section>
   )

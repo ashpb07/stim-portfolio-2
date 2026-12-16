@@ -72,6 +72,7 @@ export default async function ProjectsIndexPage() {
         contactEmail={homeData.settings.contactEmail}
         socialLinks={homeData.settings.socialLinks}
         visibleSections={visibleSections}
+        serviceTitles={homeData.services.map((s) => s.name)}
         basePath="/"
         initialTheme="dark"
       />
