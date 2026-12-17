@@ -9,7 +9,7 @@
 
   <p><strong>Build. Scale. Grow.</strong></p>
 
-  <p>Full-stack agency portfolio, interactive showcase platform, and role-based content management system built with Next.js, Neon PostgreSQL, Better Auth, Cloudinary, and Resend.</p>
+  <p>Agency portfolio website and role-based content management system built with Next.js, Neon PostgreSQL, Better Auth, Cloudinary, and Resend.</p>
 
   <p>
     <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/badge/CI-GitHub_Actions-2088FF?logo=githubactions&logoColor=white" alt="CI" /></a>
@@ -19,7 +19,7 @@
     <img src="https://img.shields.io/badge/Tailwind_CSS-4.3-06B6D4?logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4.3" />
     <img src="https://img.shields.io/badge/PostgreSQL-Neon-00E599?logo=postgresql&logoColor=000000" alt="Neon PostgreSQL" />
     <img src="https://img.shields.io/badge/Deploy-Vercel_(sin1)-000000?logo=vercel&logoColor=white" alt="Vercel sin1" />
-    <img src="https://img.shields.io/badge/License-Proprietary-4B5563" alt="Proprietary License" />
+    <img src="https://img.shields.io/badge/License-Proprietary-4B5563" alt="Proprietary" />
   </p>
 </div>
 
@@ -34,6 +34,8 @@
 - [Getting started](#getting-started)
 - [Scripts](#scripts)
 - [Environment variables](#environment-variables)
+- [Database and migrations](#database-and-migrations)
+- [Email](#email)
 - [Testing and quality](#testing-and-quality)
 - [Deployment](#deployment)
 - [Security](#security)
@@ -44,72 +46,69 @@
 
 ## Overview
 
-This repository contains the web platform for Stim Solutions. It pairs a public agency portfolio website with an authenticated admin workspace backed by Neon PostgreSQL.
+This repository holds the public website and internal administration platform for Stim Solutions, backed by Neon PostgreSQL.
 
-Prospective clients browse services, interactive project showcases, delivery timelines, and submit enquiries. Internal staff (`admin` and `editor` roles) manage draft and published content, upload media assets, review incoming leads, and audit account activity without code deployments.
+Prospective clients browse published services, delivery timelines, project showcases, pricing, and submit project enquiries through a multi-step modal flow. Agency staff (`admin` and `editor` roles) publish and reorder site sections, manage Cloudinary media, review incoming leads, invite team members, and inspect audit logs without redeploying code.
 
 ## Features
 
 ### Public website
 
-- **Hero with WebGL fluid dye headline**: Client-only stable-fluids simulation restricted to the brand blue palette, pausing offscreen and falling back cleanly under `prefers-reduced-motion` or coarse touch pointers.
-- **Interactive services band**: Expandable capability rows with delayed Cloudinary preview images, staggered capability tags, keyboard focus support, and mobile accordion behavior.
-- **Process timeline**: Database-driven week-by-week staircase grid pinned on desktop scroll with word-level color reveal and mobile vertical progression.
-- **Products scroll collage**: Desktop flanking column showcase and mobile two-column grid fed from flagged project media, automatically omitted when zero items are flagged.
-- **Horizontal projects gallery**: Scroll-driven zig-zag card track, polygon photo cutouts, dedicated `/projects` and `/projects/[slug]` routes, and a multi-layer masked `OUR / WORK / PROJECTS` closing block.
-- **Contact capture**: Client- and server-validated form with honeypot filtering, HMAC-signed timestamp tokens, and database-backed rate limits.
-- **Draft legal routes** _(In progress)_: `/privacy` and `/terms` carry explicit `DRAFT — Pending Legal Review` banners awaiting final business review.
+- **Transparent viewfinder navbar**: Fixed header with corner brackets, automatic `light`/`dark` theme adaptation per section (`NavThemeObserver`), dual theme-matched wordmarks, full-screen focus-trapped overlay navigation menu, and a **Start a Project** modal trigger.
+- **Hero with fluid headline & rolling stats**: Client-only WebGL fluid dye simulation in brand blue shades (pauses offscreen, static under reduced motion or touch), shared bracketed descriptor label (`BracketLabel`), and rolling-digit statistics (`RollingNumber`).
+- **Media marquee**: "Our work in motion" showcase strip (`Marquee`) with lazy intersection loading, Cloudinary video/poster transforms, per-tile fallback cleanup, and automatic section hiding when empty.
+- **About**: Word-by-word scroll emphasis (`RevealText`) with floating decorative artwork.
+- **Process timeline ("How the work gets done")**: Scroll-driven 1–12 week Gantt staircase placed before Services, pinned on desktop with step connectors and stacked vertically on mobile, using the shared `SectionHeading`.
+- **Services**: Interactive expandable rows with capability tags, delayed Cloudinary preview images, keyboard focus support, and mobile accordion toggles.
+- **"Products we offer" scroll collage**: Pinned desktop flanking columns and two-column mobile showcase populated from published projects' media flagged for the collage; hides cleanly when empty.
+- **Projects horizontal gallery & case study routes**: Pinned scroll-driven horizontal track (`01..NN` cards) with angled polygon cutouts, `OUR / WORK / PROJECTS` closing block opening **Start a Project**, plus dedicated `/projects` and `/projects/[slug]` pages.
+- **Pricing**: Published pricing tiers featuring scroll/toggle `RollingNumber` digits, optional two-way billing toggle when primary/alternate option labels and plan values are set, and diagonal/right arrow-swap `PricingButton` hover states.
+- **Team & Testimonials**: Responsive grid sections (`testimonials` and draft `team_members` stay hidden until published).
+- **Contact section & "Start a Project" modal**: Redesigned two-column `#contact` section with scoped self-hosted `JetBrains_Mono`, penguin contact chip, and outlined **Start a Project** / `mailto:` buttons (inline `#contact` form removed). Clicking any **Start a Project** button or visiting `/#start-project` lazy-loads the native `<dialog>` 5-step enquiry flow (`projectType` multi-select chips, name, email, optional company, message, honeypot, HMAC token, DB rate limit).
+- **Footer & draft legal pages**: Structured footer from `site_settings` and draft `/privacy` and `/terms` pages _(In progress: pending legal review)_.
 
 ### Admin workspace
 
-- **Overview dashboard**: Live database totals across content tables, new leads, media assets, failed email deliveries, and recent audit activity.
-- **Projects CMS (`/admin/projects`)**: Create, edit, reorder, preview (`/projects/[slug]?preview=1`), publish/draft, and attach slotted images/videos and Products collage flags.
-- **Content CMS (`/admin/content`)** & **Process CMS (`/admin/process`)**: Full CRUD, ordering, and draft/published workflow for services, pricing plans and features, team members, testimonials, hero stats, and timeline steps.
-- **Media library (`/admin/media`)**: Direct browser uploads signed server-side, metadata editing, usage warnings prior to removal, and coordinated Cloudinary + PostgreSQL deletion _(live Cloudinary upload/delete end-to-end verification in production remains pending final deployment smoke test)_.
-- **Lead inbox (`/admin/leads`)**: Search, status filtering, internal notes, Resend delivery inspection with manual retry, and formula-safe CSV export (`/api/leads/export`).
-- **Site settings, users, audit log, and account**: Configurable company copy/navigation, staff invitations (`admin`/`editor`), role updates, account disabling with session revocation, filtered audit trails, and password/session controls.
+- **Overview (`/admin`)**: Content status counts, new leads counter, media count, failed Resend email deliveries, and recent audit activity.
+- **Content CMS (`/admin/content`)**: Reorder, create, edit, and publish/draft services (with tags and preview media), pricing plans (including alternate toggle pricing), team members, testimonials, and hero stats.
+- **Process Timeline (`/admin/process`)**: Edit step phases, week ranges (`1–12`), and icons with live draft/published preview modes.
+- **Projects (`/admin/projects`)**: Case study editor, deliverables, draft preview links (`/projects/[slug]?preview=1`), slotted media, and per-asset `showInProductsCollage` / `productsSortOrder` controls.
+- **Media Library (`/admin/media`)**: Server-signed direct Cloudinary uploads, metadata editing, usage warnings, and coordinated Cloudinary + PostgreSQL deletion _(live production upload/delete smoke test pending final deploy)_.
+- **Lead Inbox (`/admin/leads`)**: Filter by status, search across name/email/`company`/message, manage internal notes, inspect and retry failed emails, and export formula-safe CSV (`/api/leads/export`).
+- **Site Settings (`/admin/settings`)**: Company copy, social/footer links, marquee & decorative media, **Projects** section visibility switch (keeps **Products we offer** independent), and a **Transactional Email Diagnostics** panel with **Send test email** + unverified-sender warning banner.
+- **Users, Audit Log & Security (`/admin/users`, `/admin/audit`, `/admin/account`)**: Single-use 48-hour invitations (copy link, resend, revoke), role changes, immediate session-revoking user disable/ban, filterable audit log, password rotation, and session revocation.
 
 ### Platform and operations
 
-- Database-persisted Better Auth sessions with public sign-up disabled and server-side RBAC checks (`admin` and `editor`) on all admin routes, server actions, and protected APIs.
-- Atomic PostgreSQL rate limiting across authentication and contact endpoints.
-- Lead-first database persistence before transactional Resend emails _(custom-domain live delivery awaits DNS verification; details in [docs/DEPLOY.md](docs/DEPLOY.md))_.
-- Route-wide security headers, Content-Security-Policy, HSTS, `noindex` headers on auth/admin routes, and an `ALLOW_INDEXING=false` default crawl guard across `robots.txt`, `sitemap.xml`, and page metadata.
+- Database-persisted Better Auth sessions (`admin` and `editor` RBAC), public self-registration disabled, and atomic PostgreSQL `rate_limits` across auth and contact endpoints.
+- Lead-first persistence before outbound Resend emails tracked in `email_deliveries` (single email provider; no secondary transport).
+- Signed Cloudinary media upload validation (`/api/media/sign`, `/api/media/complete`).
+- Strict CSP (`frame-src 'none'`), HSTS, security headers, `ALLOW_INDEXING=false` default guard (`robots.txt`, `sitemap.xml`, `X-Robots-Tag`), Organization JSON-LD, `/api/health`, and custom error/not-found boundaries.
 
 ## Screenshots
 
-Captured at `1440×900` against a local `next start` production build using sample/draft records with personal identifiers redacted ([docs/images/lead-inbox.webp](docs/images/lead-inbox.webp) is also stored in `docs/images/`).
+Captured at `1440×900` from a local `next start` production build against the development database using sample content with emails, tokens, names, and unconfirmed prices redacted. Additional views ([stats-services.webp](docs/images/stats-services.webp), [projects-gallery.webp](docs/images/projects-gallery.webp), [pricing.webp](docs/images/pricing.webp), [admin-users.webp](docs/images/admin-users.webp), [lead-inbox.webp](docs/images/lead-inbox.webp)) are stored in [docs/images/](docs/images/).
 
-|                                                Public hero with WebGL fluid headline                                                |                                       Interactive services band                                        |
-| :---------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------: |
-| ![Home hero section showing navigation bar, headline with blue fluid dye effect, and call-to-action buttons](docs/images/hero.webp) | ![Services section with first row expanded in a blue glowing band on hover](docs/images/services.webp) |
-
-|                                                     Scroll-driven process timeline                                                     |                                                         Products scroll collage                                                          |
-| :------------------------------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------: |
-| ![Process timeline section displaying staggered week-by-week phase cards across an eight-week grid](docs/images/process-timeline.webp) | ![Products collage section showing symmetric flanking media columns around the center call to action](docs/images/products-collage.webp) |
-
-|                                                  Horizontal projects gallery                                                   |                                                    Admin overview dashboard                                                     |
-| :----------------------------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------------------------: |
-| ![Projects horizontal gallery displaying staggered cards with angled polygon image cutouts](docs/images/projects-gallery.webp) | ![Authenticated admin overview showing content status totals and sanitized audit log entries](docs/images/admin-dashboard.webp) |
+|                                            Public hero with fluid headline and stats                                            |                                           Scroll-driven process timeline                                            |
+| :-----------------------------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------------: |
+|          ![Home hero showing viewfinder navbar, WebGL fluid headline, bracket label, and stats](docs/images/hero.webp)          | ![Process timeline displaying week-by-week staircase cards across weeks 1 to 8](docs/images/process-timeline.webp)  |
+|                                                     Products scroll collage                                                     |                                             Redesigned Contact section                                              |
+| ![Products collage showing flanking media columns around centered Products we offer heading](docs/images/products-collage.webp) |       ![Two-column Contact section with dark contact chip and diagonal-arrow CTAs](docs/images/contact.webp)        |
+|                                                  Start a Project modal dialog                                                   |                                              Admin overview dashboard                                               |
+| ![Multi-step Start a Project modal displaying selectable service chips and progress bar](docs/images/start-project-dialog.webp) | ![Authenticated admin overview with content totals and sanitized recent activity](docs/images/admin-dashboard.webp) |
 
 ## Tech stack
 
-| Layer                      | Technology                                   | Purpose                                                           |
-| -------------------------- | -------------------------------------------- | ----------------------------------------------------------------- |
-| Framework                  | Next.js `16.4.6` (App Router)                | Server rendering, dynamic metadata, API routes, server actions    |
-| UI library                 | React `19.3.1`                               | Server and interactive client components                          |
-| Language                   | TypeScript `6.0.3` (`strict`)                | End-to-end static typing across app, schema, and tests            |
-| Styling                    | Tailwind CSS `4.3.5` + CSS                   | Utility classes paired with custom design tokens in `globals.css` |
-| ORM                        | Drizzle ORM `0.45.4` + Drizzle Kit           | Typed SQL schema, query builder, and SQL migrations               |
-| Database                   | Neon PostgreSQL (`@neondatabase/serverless`) | Pooled runtime transactions and direct migration connection       |
-| Authentication             | Better Auth `1.7.29`                         | Email/password sign-in, password reset, database sessions         |
-| Email                      | Resend `6.41.0`                              | Lead alerts, confirmations, invitations, and password resets      |
-| Media                      | Cloudinary SDK `2.11.0`                      | Signed direct uploads, server verification, and asset deletion    |
-| Validation                 | Zod `4.6.7`                                  | Shared request, CMS form, and environment validation              |
-| Unit & integration testing | Vitest `5.1.2` + Testing Library             | Logic, component, security policy, and DB integration suites      |
-| End-to-end testing         | Playwright `1.65.1`                          | Production-build browser checks across public and admin flows     |
-| Linting & formatting       | ESLint `9.39.5` + Prettier `3.10.1`          | Static code checks and consistent formatting                      |
-| CI & hosting               | GitHub Actions + Vercel (`sin1`)             | Automated verification and regional serverless hosting            |
+| Layer                | Technology                                                                                               | Purpose                                                          |
+| -------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Framework            | Next.js `16.4.6` (App Router) & React `19.3.1`                                                           | Server/client rendering, dynamic metadata, API routes, actions   |
+| Language & styling   | TypeScript `6.0.3` (`strict`), Tailwind CSS `4.3.5`, CSS tokens                                          | Static typing and theme-aware styling in `globals.css`           |
+| Fonts                | `next/font/google` (`Kanit`, `DM_Sans`, `Inter`, `JetBrains_Mono`)                                       | Self-hosted display, body, UI, and scoped `#contact` mono fonts  |
+| Motion & graphics    | Framer Motion `14.14.0`, Lenis `1.3.30`, custom WebGL shaders                                            | Scroll-linked timelines/galleries, smooth scroll, hero fluid dye |
+| Database & ORM       | Neon PostgreSQL (`@neondatabase/serverless` `1.2.2`), Drizzle ORM `0.45.4`                               | Pooled runtime queries/transactions & typed SQL migrations       |
+| Auth, email & media  | Better Auth `1.7.29`, Resend `6.41.0`, Cloudinary `2.11.0`                                               | DB sessions/RBAC, transactional emails, signed media uploads     |
+| Validation & icons   | Zod `4.6.7`, Lucide React `1.84.0`                                                                       | Shared schema validation and process/UI iconography              |
+| Quality & deployment | Vitest `5.1.2`, Playwright `1.65.1`, ESLint `9.39.5`, Prettier `3.10.1`, GitHub Actions, Vercel (`sin1`) | Automated verification and serverless deployment                 |
 
 ## Architecture
 
@@ -117,63 +116,37 @@ Captured at `1440×900` against a local `next start` production build using samp
 flowchart LR
     Browser["Browser Client"] --> NextApp["Next.js App on Vercel (sin1)"]
     NextApp -->|"Pooled SQL (DATABASE_URL)"| NeonDB["Neon PostgreSQL"]
-    CLI["Manual DB CLI Scripts"] -->|"Direct SQL (DATABASE_URL_UNPOOLED)"| NeonDB
+    CLI["Workstation DB CLI"] -->|"Direct SQL (DATABASE_URL_UNPOOLED)"| NeonDB
     Browser -->|"Signed Direct Upload"| Cloudinary["Cloudinary Media CDN"]
     NextApp -->|"Sign, Verify, Destroy"| Cloudinary
     NextApp -->|"Transactional Email"| Resend["Resend API"]
 ```
 
-Public pages query published records from Neon PostgreSQL through `unstable_cache` helpers tagged per content type in `src/lib/services/public-content.ts`. Staff mutations run inside Next.js Server Actions, validate inputs with Zod, enforce role permissions, record rows in `audit_logs`, and call `revalidateTag` and `revalidatePath` so updated content becomes visible without rebuilding. Draft items remain excluded from all public queries, `sitemap.xml`, and `robots.txt`.
+Public pages read published data from Neon through `unstable_cache` helpers tagged per domain (`src/lib/services/public-content.ts`). Admin mutations run in Server Actions, check RBAC and Zod schemas, log to `audit_logs`, and call `revalidateTag` / `revalidatePath`. `site_settings.section_visibility` can hide `#projects` while **Products we offer** continues reading `project_media` rows flagged `show_in_products_collage` from published projects.
 
 ## Project structure
 
-Top-level layout and primary subdirectories inside `src/`:
+Top two folder levels across the repository and `src/`:
 
 <details>
-<summary>Expand folder structure</summary>
+<summary>Expand project structure</summary>
 
 ```text
 .
-├── .github/workflows/ci.yml   # GitHub Actions CI pipeline
-├── docs/                      # Schema, deployment, content checklist, images, progress log
-├── drizzle/                   # PostgreSQL SQL migrations and snapshots
-├── public/brand/              # Original logos and generated icons in generated/
+├── .github/workflows/ci.yml   # GitHub Actions verification workflow
+├── docs/                      # Deployment, schema, content TODO, progress log, screenshots
+├── drizzle/                   # Numbered PostgreSQL SQL migrations (0000–0006)
+├── public/brand/              # Original logos + derived assets in generated/
+├── scripts/                   # Resend sender diagnostic script (diagnose-email.ts)
 ├── src/
-│   ├── app/                   # Routes: public, auth, /admin workspace, /api, robots, sitemap, errors
-│   │   ├── accept-invite/
-│   │   ├── admin/             # Protected dashboard pages and actions/
-│   │   ├── api/               # auth, contact, health, invitations, leads/export, media
-│   │   ├── forgot-password/
-│   │   ├── login/
-│   │   ├── privacy/
-│   │   ├── projects/          # Public index & [slug] case study routes
-│   │   ├── reset-password/
-│   │   └── terms/
-│   ├── components/            # Reusable modules
-│   │   ├── admin/
-│   │   ├── auth/
-│   │   ├── public/
-│   │   └── ui/
-│   ├── data/                  # Initial seed defaults
-│   ├── db/                    # Drizzle schema, Neon client, CLI guard, migrate/seed/create-admin
-│   ├── lib/                   # Shared domain utilities
-│   │   ├── admin/
-│   │   ├── auth/
-│   │   ├── email/
-│   │   ├── fluid/
-│   │   ├── leads/
-│   │   ├── media/
-│   │   ├── products/
-│   │   ├── projects/
-│   │   ├── seo/
-│   │   ├── services/
-│   │   └── validation/
-│   ├── sections/              # Homepage sections (Hero, Marquee, Services, Process, Products, Projects, ...)
-│   └── styles/                # Theme CSS custom properties and global stylesheet
-├── tests/                     # Vitest unit/integration tests and Playwright E2E specs
-├── next.config.ts             # CSP, security headers, strict build-time Cloudinary scoping
-├── package.json
-└── vercel.json                # Next.js framework and sin1 region configuration
+│   ├── app/                   # App Router pages: /, accept-invite, admin, api, auth, privacy, projects, terms
+│   ├── components/            # Modules grouped by admin/, auth/, public/, and ui/
+│   ├── data/                  # Phase 1 seed defaults (gifs, pricing, projects, services, team)
+│   ├── db/                    # Drizzle schema, Neon client, CLI guard, migrate, seed, create-admin
+│   ├── lib/                   # Shared utilities: admin, auth, email, fluid, leads, media, navigation, pricing, process, products, projects, sections, seo, services, start-project, validation
+│   ├── sections/              # Homepage bands: Hero, Marquee, About, ProcessTimeline, Services, ProductsCollage, Projects, Pricing, Team, Testimonials, Contact
+│   └── styles/                # variables.css tokens and globals.css rules
+└── tests/                     # unit/, integration/, and e2e/ suites
 ```
 
 </details>
@@ -182,164 +155,139 @@ Top-level layout and primary subdirectories inside `src/`:
 
 ### Prerequisites
 
-- Node.js `22.x` (pinned in [.nvmrc](.nvmrc) and [package.json](package.json))
-- npm
-- A Neon PostgreSQL development database branch
-- Cloudinary and Resend accounts for media management and email delivery
+- Node.js `22.x` ([.nvmrc](.nvmrc) / [package.json](package.json)) and `npm`
+- A Neon PostgreSQL development branch
+- Cloudinary and Resend accounts
 
-### Local setup
+### Setup
 
-1. Clone and install cleanly from the lockfile:
-
-   ```bash
-   git clone https://github.com/ashpb07/stim-portfolio-2.git
-   cd stim-portfolio-2
-   npm ci
-   ```
-
-2. Create `.env.local` from the template:
-
-   Windows PowerShell:
-
-   ```powershell
-   Copy-Item .env.example .env.local
-   ```
-
-   macOS / Linux:
-
-   ```bash
-   cp .env.example .env.local
-   ```
-
-3. Fill in `.env.local` for your **development** Neon branch, generated `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), Resend key/sender, Cloudinary credentials, and local admin bootstrap values. Keep `ALLOW_INDEXING=false`.
-
-4. Initialize the development database (each script loads `.env.local` automatically and prints the target hostname first):
-
+1. Clone and install dependencies: `git clone https://github.com/ashpb07/stim-portfolio-2.git && cd stim-portfolio-2 && npm ci`
+2. Copy environment template:
+   - PowerShell: `Copy-Item .env.example .env.local`
+   - macOS / Linux: `cp .env.example .env.local`
+3. Populate `.env.local` with your development Neon strings, `BETTER_AUTH_SECRET`, Resend key/sender, Cloudinary credentials, and initial CLI admin credentials (keep `ALLOW_INDEXING=false`).
+4. Apply migrations, seed baseline data, and create the first admin:
    ```bash
    npm run db:migrate
    npm run db:seed
    npm run admin:create
    ```
-
-5. Start the local server:
-
-   ```bash
-   npm run dev
-   ```
-
-6. Open:
-   - Public site: `http://localhost:3000`
-   - Published projects: `http://localhost:3000/projects`
-   - Staff sign-in: `http://localhost:3000/login`
-   - Admin dashboard: `http://localhost:3000/admin`
+5. Run `npm run dev`, then open `http://localhost:3000` (public site), `/projects`, `/login`, or `/admin`.
 
 ## Scripts
 
-Every npm script defined in [package.json](package.json):
-
-| Script            | Command                      | Description                                                                  |
-| ----------------- | ---------------------------- | ---------------------------------------------------------------------------- |
-| `dev`             | `next dev`                   | Start Next.js development server                                             |
-| `build`           | `next build`                 | Build production bundle (never writes to database)                           |
-| `start`           | `next start`                 | Serve the compiled production build                                          |
-| `typecheck`       | `tsc --noEmit`               | Run strict TypeScript type checking                                          |
-| `lint`            | `eslint .`                   | Run ESLint with Next.js core-web-vitals and TypeScript rules                 |
-| `format`          | `prettier --write .`         | Format all supported repository files                                        |
-| `format:check`    | `prettier --check .`         | Verify Prettier formatting across the workspace                              |
-| `test`            | `vitest run`                 | Run Vitest unit and database integration tests                               |
-| `test:e2e`        | `playwright test`            | Run Playwright E2E suite against `next start`                                |
-| `db:generate`     | `drizzle-kit generate`       | Generate Drizzle SQL migrations from `src/db/schema.ts`                      |
-| `db:migrate`      | `tsx src/db/migrate.ts`      | Apply Drizzle migrations to `DATABASE_URL_UNPOOLED`                          |
-| `db:seed`         | `tsx src/db/seed.ts`         | Seed idempotent default settings, published services, and draft placeholders |
-| `admin:create`    | `tsx src/db/create-admin.ts` | Create or reactivate the initial admin user idempotently                     |
-| `db:create-admin` | `tsx src/db/create-admin.ts` | Backwards-compatible alias for `admin:create`                                |
-
-## Environment variables
-
-All variables documented in [.env.example](.env.example).
-
 <details>
-<summary>Expand full environment variable reference</summary>
+<summary>Expand all npm scripts from package.json</summary>
 
-| Variable                   | Required         | Scope                         | Purpose                                                                                                                 |
-| -------------------------- | ---------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SITE_URL`     | Production       | Public (Preview/Prod)         | Canonical site URL for metadata, JSON-LD, sitemap, emails, and Auth (`omit` in Preview to use `$VERCEL_URL`)            |
-| `ALLOW_INDEXING`           | Production       | Server-only (`false` default) | Crawl switch across `robots.txt`, `sitemap.xml`, meta robots, and `X-Robots-Tag`; set `true` only on live custom domain |
-| `DATABASE_URL`             | Always (runtime) | Server-only Secret            | Pooled Neon PostgreSQL connection string for application runtime                                                        |
-| `DATABASE_URL_UNPOOLED`    | Migrations       | Server-only Secret            | Direct Neon PostgreSQL connection string for `db:migrate` and `drizzle-kit`                                             |
-| `BETTER_AUTH_SECRET`       | Always           | Server-only Secret            | 32+ byte secret for Better Auth sessions and contact form HMAC tokens (distinct per environment)                        |
-| `BETTER_AUTH_URL`          | Production       | Server-only                   | Better Auth base origin; omit in Preview so `https://$VERCEL_URL` resolves automatically                                |
-| `ADMIN_NAME`               | Bootstrap only   | CLI-only                      | Display name when running `npm run admin:create`                                                                        |
-| `ADMIN_EMAIL`              | Bootstrap only   | CLI-only                      | Login email when running `npm run admin:create`                                                                         |
-| `ADMIN_PASSWORD`           | Bootstrap only   | CLI-only Secret               | Initial password (8+ chars) when running `npm run admin:create`                                                         |
-| `RESEND_API_KEY`           | Email sends      | Server-only Secret            | Resend API key for contact, invitation, and password reset emails                                                       |
-| `EMAIL_FROM`               | Email sends      | Server-only                   | Verified sender address in Production or sandbox sender during testing                                                  |
-| `ADMIN_NOTIFICATION_EMAIL` | Contact form     | Server-only                   | Destination inbox for contact enquiry notifications                                                                     |
-| `EMAIL_TRANSPORT`          | Optional         | Dev / Test only               | Set `mock` in local testing; strictly ignored when `NODE_ENV=production`                                                |
-| `CLOUDINARY_CLOUD_NAME`    | Build & runtime  | Build / Server (Public name)  | Target Cloudinary cloud identifier checked strictly at build time (`next.config.ts` throws if missing)                  |
-| `CLOUDINARY_API_KEY`       | Media admin      | Server-only                   | Cloudinary API key for signed browser uploads and Admin API verification                                                |
-| `CLOUDINARY_API_SECRET`    | Media admin      | Server-only Secret            | Cloudinary API secret (never exposed publicly)                                                                          |
+| Script            | Command                      | Description                                              |
+| ----------------- | ---------------------------- | -------------------------------------------------------- |
+| `dev`             | `next dev`                   | Start Next.js development server                         |
+| `build`           | `next build`                 | Compile production bundle (never writes to database)     |
+| `start`           | `next start`                 | Serve the built production bundle                        |
+| `typecheck`       | `tsc --noEmit`               | Run strict TypeScript checking                           |
+| `lint`            | `eslint .`                   | Run ESLint (`next/core-web-vitals` and TypeScript rules) |
+| `format`          | `prettier --write .`         | Format files with Prettier                               |
+| `format:check`    | `prettier --check .`         | Verify Prettier formatting                               |
+| `test`            | `vitest run`                 | Run Vitest unit and database integration suites          |
+| `test:e2e`        | `playwright test`            | Run Playwright E2E suite against `next start`            |
+| `db:generate`     | `drizzle-kit generate`       | Generate SQL migrations from `src/db/schema.ts`          |
+| `db:migrate`      | `tsx src/db/migrate.ts`      | Apply SQL migrations via `DATABASE_URL_UNPOOLED`         |
+| `db:seed`         | `tsx src/db/seed.ts`         | Seed idempotent defaults and draft placeholders          |
+| `admin:create`    | `tsx src/db/create-admin.ts` | Create or reactivate initial admin user idempotently     |
+| `db:create-admin` | `tsx src/db/create-admin.ts` | Alias for `admin:create`                                 |
 
 </details>
 
+## Environment variables
+
+All environment variables read by the codebase are templated in [.env.example](.env.example). Variables prefixed `NEXT_PUBLIC_*` are embedded at build time and require a rebuild when changed; `CLOUDINARY_CLOUD_NAME` is also validated at build time by [next.config.ts](next.config.ts).
+
+<details>
+<summary>Expand environment variable reference</summary>
+
+| Variable                   | Required       | Scope                | Purpose                                                                   |
+| -------------------------- | -------------- | -------------------- | ------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SITE_URL`     | Production     | Public (build-time)  | Canonical site origin for metadata, JSON-LD, sitemap, emails, and Auth    |
+| `ALLOW_INDEXING`           | Production     | Server-only          | Indexing switch (`false` default; set `true` in Prod only when ready)     |
+| `DATABASE_URL`             | Always         | Server-only (Secret) | Pooled Neon PostgreSQL connection string for app runtime                  |
+| `DATABASE_URL_UNPOOLED`    | Migrations     | Server-only (Secret) | Direct Neon PostgreSQL connection string for Drizzle CLI migrations       |
+| `BETTER_AUTH_SECRET`       | Always         | Server-only (Secret) | 32+ byte secret for Better Auth sessions and contact form HMAC tokens     |
+| `BETTER_AUTH_URL`          | Production     | Server-only          | Better Auth base origin (omit in Vercel Preview so `$VERCEL_URL` applies) |
+| `ADMIN_NAME`               | Bootstrap only | CLI-only             | Initial admin display name for `npm run admin:create`                     |
+| `ADMIN_EMAIL`              | Bootstrap only | CLI-only             | Initial admin login email for `npm run admin:create`                      |
+| `ADMIN_PASSWORD`           | Bootstrap only | CLI-only (Secret)    | Initial admin password for `npm run admin:create`                         |
+| `RESEND_API_KEY`           | Email sends    | Server-only (Secret) | Resend API key for notifications, confirmations, invites, password resets |
+| `EMAIL_FROM`               | Email sends    | Server-only          | Verified custom domain sender or `onboarding@resend.dev` while testing    |
+| `ADMIN_NOTIFICATION_EMAIL` | Contact flow   | Server-only          | Destination inbox for lead notification emails                            |
+| `EMAIL_TRANSPORT`          | Optional       | Dev / Test only      | Optional `mock` setting in local dev/test (ignored in `production`)       |
+| `CLOUDINARY_CLOUD_NAME`    | Build & media  | Build & Server       | Cloudinary cloud identifier (build fails fast if missing)                 |
+| `CLOUDINARY_API_KEY`       | Media admin    | Server-only          | Cloudinary API key for signed uploads and verification                    |
+| `CLOUDINARY_API_SECRET`    | Media admin    | Server-only (Secret) | Cloudinary API secret for signatures and asset deletion                   |
+
+</details>
+
+## Database and migrations
+
+Production migrations must be run intentionally from a workstation using `--confirm-production` **before** deploying application code that queries new columns (`site_settings.section_visibility`, `leads.company`). Full schema details live in [docs/SCHEMA.md](docs/SCHEMA.md).
+
+<details>
+<summary>Expand Drizzle migrations in execution order</summary>
+
+| Migration                                            | Summary                                                                                      |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `drizzle/0000_init_schema.sql`                       | Base Better Auth, media, content, lead, rate-limit, email delivery, and audit tables         |
+| `drizzle/0001_add_service_tags_and_media.sql`        | Adds `services.tags` array (`<= 8`) and `service_media` preview join table                   |
+| `drizzle/0002_add_process_steps_timeline.sql`        | Adds `process_steps` (`week_start`..`week_end`) and `site_settings.process_title`/`subtitle` |
+| `drizzle/0003_add_products_collage.sql`              | Adds `project_media` collage ordering/flag columns and `site_settings.products_*` columns    |
+| `drizzle/0004_add_pricing_toggle_and_alt_prices.sql` | Adds optional pricing captions, numeric amounts, alternate prices, and toggle labels         |
+| `drizzle/0005_add_section_visibility.sql`            | Adds `site_settings.section_visibility` JSONB section visibility controls                    |
+| `drizzle/0006_add_lead_company.sql`                  | Adds nullable `leads.company` text column for Start a Project submissions                    |
+
+</details>
+
+## Email
+
+Outbound email uses Resend (`resend` SDK) with status logging in `email_deliveries`. With Resend's default testing sender (`onboarding@resend.dev`), Resend delivers **only** to the Resend account owner's address: internal lead notification alerts to the owner work, whereas visitor confirmation emails and teammate invitations to other addresses fail. Until your custom sending domain (`DKIM`/`SPF`) is verified in Resend and `EMAIL_FROM` is updated, admins can create invites in `/admin/users` and copy the one-time 48-hour link manually, and verify delivery via **Send test email** in `/admin/settings`.
+
 ## Testing and quality
 
-Run all verification checks locally before pushing:
+Quality commands: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run test`, `npm run build`, and `npm run test:e2e`.
 
-```bash
-npm run typecheck
-npm run lint
-npm run format:check
-npm run test
-npm run build
-npm run test:e2e
-```
-
-Environment requirements by test group:
-
-- **Unit tests (`tests/unit/*`)**: Run without a database or live service credentials; [tests/unit/production-readiness.test.ts](tests/unit/production-readiness.test.ts) stubs environment variables locally in memory.
-- **Database integration tests (`tests/integration/*`)**: Require `.env.local` with `DATABASE_URL` pointing to your development Neon branch and `BETTER_AUTH_SECRET`. Resend and Cloudinary network adapters are mocked cleanly in tests.
-- **End-to-end browser tests (`tests/e2e/*`)**: Start a local production build (`npm run start`) and require `CLOUDINARY_CLOUD_NAME` (during `npm run build`), `DATABASE_URL`, `BETTER_AUTH_SECRET`, and `ADMIN_EMAIL`/`ADMIN_PASSWORD` for authenticated `/admin` and gallery workflows.
-- **CI (`.github/workflows/ci.yml`)**: Runs `npm ci`, `typecheck`, `lint`, `format:check`, `test`, `build`, and `test:e2e` on pushes to `main` and `feat/fullstack`. Database-backed tests skip gracefully when secrets are absent in CI.
+- **Unit (`tests/unit/*`)**: No DB or external credentials needed.
+- **Integration (`tests/integration/*`)**: Require dev Neon `DATABASE_URL` and `BETTER_AUTH_SECRET` (Resend and Cloudinary calls are mocked).
+- **End-to-end (`tests/e2e/*`)**: Run Chromium against `next start`, requiring `CLOUDINARY_CLOUD_NAME`, `DATABASE_URL`, `BETTER_AUTH_SECRET`, and `ADMIN_EMAIL`/`ADMIN_PASSWORD` for admin specs. GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs all checks on `main` and `feat/fullstack`.
+- **Latest local Vitest result (`npx vitest run`)**: `26/26` test files passed (`124/124` tests).
 
 ## Deployment
 
-The application targets **Vercel** in region `sin1` ([vercel.json](vercel.json)) paired with **Neon PostgreSQL**. **The Vercel build (`npm run build`) executes `next build` only and never runs database migrations, seeds, or admin bootstrap scripts.**
-
-Full step-by-step instructions cover Neon branching, running `npm run db:migrate -- --confirm-production`, `db:seed`, and `admin:create` with explicit hostname confirmation, Preview vs. Production environment scoping, Resend domain verification, Cloudinary verification, custom domain rollout, rollbacks, and secret rotation: see **[docs/DEPLOY.md](docs/DEPLOY.md)**.
+Targets Vercel region `sin1` ([vercel.json](vercel.json)) using separate **Preview** and **Production** Neon branches, separate environment variables, and `ALLOW_INDEXING=false` until launch sign-off. **The build (`npm run build`) never executes database migrations or seeds** — always migrate Production first (`npm run db:migrate -- --confirm-production`), then deploy. Full runbook: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Security
 
-- **Access control**: Better Auth database sessions backed by role guards (`admin` and `editor`), instant session revocation on account disable/ban, last-admin protection, and public sign-up disabled.
-- **Token and upload safety**: Invitation tokens stored exclusively as SHA-256 hashes; direct Cloudinary uploads signed server-side and validated by resource type, MIME policy, format, folder, and file size before persistence.
-- **Abuse and injection defenses**: Atomic PostgreSQL rate limits on auth and contact routes, form honeypot + HMAC timestamp tokens, HTML escaping and header sanitization on emails, CSV formula neutralization, parameterized Drizzle SQL queries, CSP headers (`frame-src 'none'`, `frame-ancestors 'none'`), HSTS, `nosniff`, and `X-Frame-Options: DENY`.
-
-To report a security issue privately, see **[SECURITY.md](SECURITY.md)**.
+Staff authentication relies on Better Auth database sessions, `admin`/`editor` role checks on every admin page/action/API route, session revocation on user disable, and disabled public sign-up. Invitation tokens are hashed with SHA-256 (`48h` single-use), direct Cloudinary uploads enforce size/MIME/folder policies, abuse defenses apply PostgreSQL `rate_limits` and HMAC form tokens, and CSP/HSTS/anti-clickjacking headers are set in [next.config.ts](next.config.ts). Disclosure policy: [SECURITY.md](SECURITY.md).
 
 ## Documentation index
 
-- [docs/DEPLOY.md](docs/DEPLOY.md) — Vercel setup, Neon production branching, manual migrations, env scoping, Resend & Cloudinary setup, rollback
-- [docs/CONTENT-TODO.md](docs/CONTENT-TODO.md) — Pre-launch checklist of placeholder media, draft sections, contact settings, and draft legal copy
-- [docs/SCHEMA.md](docs/SCHEMA.md) — Relational PostgreSQL table definitions and constraints
-- [docs/PROGRESS.md](docs/PROGRESS.md) — Chronological engineering log and verification records
-- [SECURITY.md](SECURITY.md) — Private vulnerability disclosure instructions
+- [docs/DEPLOY.md](docs/DEPLOY.md) — Production deployment runbook, Neon branching, manual migrations, Resend/Cloudinary setup, smoke tests
+- [docs/SCHEMA.md](docs/SCHEMA.md) — Drizzle tables, columns, constraints, indexes, and migration history
+- [docs/CONTENT-TODO.md](docs/CONTENT-TODO.md) — Pre-launch checklist of placeholder projects, media, pricing, copy, and legal drafts
+- [docs/PROGRESS.md](docs/PROGRESS.md) — Chronological engineering log and verification history
+- [SECURITY.md](SECURITY.md) — Private security advisory reporting policy
 
 ## Roadmap
 
 Open items tracked in [docs/PROGRESS.md](docs/PROGRESS.md) and [docs/CONTENT-TODO.md](docs/CONTENT-TODO.md):
 
-1. Provision a dedicated Neon production branch and deploy via Vercel (`sin1`) with separate Preview and Production environment variables.
-2. Verify the sending domain DKIM/SPF records in Resend and run the live Cloudinary + Resend post-deploy smoke test checklist.
-3. Replace placeholder external marquee GIFs, decorative demo URLs, draft sample projects, draft process/pricing/team placeholders, and review `/privacy` and `/terms`.
-4. Connect the custom production domain and enable `ALLOW_INDEXING=true` only after content launch sign-off.
+1. Provision the dedicated Neon Production branch, run migrations before code deploy, and deploy to Vercel (`sin1`).
+2. Verify custom-domain DNS in Resend and run the live Cloudinary upload/delete + email smoke test in production.
+3. Replace starter sample projects, `images.higgs.ai` and `figma.site` decorative placeholder URLs, sample pricing/stats/team placeholders, and finalize `/privacy` and `/terms`.
+4. Connect the custom production domain and flip `ALLOW_INDEXING=true` after content sign-off.
 
 ## Contributing
 
-Internal workflow for team contributions:
-
-1. Branch from `feat/fullstack` using descriptive prefixes (`feat/...`, `fix/...`, `docs/...`, `chore/...`).
-2. Keep commits small, focused, and written in Conventional Commits style (`feat(scope): ...`, `fix(scope): ...`).
-3. Ensure `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run test`, `npm run build`, and `npm run test:e2e` pass before opening a pull request into `feat/fullstack` or `main`.
+1. Create feature branches from `feat/fullstack` (`feat/...`, `fix/...`, `docs/...`, `chore/...`).
+2. Use concise Conventional Commits (`feat(scope): ...`, `fix(scope): ...`, `docs(scope): ...`).
+3. Pass `typecheck`, `lint`, `format:check`, `test`, `build`, and `test:e2e` before merging.
 
 ## License and ownership
 

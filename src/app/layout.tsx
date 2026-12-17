@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 import { headers } from 'next/headers'
-import { Kanit, DM_Sans, Inter } from 'next/font/google'
+import { Kanit, DM_Sans, Inter, JetBrains_Mono } from 'next/font/google'
 import MotionProvider from '@/components/public/MotionProvider'
 import { isIndexingAllowed, resolveSiteUrl } from '@/lib/seo/indexing'
 import '@/styles/variables.css'
@@ -27,6 +27,14 @@ const inter = Inter({
   weight: ['500', '600', '700'],
   variable: '--font-inter',
   display: 'swap',
+})
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500'],
+  variable: '--font-jetbrains-mono',
+  display: 'swap',
+  preload: false,
 })
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -82,7 +90,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${kanit.variable} ${dmSans.variable} ${inter.variable}`}>
+    <html
+      lang="en"
+      className={`${kanit.variable} ${dmSans.variable} ${inter.variable} ${jetbrainsMono.variable}`}
+    >
       <body>
         <MotionProvider>{children}</MotionProvider>
       </body>

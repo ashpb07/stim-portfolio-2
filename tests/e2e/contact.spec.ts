@@ -5,7 +5,7 @@ import { auditLogs, db, siteSettings } from '../../src/db'
 test.describe.configure({ mode: 'serial' })
 
 test.describe('Contact section (#contact) redesign', () => {
-  test('renders two columns at 1440px & 768px, single column at 360px, dark nav adaptation, arrow swap, validation, and mocked submit', async ({
+  test('renders reference layout at 1440px, 768px & 360px, hides inline form, swaps diagonal arrow, and submits through Start a Project modal', async ({
     page,
     request,
   }) => {
@@ -33,7 +33,7 @@ test.describe('Contact section (#contact) redesign', () => {
         window.scrollTo({ top: y, behavior: 'instant' })
       }
     })
-    await page.waitForTimeout(400)
+    await page.waitForTimeout(450)
 
     // Navbar adapts to dark theme when #contact is active
     await expect(page.locator('#site-header')).toHaveAttribute('data-theme', 'dark')
@@ -48,11 +48,16 @@ test.describe('Contact section (#contact) redesign', () => {
       const heading = sec.querySelector('#contact-heading') as HTMLElement
       const chip = sec.querySelector('[data-testid="contact-email-chip"]') as HTMLElement | null
       const chipImg = chip?.querySelector('img') as HTMLImageElement | null
-      const submitBtn = sec.querySelector('button[type="submit"]') as HTMLElement
+      const startBtn = sec.querySelector('[data-testid="contact-start-project-btn"]') as HTMLElement
+      const emailBtn = sec.querySelector(
+        '[data-testid="contact-email-us-btn"]'
+      ) as HTMLElement | null
 
       const secRect = sec.getBoundingClientRect()
       const leftRect = left.getBoundingClientRect()
       const rightRect = right.getBoundingClientRect()
+      const startRect = startBtn.getBoundingClientRect()
+      const emailRect = emailBtn?.getBoundingClientRect()
 
       return {
         bg: getComputedStyle(sec).backgroundColor,
@@ -60,14 +65,22 @@ test.describe('Contact section (#contact) redesign', () => {
         gapAbove: prev ? Math.abs(secRect.top - prev.getBoundingClientRect().bottom) : 0,
         gapBelow: footer ? Math.abs(footer.getBoundingClientRect().top - secRect.bottom) : 0,
         h2Count: sec.querySelectorAll('h2').length,
+        formCount: sec.querySelectorAll('form').length,
+        inputCount: sec.querySelectorAll('input, textarea').length,
         headingText: heading.textContent?.trim(),
         gridColumnsCount: getComputedStyle(grid).gridTemplateColumns.split(' ').length,
-        leftRightSideBySide: leftRect.right <= rightRect.left,
+        leftRightSideBySide: leftRect.right <= rightRect.left + 1,
+        rightStartsRatio: rightRect.left / window.innerWidth,
         chipVisible: Boolean(chip),
         chipHref: chip?.getAttribute('href'),
         chipImgLoaded: Boolean(chipImg && chipImg.complete && chipImg.naturalWidth > 0),
-        submitBorderRadius: getComputedStyle(submitBtn).borderRadius,
-        submitBg: getComputedStyle(submitBtn).backgroundColor,
+        startHref: startBtn.getAttribute('href'),
+        emailHref: emailBtn?.getAttribute('href'),
+        buttonsSideBySide:
+          Boolean(emailRect) &&
+          Math.abs(startRect.top - emailRect!.top) <= 4 &&
+          startRect.right <= emailRect!.left,
+        buttonRadius: getComputedStyle(startBtn).borderRadius,
         overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       }
     })
@@ -77,23 +90,29 @@ test.describe('Contact section (#contact) redesign', () => {
     expect(desktopMetrics.gapAbove).toBeLessThanOrEqual(1)
     expect(desktopMetrics.gapBelow).toBeLessThanOrEqual(1)
     expect(desktopMetrics.h2Count).toBe(1)
+    expect(desktopMetrics.formCount).toBe(0)
+    expect(desktopMetrics.inputCount).toBe(0)
     expect(desktopMetrics.headingText).toBe('Contact')
     expect(desktopMetrics.gridColumnsCount).toBe(2)
     expect(desktopMetrics.leftRightSideBySide).toBe(true)
+    expect(desktopMetrics.rightStartsRatio).toBeGreaterThan(0.52)
+    expect(desktopMetrics.rightStartsRatio).toBeLessThan(0.6)
     expect(desktopMetrics.chipVisible).toBe(true)
     expect(desktopMetrics.chipHref).toMatch(/^mailto:/)
     expect(desktopMetrics.chipImgLoaded).toBe(true)
-    expect(desktopMetrics.submitBorderRadius).toBe('4px')
-    expect(desktopMetrics.submitBg).toBe('rgba(0, 0, 0, 0)')
+    expect(desktopMetrics.startHref).toBe('#contact')
+    expect(desktopMetrics.emailHref).toMatch(/^mailto:/)
+    expect(desktopMetrics.buttonsSideBySide).toBe(true)
+    expect(desktopMetrics.buttonRadius).toBe('4px')
     expect(desktopMetrics.overflow).toBe(false)
 
-    // Hover & focus diagonal arrow swap on submit button
-    const submitBtn = contact.locator('button[type="submit"]')
-    const arrowIn = submitBtn.locator('.pricing-cta-arrow--in')
-    const arrowOut = submitBtn.locator('.pricing-cta-arrow--out')
+    // Hover & focus diagonal arrow swap on Start a Project button
+    const startBtn = contact.locator('[data-testid="contact-start-project-btn"]')
+    const arrowIn = startBtn.locator('.pricing-cta-arrow--in')
+    const arrowOut = startBtn.locator('.pricing-cta-arrow--out')
     expect(await arrowIn.evaluate((el) => getComputedStyle(el).opacity)).toBe('0')
 
-    await submitBtn.hover()
+    await startBtn.hover()
     await page.waitForTimeout(350)
     expect(Number(await arrowIn.evaluate((el) => getComputedStyle(el).opacity))).toBeGreaterThan(
       0.9
@@ -101,56 +120,78 @@ test.describe('Contact section (#contact) redesign', () => {
     expect(Number(await arrowOut.evaluate((el) => getComputedStyle(el).opacity))).toBeLessThan(0.1)
 
     await page.mouse.move(10, 10)
-    await submitBtn.focus()
+    await startBtn.focus()
     await page.waitForTimeout(350)
     expect(Number(await arrowIn.evaluate((el) => getComputedStyle(el).opacity))).toBeGreaterThan(
       0.9
     )
 
-    // 2. Tablet 768x1024
+    // 2. Tablet 768x1024 (< 900px stacks into 1 column, side padding 20px, buttons side-by-side)
     await page.setViewportSize({ width: 768, height: 1024 })
     await page.waitForTimeout(200)
     const tabletMetrics = await page.evaluate(() => {
       const sec = document.getElementById('contact')!
       const left = sec.querySelector('.contact-left') as HTMLElement
       const right = sec.querySelector('.contact-right') as HTMLElement
-      const heading = sec.querySelector('#contact-heading') as HTMLElement
+      const leftRect = left.getBoundingClientRect()
+      const rightRect = right.getBoundingClientRect()
+      const startBtn = sec.querySelector('[data-testid="contact-start-project-btn"]') as HTMLElement
+      const emailBtn = sec.querySelector(
+        '[data-testid="contact-email-us-btn"]'
+      ) as HTMLElement | null
       return {
-        sideBySide: left.getBoundingClientRect().right <= right.getBoundingClientRect().left,
-        headingHeight: heading.getBoundingClientRect().height,
+        paddingLeft: getComputedStyle(sec).paddingLeft,
+        stackedVertically:
+          Math.abs(leftRect.left - rightRect.left) <= 2 && leftRect.bottom <= rightRect.top,
+        buttonsSideBySide:
+          Boolean(emailBtn) &&
+          Math.abs(startBtn.getBoundingClientRect().top - emailBtn!.getBoundingClientRect().top) <=
+            4,
         overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       }
     })
-    expect(tabletMetrics.sideBySide).toBe(true)
+    expect(tabletMetrics.paddingLeft).toBe('20px')
+    expect(tabletMetrics.stackedVertically).toBe(true)
+    expect(tabletMetrics.buttonsSideBySide).toBe(true)
     expect(tabletMetrics.overflow).toBe(false)
 
-    // 3. Mobile 360x800 (single column, zero overflow)
+    // 3. Mobile 360x800 (single column, buttons stacked full-width, zero overflow)
     await page.setViewportSize({ width: 360, height: 800 })
     await page.waitForTimeout(200)
     const mobileMetrics = await page.evaluate(() => {
       const sec = document.getElementById('contact')!
       const left = sec.querySelector('.contact-left') as HTMLElement
       const right = sec.querySelector('.contact-right') as HTMLElement
+      const startBtn = sec.querySelector('[data-testid="contact-start-project-btn"]') as HTMLElement
+      const emailBtn = sec.querySelector(
+        '[data-testid="contact-email-us-btn"]'
+      ) as HTMLElement | null
       const leftRect = left.getBoundingClientRect()
       const rightRect = right.getBoundingClientRect()
       return {
+        paddingLeft: getComputedStyle(sec).paddingLeft,
         stackedVertically:
           Math.abs(leftRect.left - rightRect.left) <= 2 && leftRect.bottom <= rightRect.top,
+        buttonsStackedFullWidth:
+          Boolean(emailBtn) &&
+          startBtn.getBoundingClientRect().bottom <= emailBtn!.getBoundingClientRect().top &&
+          startBtn.getBoundingClientRect().width >= 300,
         overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       }
     })
+    expect(mobileMetrics.paddingLeft).toBe('20px')
     expect(mobileMetrics.stackedVertically).toBe(true)
+    expect(mobileMetrics.buttonsStackedFullWidth).toBe(true)
     expect(mobileMetrics.overflow).toBe(false)
 
-    // 4. Validation error & mocked successful submission
+    // 4. Clicking #contact Start a Project opens StartProjectDialog and submits full lead (email/API mocked)
     await page.setViewportSize({ width: 1440, height: 900 })
-    await submitBtn.click()
-    const errAlert = contact.getByRole('alert')
-    await expect(errAlert).toBeVisible()
-    await expect(errAlert).toHaveAttribute('aria-live', 'polite')
+    await page.waitForTimeout(200)
 
+    let capturedBody: Record<string, unknown> | null = null
     await page.route('**/api/contact', async (route) => {
       if (route.request().method() === 'POST') {
+        capturedBody = JSON.parse(route.request().postData() || '{}') as Record<string, unknown>
         await route.fulfill({
           status: 201,
           contentType: 'application/json',
@@ -170,23 +211,43 @@ test.describe('Contact section (#contact) redesign', () => {
       }
     })
 
-    await contact.getByLabel('Name').fill('Ada Lovelace')
-    await contact.getByLabel('Email').fill('ada@example.com')
-    await contact.getByLabel('Project Type').fill('Web Design')
-    await contact
-      .getByLabel('Message')
-      .fill('We need a full redesign and engineering build for our flagship product.')
-    await submitBtn.click()
+    await startBtn.click()
+    const dialog = page.getByRole('dialog', { name: 'Start a Project' })
+    await expect(dialog).toBeVisible()
 
-    const statusMsg = contact.getByRole('status')
-    await expect(statusMsg).toBeVisible()
-    await expect(statusMsg).toHaveAttribute('aria-live', 'polite')
-    await expect(statusMsg).toContainText('Thank you')
+    await dialog.getByRole('button', { name: 'Other', exact: true }).click()
+    await dialog.getByRole('button', { name: 'NEXT' }).click()
+
+    await dialog.getByLabel("What's your name?").fill('Ada Lovelace')
+    await dialog.getByRole('button', { name: 'NEXT' }).click()
+
+    await dialog.getByLabel('Your email').fill('ada@example.com')
+    await dialog.getByRole('button', { name: 'NEXT' }).click()
+
+    await dialog.getByRole('button', { name: 'NEXT' }).click() // optional company
+
+    await dialog
+      .getByLabel('What should we know?')
+      .fill('End-to-end contact CTA to StartProjectDialog submission check.')
+    await dialog.getByRole('button', { name: 'SEND' }).click()
+
+    const statusEl = dialog.getByRole('status')
+    await expect(statusEl).toBeVisible({ timeout: 10000 })
+    await expect(statusEl).toContainText('Thank you')
+    expect(capturedBody).toMatchObject({
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      projectType: 'Other',
+      message: 'End-to-end contact CTA to StartProjectDialog submission check.',
+    })
+
+    await dialog.getByRole('button', { name: 'CLOSE', exact: true }).click()
+    await expect(dialog).toHaveCount(0)
 
     expect(errors).toEqual([])
   })
 
-  test('hides contact chip with no gap when contactEmail is empty in site settings', async ({
+  test('hides contact chip and Email us button with no gap when contactEmail is empty in site settings', async ({
     page,
     request,
   }) => {
@@ -223,6 +284,8 @@ test.describe('Contact section (#contact) redesign', () => {
       await page.setViewportSize({ width: 1440, height: 900 })
       await page.goto('/', { waitUntil: 'networkidle' })
       await expect(page.locator('#contact [data-testid="contact-email-chip"]')).toHaveCount(0)
+      await expect(page.locator('#contact [data-testid="contact-email-us-btn"]')).toHaveCount(0)
+      await expect(page.locator('#contact [data-testid="contact-start-project-btn"]')).toBeVisible()
 
       const leftHasOnlyHeading = await page.evaluate(() => {
         const left = document.querySelector('#contact .contact-left')
@@ -250,6 +313,7 @@ test.describe('Contact section (#contact) redesign', () => {
         await page.goto('/', { waitUntil: 'networkidle' })
         if (origSettings.contactEmail.trim()) {
           await expect(page.locator('#contact [data-testid="contact-email-chip"]')).toBeVisible()
+          await expect(page.locator('#contact [data-testid="contact-email-us-btn"]')).toBeVisible()
         }
 
         // Clean up test audit entries created during this test

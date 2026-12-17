@@ -5,6 +5,7 @@ import { useReducedMotion } from 'framer-motion'
 
 interface FadeInProps {
   children: ReactNode
+  as?: 'div' | 'span'
   delay?: number
   duration?: number
   y?: number
@@ -15,6 +16,7 @@ interface FadeInProps {
 
 export default function FadeIn({
   children,
+  as: Tag = 'div',
   delay = 0,
   duration = 0.7,
   y = 24,
@@ -22,7 +24,7 @@ export default function FadeIn({
   style = {},
   className = '',
 }: FadeInProps) {
-  const ref = useRef<HTMLDivElement>(null)
+  const ref = useRef<HTMLElement>(null)
   const prefersReduced = useReducedMotion()
 
   useEffect(() => {
@@ -55,13 +57,13 @@ export default function FadeIn({
   } as CSSProperties
 
   return (
-    <div
-      ref={ref}
+    <Tag
+      ref={ref as React.RefObject<HTMLDivElement>}
       className={className ? `fade-in-reveal ${className}` : 'fade-in-reveal'}
       data-fade={prefersReduced ? 'shown' : 'wait'}
       style={cssVars}
     >
       {children}
-    </div>
+    </Tag>
   )
 }

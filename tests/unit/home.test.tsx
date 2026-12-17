@@ -109,11 +109,16 @@ describe('Public sections and branding rendering', () => {
     expect(links).toEqual(['#about', '#process', '#services', '#products', '#projects', '#contact'])
   })
 
-  it('validates Contact inputs with Zod without faking success', () => {
-    render(<Contact formToken="1700000000000.abcdef" />)
-    fireEvent.click(screen.getByRole('button', { name: /send message/i }))
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Please enter your name (at least 2 characters).'
+  it('renders Contact without inline form inputs and exposes Start a Project trigger', () => {
+    const { container } = render(<Contact contactEmail="hello@stimsolutions.com" />)
+    expect(container.querySelector('#contact form')).toBeNull()
+    expect(screen.getByRole('link', { name: /start a project/i })).toHaveAttribute(
+      'href',
+      '#contact'
+    )
+    expect(screen.getByRole('link', { name: /email us/i })).toHaveAttribute(
+      'href',
+      'mailto:hello@stimsolutions.com'
     )
   })
 

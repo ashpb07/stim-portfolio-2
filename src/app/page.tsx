@@ -15,7 +15,6 @@ import Contact from '@/sections/Contact'
 import Footer from '@/components/public/Footer'
 import { HOME_SECTION_SEQUENCE, type HomeSectionKey } from '@/lib/navigation/site-nav'
 import { getPublicHomeData, getPublicSiteSettings } from '@/lib/services/public-content'
-import { createContactFormToken } from '@/lib/leads/form-token'
 import { isSectionVisible } from '@/lib/sections/visibility'
 import { resolveSiteUrl } from '@/lib/seo/indexing'
 import { isDatabaseConfigured } from '@/db'
@@ -124,7 +123,6 @@ export default async function HomePage({
     email: data.settings.contactEmail,
   }
 
-  const contactToken = createContactFormToken()
   const sectionRenderers: Record<HomeSectionKey, ReactNode> = {
     about: (
       <About
@@ -164,9 +162,7 @@ export default async function HomePage({
     ),
     team: <Team key="team" members={data.teamMembers} />,
     testimonials: <Testimonials key="testimonials" items={data.testimonials} />,
-    contact: (
-      <Contact key="contact" formToken={contactToken} contactEmail={data.settings.contactEmail} />
-    ),
+    contact: <Contact key="contact" contactEmail={data.settings.contactEmail} />,
   }
 
   return (
