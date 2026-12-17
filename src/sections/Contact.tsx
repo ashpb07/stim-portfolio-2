@@ -1,156 +1,124 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import type { CSSProperties, MouseEvent } from 'react'
 import Image from 'next/image'
 import BracketLabel from '@/components/public/BracketLabel'
 import FadeIn from '@/components/public/FadeIn'
 import PricingButton from '@/components/public/PricingButton'
 import SectionHeading from '@/components/public/SectionHeading'
-import { contactSubmissionSchema } from '@/lib/validation/leads'
+import { openStartProjectDialog, preloadStartProjectDialog } from '@/lib/start-project/controller'
 
-const FIELDS = [
-  { label: 'Name', key: 'name', type: 'text', ph: 'Your name', id: 'contact-name' },
-  { label: 'Email', key: 'email', type: 'email', ph: 'hello@yourco.com', id: 'contact-email' },
-] as const
-
-interface ContactFormState {
-  name: string
-  email: string
-  projectType: string
-  message: string
-  website: string
+const CONTACT_SECTION_THEME_VARS: CSSProperties & Record<`--${string}`, string> = {
+  '--contact-bg': 'var(--dark)',
+  '--contact-fg': 'var(--text-d1)',
+  '--contact-fg-muted': 'var(--text-d2)',
+  '--contact-border': 'rgba(255, 255, 255, 0.22)',
+  '--contact-border-hover': 'rgba(255, 255, 255, 0.56)',
+  '--contact-btn-hover-bg': 'rgba(255, 255, 255, 0.08)',
+  '--contact-chip-bg': 'var(--black)',
+  '--contact-chip-tile-bg': 'var(--mid)',
+  '--contact-chip-border': 'var(--border-d)',
 }
 
-interface ContactProps {
-  formToken?: string
+export function splitContactHeadlineLines(raw: string): string[] {
+  const clean = raw.trim().replace(/\s+/g, ' ')
+  if (!clean) return []
+
+  const words = clean.split(' ')
+  if (words.length <= 1) return [clean]
+
+  let bestIndex = 1
+  let bestDiff = Number.POSITIVE_INFINITY
+
+  for (let i = 1; i < words.length; i += 1) {
+    const first = words.slice(0, i).join(' ')
+    const second = words.slice(i).join(' ')
+    const diff = Math.abs(first.length - second.length)
+    if (diff < bestDiff) {
+      bestDiff = diff
+      bestIndex = i
+    }
+  }
+
+  return [words.slice(0, bestIndex).join(' '), words.slice(bestIndex).join(' ')]
+}
+
+export interface ContactProps {
   contactEmail?: string | null
+  contactPhone?: string | null
+  heading?: string | null
+  eyebrow?: string | null
+  sentence?: string | null
 }
 
 export default function Contact({
-  formToken: initialToken = '',
   contactEmail = null,
+  contactPhone = null,
+  heading = 'Contact',
+  eyebrow = "Let's Talk",
+  sentence = "Have a project in mind? Tell us about it and we'll get back to you within 24 hours.",
 }: ContactProps) {
-  const [form, setForm] = useState<ContactFormState>({
-    name: '',
-    email: '',
-    projectType: '',
-    message: '',
-    website: '',
-  })
-  const [formToken, setFormToken] = useState(initialToken)
-  const [submitting, setSubmitting] = useState(false)
-  const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
-
   const trimmedEmail = typeof contactEmail === 'string' ? contactEmail.trim() : ''
+  const trimmedPhone = typeof contactPhone === 'string' ? contactPhone.trim() : ''
+  const trimmedHeading = typeof heading === 'string' ? heading.trim() : ''
+  const trimmedEyebrow = typeof eyebrow === 'string' ? eyebrow.trim() : ''
+  const trimmedSentence = typeof sentence === 'string' ? sentence.trim() : ''
 
-  const set =
-    (k: keyof ContactFormState) =>
-    (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      setForm((p) => ({ ...p, [k]: e.target.value }))
-      if (notice) setNotice(null)
-    }
+  const headlineLines = splitContactHeadlineLines(trimmedHeading)
+  const chipText = trimmedPhone || trimmedEmail
+  const chipHref = trimmedPhone
+    ? `tel:${trimmedPhone.replace(/[^+\d]/g, '') || trimmedPhone}`
+    : trimmedEmail
+      ? `mailto:${trimmedEmail}`
+      : ''
 
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    setNotice(null)
+  const chipDelay = headlineLines.length > 1 ? 0.16 : headlineLines.length === 1 ? 0.08 : 0
+  const rightBaseDelay = headlineLines.length > 1 ? 0.16 : headlineLines.length === 1 ? 0.08 : 0
 
-    const tokenToUse = formToken || 'pending-token'
-    const parsed = contactSubmissionSchema.safeParse({
-      ...form,
-      formToken: tokenToUse,
-    })
-
-    if (!parsed.success) {
-      setNotice({
-        type: 'err',
-        text:
-          parsed.error.issues[0]?.message ??
-          'Please fill in your name, email address, and message.',
-      })
+  const handleStartProjectClick = (event: MouseEvent<HTMLAnchorElement | HTMLButtonElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
       return
     }
-
-    setSubmitting(true)
-    try {
-      let activeToken = formToken
-      if (!activeToken) {
-        const tokRes = await fetch('/api/contact')
-        const tokJson = (await tokRes.json()) as { formToken?: string }
-        activeToken = tokJson.formToken || ''
-        setFormToken(activeToken)
-      }
-
-      const res = await fetch('/api/contact', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: parsed.data.name,
-          email: parsed.data.email,
-          projectType: parsed.data.projectType,
-          message: parsed.data.message,
-          website: parsed.data.website,
-          formToken: activeToken,
-        }),
-      })
-
-      const json = (await res.json()) as { ok?: boolean; error?: string }
-      if (!res.ok || !json.ok) {
-        setNotice({
-          type: 'err',
-          text: json.error || 'Could not submit your enquiry. Please try again.',
-        })
-        return
-      }
-
-      setForm({ name: '', email: '', projectType: '', message: '', website: '' })
-      // Refresh form token for any subsequent enquiry
-      try {
-        const nextTok = await fetch('/api/contact')
-        const nextJson = (await nextTok.json()) as { formToken?: string }
-        if (nextJson.formToken) setFormToken(nextJson.formToken)
-      } catch {
-        // Ignore token refresh errors
-      }
-
-      setNotice({
-        type: 'ok',
-        text: 'Thank you — your enquiry has been saved and our team has been notified.',
-      })
-    } catch {
-      setNotice({
-        type: 'err',
-        text: 'Network error submitting your enquiry. Please try again.',
-      })
-    } finally {
-      setSubmitting(false)
-    }
+    event.preventDefault()
+    openStartProjectDialog(event.currentTarget)
   }
 
   return (
     <section
       id="contact"
       data-nav-theme="dark"
-      aria-labelledby="contact-heading"
+      aria-labelledby={headlineLines.length > 0 ? 'contact-heading' : undefined}
       className="contact-section"
+      style={CONTACT_SECTION_THEME_VARS}
     >
       <div className="contact-container">
         <div className="contact-grid">
           <div className="contact-left">
-            <FadeIn y={12} delay={0}>
+            {headlineLines.length > 0 && (
               <SectionHeading
                 id="contact-heading"
-                title="Contact"
                 tone="dark"
                 className="contact-heading"
+                title={headlineLines.map((line, index) => (
+                  <FadeIn
+                    key={`${index}-${line}`}
+                    as="span"
+                    y={12}
+                    delay={index * 0.08}
+                    className="contact-headline-line"
+                  >
+                    {line}
+                  </FadeIn>
+                ))}
               />
-            </FadeIn>
+            )}
 
-            {trimmedEmail.length > 0 && (
-              <FadeIn y={12} delay={0.08}>
+            {chipText.length > 0 && chipHref.length > 0 && (
+              <FadeIn y={12} delay={chipDelay}>
                 <a
-                  href={`mailto:${trimmedEmail}`}
+                  href={chipHref}
                   className="contact-chip"
-                  data-testid="contact-email-chip"
+                  data-testid={trimmedPhone ? 'contact-phone-chip' : 'contact-email-chip'}
                 >
                   <span className="contact-chip-avatar" aria-hidden="true">
                     <Image
@@ -162,123 +130,55 @@ export default function Contact({
                       className="contact-chip-icon"
                     />
                   </span>
-                  <span className="contact-chip-text">{trimmedEmail}</span>
+                  <span className="contact-chip-text">{chipText}</span>
                 </a>
               </FadeIn>
             )}
           </div>
 
           <div className="contact-right">
-            <FadeIn y={12} delay={0.08}>
-              <BracketLabel text="Let's Talk" className="contact-bracket-label" />
-              <p className="contact-intro">
-                Have a project in mind? Tell us about it and we&apos;ll get back to you within 24
-                hours.
-              </p>
-            </FadeIn>
+            {trimmedEyebrow.length > 0 && (
+              <FadeIn y={12} delay={rightBaseDelay}>
+                <BracketLabel text={trimmedEyebrow} className="contact-bracket-label" />
+              </FadeIn>
+            )}
 
-            <FadeIn y={12} delay={0.16}>
-              <form onSubmit={handleSubmit} noValidate className="contact-form">
-                {/* Honeypot field hidden from human users */}
-                <div
-                  aria-hidden="true"
-                  style={{
-                    position: 'absolute',
-                    left: '-9999px',
-                    width: 1,
-                    height: 1,
-                    overflow: 'hidden',
-                  }}
-                >
-                  <label htmlFor="contact-website">Website</label>
-                  <input
-                    id="contact-website"
-                    name="website"
-                    type="text"
-                    tabIndex={-1}
-                    autoComplete="off"
-                    value={form.website}
-                    onChange={set('website')}
-                  />
-                </div>
+            {trimmedSentence.length > 0 && (
+              <FadeIn y={12} delay={rightBaseDelay + (trimmedEyebrow ? 0.08 : 0)}>
+                <p className="contact-intro">{trimmedSentence}</p>
+              </FadeIn>
+            )}
 
-                <div className="contact-form-row">
-                  {FIELDS.map(({ label, key, type, ph, id }) => (
-                    <div key={key} className="contact-field">
-                      <label htmlFor={id} className="contact-field-label">
-                        {label}
-                      </label>
-                      <input
-                        id={id}
-                        name={key}
-                        type={type}
-                        required
-                        placeholder={ph}
-                        value={form[key]}
-                        onChange={set(key)}
-                        className="contact-form-input"
-                      />
-                    </div>
-                  ))}
-                </div>
+            <FadeIn
+              y={12}
+              delay={rightBaseDelay + (trimmedEyebrow ? 0.08 : 0) + (trimmedSentence ? 0.08 : 0)}
+            >
+              <div className="contact-actions">
+                <PricingButton
+                  as="a"
+                  href="#contact"
+                  variant="dark-outline"
+                  arrowDirection="diagonal"
+                  label="Start a Project"
+                  className="contact-action-btn"
+                  testId="contact-start-project-btn"
+                  onPointerEnter={preloadStartProjectDialog}
+                  onFocus={preloadStartProjectDialog}
+                  onClick={handleStartProjectClick}
+                />
 
-                <div className="contact-field">
-                  <label htmlFor="contact-type" className="contact-field-label">
-                    Project Type
-                  </label>
-                  <input
-                    id="contact-type"
-                    name="projectType"
-                    type="text"
-                    placeholder="Web Design, Mobile App, Branding…"
-                    value={form.projectType}
-                    onChange={set('projectType')}
-                    className="contact-form-input"
-                  />
-                </div>
-
-                <div className="contact-field">
-                  <label htmlFor="contact-msg" className="contact-field-label">
-                    Message
-                  </label>
-                  <textarea
-                    id="contact-msg"
-                    name="message"
-                    required
-                    placeholder="Tell us about your project, goals, and timeline…"
-                    value={form.message}
-                    onChange={set('message')}
-                    rows={4}
-                    className="contact-form-input"
-                  />
-                </div>
-
-                {notice && (
-                  <p
-                    role={notice.type === 'err' ? 'alert' : 'status'}
-                    aria-live="polite"
-                    aria-atomic="true"
-                    className={
-                      notice.type === 'err'
-                        ? 'contact-notice contact-notice--err'
-                        : 'contact-notice contact-notice--ok'
-                    }
-                  >
-                    {notice.text}
-                  </p>
-                )}
-
-                <div className="contact-submit-row">
+                {trimmedEmail.length > 0 && (
                   <PricingButton
-                    as="button"
-                    type="submit"
-                    disabled={submitting}
+                    as="a"
+                    href={`mailto:${trimmedEmail}`}
                     variant="dark-outline"
                     arrowDirection="diagonal"
-                    label={submitting ? 'Sending…' : 'Send Message'}
+                    label="Email us"
+                    className="contact-action-btn"
+                    testId="contact-email-us-btn"
                   />
-                </div>
-              </form>
+                )}
+              </div>
             </FadeIn>
           </div>
         </div>

@@ -1,4 +1,9 @@
-import type { CSSProperties } from 'react'
+import type {
+  CSSProperties,
+  FocusEventHandler,
+  MouseEventHandler,
+  PointerEventHandler,
+} from 'react'
 
 export interface PricingButtonProps {
   href?: string
@@ -11,6 +16,11 @@ export interface PricingButtonProps {
   arrowDirection?: 'right' | 'diagonal'
   className?: string
   style?: CSSProperties
+  ariaLabel?: string
+  testId?: string
+  onClick?: MouseEventHandler<HTMLAnchorElement | HTMLButtonElement>
+  onPointerEnter?: PointerEventHandler<HTMLAnchorElement | HTMLButtonElement>
+  onFocus?: FocusEventHandler<HTMLAnchorElement | HTMLButtonElement>
 }
 
 function ArrowRightIcon() {
@@ -62,6 +72,11 @@ export default function PricingButton({
   arrowDirection = 'right',
   className,
   style: customStyle,
+  ariaLabel,
+  testId,
+  onClick,
+  onPointerEnter,
+  onFocus,
 }: PricingButtonProps) {
   const variantClass =
     variant === 'dark-outline'
@@ -114,14 +129,33 @@ export default function PricingButton({
 
   if (as === 'button') {
     return (
-      <button type={type} disabled={disabled} className={baseClass} style={style}>
+      <button
+        type={type}
+        disabled={disabled}
+        className={baseClass}
+        style={style}
+        aria-label={ariaLabel}
+        data-testid={testId}
+        onClick={onClick}
+        onPointerEnter={onPointerEnter}
+        onFocus={onFocus}
+      >
         {content}
       </button>
     )
   }
 
   return (
-    <a href={href} className={baseClass} style={style}>
+    <a
+      href={href}
+      className={baseClass}
+      style={style}
+      aria-label={ariaLabel}
+      data-testid={testId}
+      onClick={onClick}
+      onPointerEnter={onPointerEnter}
+      onFocus={onFocus}
+    >
       {content}
     </a>
   )
